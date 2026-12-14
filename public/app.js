@@ -90,6 +90,34 @@ async function sendPhoto(code, key, file) {
   finally { URL.revokeObjectURL(url); }
 }
 
+/* album de la soirée : photo réduite (1280 px) avant l'envoi */
+async function sendAlbum(code, auth, file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    let side = 1280, q = 0.82, blob;
+    do {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", q));
+      side *= 0.85; q -= 0.05;
+    } while (blob.size > 390000 && side > 400);
+    const r = await fetch(`/api/album?r=${code}&${auth}`, { method: "POST", body: blob });
+    if (!r.ok) throw 0;
+    return true;
+  } catch { alert("Impossible d'envoyer cette photo, essaies-en une autre."); return false; }
+  finally { URL.revokeObjectURL(url); }
+}
+/* sélecteur gardé hors de l'écran : un rafraîchissement ne l'annule pas pendant le choix */
+function picker(multiple, done) {
+  const i = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", multiple, id: "albfile", hidden: true });
+  i.onchange = async () => { for (const f of [...i.files]) if (!(await done(f))) break; i.value = ""; };
+  document.body.append(i);
+  return i;
+}
+const picUrl = (code, key, id) => `/api/album?r=${code}&id=${id}&key=${key}`;
+
 /* ---------- Accueil ---------- */
 function home() {
   let mode = "anniv";
@@ -128,6 +156,7 @@ function home() {
 function guest(code) {
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
   let kind = "anec", draft = "", flash = "", asked = false, joined = !!store.get("btr-in-" + code);
+  const pick = picker(false, (f) => sendAlbum(code, "t=" + encodeURIComponent(token), f));
   const render = () => {
     const s = S;
     let body = "";
@@ -145,6 +174,7 @@ function guest(code) {
         <textarea id="txt" maxlength="240" placeholder="Écris ici…">${esc(draft)}</textarea>
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
+    if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.pts} pt${s.pts > 1 ? "s" : ""}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
@@ -153,6 +183,7 @@ function guest(code) {
     if (idea) idea.onchange = () => { draft = idea.value; render(); };
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
+    on("#sendpic", () => pick.click());
     on("[data-v]", (b) => send({ t: "vote", ok: b.dataset.v === "1" }));
     bindDuel();
   };
@@ -214,6 +245,8 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
+  let photos = false;
+  const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
   const render = () => {
@@ -253,10 +286,16 @@ function remote(code, role, key) {
     else if (s.stage === "guess") b = `<div class="card"><p class="sub">${esc(c.text)}</p><p class="sub">🤫 Écrit par</p><h2>${esc(s.author)}</h2><p class="sub">Quel nom a donné ${esc(s.name)} ?</p><div class="row"><button data-j="1">✅ Bon</button><button class="hot" data-j="0">❌ Faux</button></div></div>`;
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
-    if (boss && dj) b = djView();
+    const albView = () => `<div class="card"><h2>📸 Photos (${s.album.length})</h2><button id="addpics">➕ Ajouter des photos</button>
+      <p class="sub">Touche une photo pour l'afficher sur la télé.</p>
+      <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
+      <div class="row"><button class="alt ${s.slide ? "on" : ""}" id="slide" ${s.album.length ? "" : "disabled"}>${s.slide ? "⏹ Stop diaporama" : "▶ Diaporama"}</button><button class="alt" id="hide" ${s.show || s.slide ? "" : "disabled"}>Masquer</button></div>
+      <button class="alt" id="closealb">Retour au jeu</button></div>`;
+    if (boss && photos) b = albView();
+    else if (boss && dj) b = djView();
     else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
     const typing = document.activeElement?.id === "search";
-    const menu = boss && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
+    const menu = boss && !photos && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${bottle(s)}<p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
@@ -272,6 +311,15 @@ function remote(code, role, key) {
       on("#find", go);
       song.onkeydown = (e) => e.key === "Enter" && go();
     }
+    const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
+    app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
+    on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
+    on("#closealb", () => { photos = false; render(); });
+    on("#addpics", () => pick.click());
+    on("[data-p]", (el) => send({ t: "show", id: S.show === el.dataset.p ? null : el.dataset.p }));
+    on("[data-pdel]", (el) => confirm("Supprimer cette photo ?") && send({ t: "pdel", id: el.dataset.pdel }));
+    on("#slide", () => send({ t: "slide" }));
+    on("#hide", () => send({ t: "show", id: null }));
     on(".apple", () => send({ t: "mute" }));
     on("#opendj", () => { dj = !dj; render(); });
     on("#closedj", () => { dj = false; render(); });
@@ -566,9 +614,43 @@ function tv(code) {
     if (phase !== shown) { shown = phase; side.classList.remove("in"); void side.offsetWidth; side.classList.add("in"); }
   }
 
+  // photos : vignette en bas à droite, galerie à la souris, affichage en grand
+  const fab = Object.assign(document.createElement("button"), { className: "tvfab", hidden: true });
+  const gallery = Object.assign(document.createElement("div"), { className: "gallery", hidden: true });
+  const big = Object.assign(document.createElement("div"), { className: "bigpic", hidden: true });
+  document.body.append(fab, gallery, big);
+  let slideTimer = null, slideAt = 0, shownPic = null, albKey = "";
+  const display = (p) => {
+    const id = p?.id || null;
+    if (id === shownPic) return;
+    shownPic = id; big.hidden = !p;
+    big.innerHTML = p ? `<img src="${picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}` : "";
+  };
+  const photosTv = (m) => {
+    const list = m.album || [], last = list[list.length - 1], sig = list.map((p) => p.id).join();
+    fab.hidden = !list.length;
+    if (sig !== albKey) {
+      albKey = sig;
+      fab.innerHTML = last ? `<img src="${picUrl(code, key, last.id)}" alt=""><b>${list.length}</b>` : "";
+      gallery.innerHTML = list.map((p) => `<img src="${picUrl(code, key, p.id)}" data-id="${p.id}" loading="lazy" alt="">`).join("");
+      if (!list.length) gallery.hidden = true;
+    }
+    if (m.show || m.slide) gallery.hidden = true;
+    if (m.slide && list.length) {
+      if (!slideTimer) { const step = () => { const l = S.album; display(l[slideAt++ % l.length]); }; step(); slideTimer = setInterval(step, 6000); }
+    } else {
+      clearInterval(slideTimer); slideTimer = null;
+      display(list.find((p) => p.id === m.show));
+    }
+  };
+  fab.onclick = () => (gallery.hidden = !gallery.hidden);
+  gallery.onclick = (e) => { if (e.target.dataset.id) send({ t: "show", id: e.target.dataset.id }); gallery.hidden = true; };
+  big.onclick = () => send({ t: "show", id: null });
+
   connect(code, () => ({ t: "hello", role: "tv", key }), (m) => {
     if (m.t !== "state") return;
     const old = S; S = m;
+    photosTv(m);
     if (!loading) loading = music.load(m.style);
     else if (old && old.style !== m.style) loading = music.load(m.style).then(() => { if (!music.special) { music.i = 0; music.next(); } });
     if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);

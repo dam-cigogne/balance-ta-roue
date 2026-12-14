@@ -47,7 +47,7 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo") {
+    if (url.pathname === "/api/photo" || url.pathname === "/api/album") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -101,6 +101,7 @@ export class Room extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/api/photo") return this.photo(req, url);
+    if (url.pathname === "/api/album") return this.album(req, url);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({});
@@ -128,6 +129,42 @@ export class Room extends DurableObject {
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
 
+  // album de la soirée : visible seulement par l'animateur et la télé
+  async album(req, url) {
+    const g = this.g;
+    if (!g) return json({ error: "absente" }, 404);
+    const key = url.searchParams.get("key"), boss = !!key && (key === g.aKey || key === g.tvKey);
+    if (req.method === "POST") {
+      const token = url.searchParams.get("t");
+      const pid = token ? Object.keys(g.players).find((id) => g.players[id].token === token) : null;
+      if (!boss && !pid) return json({ error: "refusé" }, 403);
+      if (Number(req.headers.get("content-length")) > 400000) return json({ error: "trop grande" }, 413);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > 400000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
+      g.album ||= {};
+      const by = boss ? null : pid;
+      const old = by && Object.keys(g.album).find((id) => g.album[id].by === by); // une photo par invité
+      if (!old && Object.keys(g.album).length >= 300) return json({ error: "album plein" }, 409);
+      if (old) await this.dropPhoto(old);
+      const id = rid().slice(0, 8);
+      await this.ctx.storage.put("al:" + id, bytes);
+      g.album[id] = { by };
+      await this.save();
+      this.broadcast();
+      return json({ ok: true });
+    }
+    const id = url.searchParams.get("id");
+    const bytes = boss && g.album?.[id] ? await this.ctx.storage.get("al:" + id) : null;
+    if (!bytes) return json({ error: "absente" }, 404);
+    return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+  }
+
+  async dropPhoto(id) {
+    delete this.g.album[id];
+    if (this.g.show === id) this.g.show = null;
+    await this.ctx.storage.delete("al:" + id);
+  }
+
   async webSocketMessage(ws, raw) {
     if (typeof raw !== "string" || raw.length > 2000) return;
     if (raw === "ping") return ws.send("pong");
@@ -145,9 +182,13 @@ export class Room extends DurableObject {
       this.g = undefined;
       return;
     }
-    if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
+    const stage = g.stage;
+    if (me.role === "a" && m.t === "pdel") { changed = !!g.album?.[m.id]; if (changed) await this.dropPhoto(m.id); }
+    else if (me.role === "tv") changed = ["show", "slide"].includes(m.t) && this.command(m);
+    else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = this.guest(ws, me.pid, m);
+    if (g.stage !== stage) { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
     if (changed) { await this.save(); this.broadcast(); }
   }
 
@@ -284,6 +325,11 @@ export class Room extends DurableObject {
         if (!/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//.test(u) || u.length > 600) return false;
         g.dj = this.dj({ url: u, title: clean(m.track.title, 80), artist: clean(m.track.artist, 80) }); g.music = true; return true;
       }
+      case "show": // une photo en grand sur la télé (ou rien)
+        g.show = g.album?.[m.id] ? m.id : null; g.slide = false; return true;
+      case "slide":
+        if (!Object.keys(g.album || {}).length) return false;
+        g.slide = !g.slide; g.show = null; return true;
       case "mute": // le morceau entier est joué par le téléphone de l'animateur
         g.dj = this.dj({ q: "" }); return true;
       case "djoff":
@@ -370,6 +416,7 @@ export class Room extends DurableObject {
       const inDuel = g.duel?.opp === pid;
       return {
         ...base, me: g.players[pid].name, pts: g.players[pid].pts,
+        pic: Object.values(g.album || {}).some((a) => a.by === pid),
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
         voted: g.cur?.votes[pid] ?? null,
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
@@ -386,16 +433,19 @@ export class Room extends DurableObject {
       ...base, cur, duel, score: g.score, target: g.target, joker: g.joker, spins: g.spins,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
     };
+    // la liste des photos ne part que vers l'animateur et la télé
+    const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "" }));
+    const pics = { album, show: g.show || null, slide: !!g.slide };
     if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
       return {
-        ...shared, xKey: g.xKey, xOn: !!g.xToken,
+        ...shared, ...pics, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
         players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {
-      ...shared, aKey: g.aToken ? null : g.aKey,
+      ...shared, ...pics, aKey: g.aToken ? null : g.aKey,
       last: players.slice(-12).map(([, p]) => p.name),
       top: g.stage === "end" ? players.map(([, p]) => p).filter((p) => p.pts).sort((a, b) => b.pts - a.pts).slice(0, 3).map((p) => ({ name: p.name, pts: p.pts })) : [],
     };
