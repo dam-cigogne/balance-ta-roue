@@ -119,3 +119,18 @@ html{background:#030b18}
 html:has(body[data-theme=evg]){background:#000}
 .player button{font-size:.85rem;padding:12px 6px}
 a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;padding:14px;border-radius:16px;background:#fff;color:#0b2341;font-weight:700}
+.bottle{position:relative;margin:4px 0 16px}
+.bottle svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 0 8px rgba(242,193,78,.35))}
+.bottle .liquid{transform-origin:8px 0;transform:scaleX(var(--to));animation:fill 1.4s cubic-bezier(.3,1.4,.5,1) var(--late) both}
+@keyframes fill{from{transform:scaleX(var(--from))}to{transform:scaleX(var(--to))}}
+.bottle .bub{fill:#fff;opacity:.7;animation:bub 2s linear infinite}
+@keyframes bub{from{transform:translateY(8px);opacity:.8}to{transform:translateY(-42px);opacity:0}}
+.bottle.win .cork{animation:pop 1.2s ease-out var(--late) forwards}
+@keyframes pop{to{transform:translate(70px,-60px) rotate(220deg);transform-origin:365px 40px;opacity:0}}
+.bottle .spray{fill:#fff6cf;opacity:0;animation:spray 1.1s ease-out infinite}
+@keyframes spray{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
+.bottle .delta{position:absolute;right:28%;top:-10px;font-family:Titre;font-size:2rem;color:#8dffb0;text-shadow:0 2px 6px #000;opacity:0;animation:delta 3s ease-out var(--late) both;pointer-events:none}
+.bottle .delta.neg{color:#ff7a7a}
+@keyframes delta{0%{opacity:0;transform:translateY(30px) scale(.4)}15%{opacity:1;transform:translateY(0) scale(1.5)}75%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
+.bottle .cheer{position:absolute;right:0;top:100%;font-family:Titre;color:#ffe28a;font-size:1rem}
+.tv header .bottle{margin:0}.tv header .delta{font-size:6vh;top:2vh}.tv header .cheer{font-size:2.6vh}

@@ -49,6 +49,29 @@ const remember = (m) => {
   if (old && old.title === titleOf(m)) return;
   store.set("btr-games", JSON.stringify([{ url, title: titleOf(m), role: m.role, date: new Date().toLocaleDateString("fr-FR") }, ...games().filter((g) => g.url !== url)].slice(0, 12)));
 };
+/* jauge : une bouteille de champagne qui se remplit, le bouchon saute à l'objectif */
+let gScore = null, gFrom = 0, gAt = 0;
+function bottle(s) {
+  const pct = (n) => Math.max(0, Math.min(1, n / s.target));
+  if (gScore === null) gScore = gFrom = s.score;
+  else if (gScore !== s.score) { gFrom = gScore; gScore = s.score; gAt = Date.now(); }
+  const age = (Date.now() - gAt) / 1000, fresh = age < 3, d = fresh ? s.score - gFrom : 0;
+  const win = s.score >= s.target, left = s.target - s.score;
+  const shape = "M8 22Q8 8 24 8H214C246 8 254 27 286 29H352V51H286C254 53 246 72 214 72H24Q8 72 8 58Z";
+  const bubbles = Array.from({ length: 16 }, (_, i) => `<circle class="bub" cx="${18 + ((i * 53) % 330)}" cy="${i % 2 ? 48 : 58}" r="${1.5 + (i % 3)}" style="animation-delay:-${(i * 0.37) % 2}s"/>`).join("");
+  const spray = win ? Array.from({ length: 14 }, (_, i) => `<circle class="spray" cx="362" cy="40" r="${2 + (i % 3) * 1.5}" style="--x:${18 + (i % 5) * 9}px;--y:${((i * 29) % 70) - 35}px;animation-delay:${(i * 0.11).toFixed(2)}s"/>`).join("") : "";
+  return `<div class="bottle ${win ? "win" : ""}" style="--from:${pct(fresh ? gFrom : s.score)};--to:${pct(s.score)};--late:-${fresh ? age.toFixed(2) : 9}s">
+    <svg viewBox="0 0 420 80" aria-hidden="true"><defs><clipPath id="glass"><path d="${shape}"/></clipPath>
+      <linearGradient id="champ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b97d10"/></linearGradient></defs>
+      <path d="${shape}" fill="#06281c"/>
+      <g clip-path="url(#glass)"><g class="liquid"><rect x="8" y="0" width="346" height="80" fill="url(#champ)"/>${bubbles}</g></g>
+      <path d="${shape}" fill="none" stroke="#ffe28a" stroke-width="3"/>
+      <path d="M24 17H208" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
+      <rect x="330" y="26" width="22" height="28" fill="#f2c14e"/>
+      <g class="cork"><path d="M352 30H368Q378 30 378 40T368 50H352Z" fill="#c8945a" stroke="#6b4423" stroke-width="2"/></g>${spray}
+    </svg>${d ? `<b class="delta ${d < 0 ? "neg" : ""}">${d > 0 ? "+" + d : "−" + -d}</b>` : ""}
+    <span class="cheer">${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : ""}</span></div>`;
+}
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
 /* photo recadrée en carré et réduite avant l'envoi */
@@ -235,7 +258,7 @@ function remote(code, role, key) {
     const typing = document.activeElement?.id === "search";
     const menu = boss && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${bottle(s)}<p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     const song = app.querySelector("#song");
@@ -514,7 +537,7 @@ function tv(code) {
     const s = S, c = s.cur;
     initial = s.name.slice(0, 1).toUpperCase();
     if (s.photo !== faceId) { faceId = s.photo; face = s.photo ? Object.assign(new Image(), { src: `/api/photo?r=${code}&v=${s.photo}` }) : null; }
-    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox"><span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}<div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div></div>`;
+    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox"><span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}</div>`;
     let h = "";
     if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p>`;
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>

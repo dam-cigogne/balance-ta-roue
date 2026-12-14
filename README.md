@@ -13,6 +13,7 @@ Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication san
 - Points : auteur trouvé +3, raté -1 (auteur +1) ; gage réussi +2, raté -1 ; duel gagné +2, perdu -1. Objectif 15/20/30. Limite : 600 invités.
 - En ligne : https://balance-ta-roue.dam-cigogne.workers.dev (Cloudflare, déploiement auto à chaque push).
 - Morceau entier : bouton Apple Music sur le téléphone animateur (ouvre la recherche, coupe la télé).
+- Jauge : bouteille de champagne (bulles, +points animés, bouchon qui saute à l'objectif).
 - Appli Android (android/, APK fabriqué par GitHub Actions) : https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk
 - À faire : modes Équipes (rouge contre bleu) et Solo (vert et laiton).
 
