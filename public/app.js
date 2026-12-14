@@ -661,24 +661,25 @@ function tv(code) {
     big.innerHTML = p ? `<img src="${picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}` : "";
   };
   const photosTv = (m) => {
-    const list = m.album || [], last = list[list.length - 1], sig = list.map((p) => p.id).join();
+    const list = m.album || [], last = list[list.length - 1], sig = list.map((p) => p.id + !!p.seen).join();
     fab.hidden = !list.length;
     if (sig !== albKey) {
       albKey = sig;
-      fab.innerHTML = last ? `<img src="${picUrl(code, key, last.id)}" alt=""><b>${list.length}</b>` : "";
-      gallery.innerHTML = list.map((p) => `<img src="${picUrl(code, key, p.id)}" data-id="${p.id}" loading="lazy" alt="">`).join("");
+      fab.innerHTML = last ? `📸<b>${list.length}</b>` : "";
+      // pas encore dévoilée : carte mystère, l'image n'est même pas chargée
+      gallery.innerHTML = list.map((p, i) => p.seen ? `<img src="${picUrl(code, key, p.id)}" data-id="${p.id}" loading="lazy" alt="">` : `<button class="mystery" data-id="${p.id}">?<small>${i + 1}</small></button>`).join("");
       if (!list.length) gallery.hidden = true;
     }
     if (m.show || m.slide) gallery.hidden = true;
     if (m.slide && list.length) {
-      if (!slideTimer) { const step = () => { const l = S.album; const p = l[slideAt++ % l.length]; display(p); if (p && !p.seen) send({ t: "seen", id: p.id }); }; step(); slideTimer = setInterval(step, 6000); }
+      if (!slideTimer) { const step = () => { const l = S.pause ? S.album.filter((p) => p.seen) : S.album; const p = l[slideAt++ % l.length]; display(p); if (p && !p.seen) send({ t: "seen", id: p.id }); }; step(); slideTimer = setInterval(step, 6000); }
     } else {
       clearInterval(slideTimer); slideTimer = null;
       display(list.find((p) => p.id === m.show));
     }
   };
   fab.onclick = () => (gallery.hidden = !gallery.hidden);
-  gallery.onclick = (e) => { if (e.target.dataset.id) send({ t: "show", id: e.target.dataset.id }); gallery.hidden = true; };
+  gallery.onclick = (e) => { const id = e.target.closest("[data-id]")?.dataset.id; if (id) send({ t: "show", id }); gallery.hidden = true; };
   big.onclick = () => send({ t: "show", id: null });
 
   // pause : grand décompte, puis alarme jusqu'à la reprise par l'animateur

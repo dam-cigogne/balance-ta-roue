@@ -16,7 +16,7 @@ Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication san
 - Jauge : bouteille de champagne (bulles, +points animés, bouchon qui saute à l'objectif).
 - Album : chaque invité envoie une photo, l'animateur en ajoute autant qu'il veut (300 max) ; affichage en grand ou diaporama, depuis le téléphone ou la vignette en bas à droite de la télé.
 - Relier un écran : « Afficher une partie ici » sur l'accueil (code de partie + code écran à 4 chiffres affiché chez l'animateur).
-- Pauses (anniversaire) : 10/20/30/45 min depuis l'animateur, décompte sur l'écran, alarme à la fin jusqu'à la reprise ; les photos déjà montrées défilent en fond.
+- Pauses (anniversaire) : 10/20/30/45 min depuis l'animateur, décompte sur l'écran, alarme à la fin jusqu'à la reprise ; les photos déjà dévoilées défilent en fond (les autres restent masquées, y compris dans la galerie télé).
 - Appli Android (android/, APK fabriqué par GitHub Actions) : https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk
 - À faire : modes Équipes (rouge contre bleu) et Solo (vert et laiton).
 
