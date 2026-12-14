@@ -11,10 +11,20 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/api/music") {
       // extraits gratuits de 30 s de l'API publique Deezer
-      const q = { fete: "tubes soirée française", disco: "disco funk classics", annees80: "années 80 tubes", annees2000: "tubes années 2000", latino: "latino fiesta" }[url.searchParams.get("style")] || "tubes soirée française";
+      const lists = {
+        fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes"],
+        disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
+        annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
+        annees2000: ["Black Eyed Peas", "Shakira", "Tragédie", "Sean Paul", "Rihanna", "David Guetta"],
+        latino: ["Daddy Yankee", "Shakira", "Luis Fonsi", "Gipsy Kings", "Enrique Iglesias", "J Balvin"],
+      };
+      const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 6);
       try {
-        const d = await (await fetch(`https://api.deezer.com/search?limit=60&q=${encodeURIComponent(q)}`)).json();
-        const t = (d.data || []).filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
+        const found = await Promise.all(names.map(async (n) => {
+          const d = await (await fetch(`https://api.deezer.com/search?limit=6&q=${encodeURIComponent(`artist:"${n}"`)}`)).json();
+          return d.data || [];
+        }));
+        const t = found.flat().filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
         for (let i = t.length - 1; i > 0; i--) { const j = rnd(i + 1); [t[i], t[j]] = [t[j], t[i]]; }
         return json({ tracks: t });
       } catch { return json({ tracks: [] }); }
@@ -57,7 +67,6 @@ export class Room extends DurableObject {
       players: {}, entries: {}, cur: null, duel: null, usedQ: [], spins: 0,
     };
     await this.save();
-    await this.ctx.storage.setAlarm(Date.now() + 48 * 3600e3); // effacée au bout de 48 h
     return { tvKey: this.g.tvKey };
   }
 
@@ -67,7 +76,14 @@ export class Room extends DurableObject {
     this.g = undefined;
   }
 
-  save() { return this.ctx.storage.put("g", this.g); }
+  async save() {
+    // gardée 90 jours après la dernière activité
+    if (!this.g.kept || Date.now() - this.g.kept > 86400e3) {
+      this.g.kept = Date.now();
+      await this.ctx.storage.setAlarm(Date.now() + 90 * 86400e3);
+    }
+    await this.ctx.storage.put("g", this.g);
+  }
 
   async fetch() {
     const [client, server] = Object.values(new WebSocketPair());
@@ -86,6 +102,13 @@ export class Room extends DurableObject {
 
     if (m.t === "hello") return this.hello(ws, m);
     let changed = false;
+    if (me.role === "a" && m.t === "delete") {
+      for (const s of this.ctx.getWebSockets()) { s.send(JSON.stringify({ t: "gone" })); s.close(1000, "effacée"); }
+      await this.ctx.storage.deleteAlarm();
+      await this.ctx.storage.deleteAll();
+      this.g = undefined;
+      return;
+    }
     if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = this.guest(ws, me.pid, m);
@@ -205,6 +228,11 @@ export class Room extends DurableObject {
         g.cur.result = { ok, author: ok ? g.players[author].name : null };
         g.stage = "reveal"; return true;
       }
+      case "replay": // mêmes invités, mêmes surprises, scores à zéro
+        Object.values(g.entries).forEach((e) => (e.used = false));
+        Object.values(g.players).forEach((p) => (p.pts = 0));
+        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, cur: null, duel: null, stage: "lobby" });
+        return true;
       case "music":
         g.music = !g.music; return true;
       case "next":

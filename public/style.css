@@ -104,3 +104,5 @@ h1.small{font-size:clamp(1.7rem,8vw,2.3rem);line-height:1.1}
 @media (prefers-reduced-motion:reduce){.set i,.set::before{animation:none}}
 .pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.pills button{font-size:.85rem;padding:9px 12px}
 .item{align-items:stretch}.item>button{font-family:Texte;font-size:.95rem;text-align:left}.item>.del{flex:0 0 46px;text-align:center;padding:0}
+.exit{position:fixed;right:10px;bottom:10px;z-index:10;padding:8px 12px;opacity:.55}
+.item small{opacity:.65;font-size:.75rem}

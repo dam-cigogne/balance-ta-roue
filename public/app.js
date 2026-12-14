@@ -30,9 +30,10 @@ function connect(code, helloFn, handler) {
   ws.onmessage = (e) => {
     if (e.data === "pong") return;
     const m = JSON.parse(e.data);
-    if (m.t === "gone") return message("Cette partie n'existe plus.");
+    if (m.t === "gone") { forget(location.pathname + location.search); return message("Cette partie n'existe plus."); }
     if (m.t === "denied") return message(m.why);
     if (m.mode) document.body.dataset.theme = m.mode;
+    if (m.t === "state") remember(m);
     onMsg(m);
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
@@ -40,6 +41,14 @@ function connect(code, helloFn, handler) {
 const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25000);
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
+/* parties enregistrées sur cet appareil */
+const games = () => { try { return JSON.parse(store.get("btr-games")) || []; } catch { return []; } };
+const forget = (url) => store.set("btr-games", JSON.stringify(games().filter((g) => g.url !== url)));
+const remember = (m) => {
+  const url = location.pathname + location.search, old = games().find((g) => g.url === url);
+  if (old && old.title === titleOf(m)) return;
+  store.set("btr-games", JSON.stringify([{ url, title: titleOf(m), role: m.role, date: new Date().toLocaleDateString("fr-FR") }, ...games().filter((g) => g.url !== url)].slice(0, 12)));
+};
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
 /* ---------- Accueil ---------- */
@@ -47,6 +56,7 @@ function home() {
   let mode = "anniv";
   app.innerHTML = `<div class="phone">
     <h1>Balance<br>ta Roue</h1><p class="sub">La soirée où tes potes balancent… sans signer.</p>
+    ${games().length ? `<div class="card"><h2>💾 Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">▶ ${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
     <div class="card"><h2>Créer une partie sur la télé</h2>
       <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
       <div class="row"><button class="alt" disabled>👥 Équipes (bientôt)</button><button class="alt" disabled>🙋 Solo (bientôt)</button></div>
@@ -56,6 +66,8 @@ function home() {
       <button id="go">Lancer sur cet écran</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
   on("[data-m]", (b) => { mode = b.dataset.m; document.body.dataset.theme = mode; app.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b)); });
+  on("[data-go]", (b) => (location.href = b.dataset.go));
+  on("[data-rm]", (b) => { if (confirm("Retirer cette partie de la liste ?")) { forget(b.dataset.rm); home(); } });
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
   on("#go", async (btn) => {
     const name = app.querySelector("#name").value.trim();
@@ -180,10 +192,22 @@ function remote(code, role, key) {
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const typing = document.activeElement?.id === "search";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
+    const menu = boss && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
+      ? `<div class="card"><h2>⚙️ La partie</h2><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     for (const [id, t] of [["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
+    on("#quit", () => (location.href = "/"));
+    on("#replay", () => confirm("Remettre les scores à zéro et rejouer avec les mêmes invités et surprises ?") && send({ t: "replay" }));
+    on("#del", () => confirm("Effacer la partie, les noms et les souvenirs ? Impossible de revenir en arrière.") && send({ t: "delete" }));
+    on("#share", async () => {
+      const url = `${location.origin}/?r=${code}`, text = `${titleOf(S)} : écris ton souvenir et ton gage en secret !`;
+      try {
+        if (navigator.share) await navigator.share({ text, url });
+        else { await navigator.clipboard.writeText(`${text} ${url}`); alert("Lien copié"); }
+      } catch {}
+    });
     on("[data-j]", (el) => send({ t: "judge", ok: el.dataset.j === "1" }));
     on("#joker", () => confirm("Passer ce gage avec le seul joker ?") && send({ t: "joker" }));
     on("#end", () => confirm("Terminer la partie ?") && send({ t: "end" }));
@@ -369,9 +393,10 @@ function tv(code) {
   const key = store.get("btr-tv-" + code);
   if (!key) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><div class="track"></div><div class="curtain"><h1>Balance<br>ta Roue</h1><button class="big" id="show" autofocus>▶ Démarrer le spectacle</button></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><h1>Balance<br>ta Roue</h1><button class="big" id="show" autofocus>▶ Démarrer le spectacle</button></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
+  app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
   app.querySelector("#show").onclick = async () => {
     audio = new AudioContext();
     app.querySelector(".curtain").remove();
