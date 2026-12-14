@@ -106,3 +106,11 @@ h1.small{font-size:clamp(1.7rem,8vw,2.3rem);line-height:1.1}
 .item{align-items:stretch}.item>button{font-family:Texte;font-size:.95rem;text-align:left}.item>.del{flex:0 0 46px;text-align:center;padding:0}
 .exit{position:fixed;right:10px;bottom:10px;z-index:10;padding:8px 12px;opacity:.55}
 .item small{opacity:.65;font-size:.75rem}
+.bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:14px}
+.sheet{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:190mm;margin:auto;background:#fff;color:#111}
+.ticket{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5mm;text-align:center;padding:3mm;height:68mm;border:1px dashed #999;break-inside:avoid;overflow:hidden}
+.ticket h2{font-size:4.2mm;color:#0b2341}.ticket .q{width:36mm;max-width:80%}.ticket .q svg{display:block;width:100%;height:auto}
+.ticket b{font-family:Titre;font-weight:400;font-size:4.5mm}.ticket p,.ticket small{font-size:3mm}
+.sheet.poster{grid-template-columns:1fr}.poster .ticket{height:260mm;gap:8mm;border:3mm double #c9901c}
+.poster h2{font-size:13mm}.poster .ticket .q{width:125mm}.poster b{font-size:14mm}.poster p,.poster small{font-size:7mm}
+@media print{@page{size:A4;margin:10mm}body{background:#fff;min-height:0}.set,.bar,#fx{display:none}}

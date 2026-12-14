@@ -193,7 +193,7 @@ function remote(code, role, key) {
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const typing = document.activeElement?.id === "search";
     const menu = boss && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
-      ? `<div class="card"><h2>⚙️ La partie</h2><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
+      ? `<div class="card"><h2>⚙️ La partie</h2><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
@@ -201,6 +201,7 @@ function remote(code, role, key) {
     on("#quit", () => (location.href = "/"));
     on("#replay", () => confirm("Remettre les scores à zéro et rejouer avec les mêmes invités et surprises ?") && send({ t: "replay" }));
     on("#del", () => confirm("Effacer la partie, les noms et les souvenirs ? Impossible de revenir en arrière.") && send({ t: "delete" }));
+    on("#qrprint", () => (location.href = `/?print=${code}&n=${encodeURIComponent(titleOf(S))}`));
     on("#share", async () => {
       const url = `${location.origin}/?r=${code}`, text = `${titleOf(S)} : écris ton souvenir et ton gage en secret !`;
       try {
@@ -487,9 +488,24 @@ function tv(code) {
   });
 }
 
+/* ---------- QR à imprimer (invités uniquement) ---------- */
+function printPage(code) {
+  const title = Q.get("n") || "Balance ta Roue", link = `${location.origin}/?r=${code}`;
+  const card = `<div class="ticket"><h2>${esc(title)}</h2><div class="q">${qr(link)}</div><b>Scanne et balance !</b><p>Ton souvenir et ton gage, en secret.</p><small>Code : ${code}</small></div>`;
+  let poster = false;
+  const render = () => {
+    app.innerHTML = `<div class="bar"><button id="print">🖨️ Imprimer</button><button class="alt" id="fmt">${poster ? "Cartes à distribuer" : "Affiche A4"}</button><button class="alt" id="back">Retour</button></div><div class="sheet ${poster ? "poster" : ""}">${card.repeat(poster ? 1 : 8)}</div>`;
+    on("#print", () => window.print());
+    on("#fmt", () => { poster = !poster; render(); });
+    on("#back", () => history.back());
+  };
+  render();
+}
+
 const code = (Q.get("tv") || Q.get("r") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
 else if (Q.get("r") && Q.get("a")) remote(code, "a", Q.get("a"));
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);
+else if (Q.get("print")) printPage(Q.get("print").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5));
 else home();
