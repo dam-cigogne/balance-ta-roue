@@ -231,7 +231,7 @@ function remote(code, role, key) {
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     if (boss && dj) b = djView();
     const typing = document.activeElement?.id === "search";
-    const menu = boss && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
+    const menu = boss && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
