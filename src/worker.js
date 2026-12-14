@@ -1,0 +1,306 @@
+import { DurableObject } from "cloudflare:workers";
+import { QUESTIONS } from "./questions.js";
+
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === "/api/music") {
+      // extraits gratuits de 30 s de l'API publique Deezer
+      const q = { fete: "party hits", disco: "disco funk classics", annees80: "années 80", annees2000: "hits 2000 dance", latino: "latino fiesta" }[url.searchParams.get("style")] || "party hits";
+      try {
+        const d = await (await fetch(`https://api.deezer.com/search?limit=60&q=${encodeURIComponent(q)}`)).json();
+        const t = (d.data || []).filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
+        for (let i = t.length - 1; i > 0; i--) { const j = rnd(i + 1); [t[i], t[j]] = [t[j], t[i]]; }
+        return json({ tracks: t });
+      } catch { return json({ tracks: [] }); }
+    }
+    if (url.pathname === "/api/create" && req.method === "POST") {
+      const body = await req.json().catch(() => ({}));
+      const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      for (let i = 0; i < 5; i++) {
+        const code = Array.from({ length: 5 }, () => A[rnd(A.length)]).join("");
+        const res = await env.ROOMS.get(env.ROOMS.idFromName(code)).create(body);
+        if (res) return json({ code, ...res });
+      }
+      return json({ error: "réessayez" }, 500);
+    }
+    if (url.pathname === "/ws") {
+      const code = (url.searchParams.get("r") || "").toUpperCase();
+      if (req.headers.get("Upgrade") !== "websocket" || !/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
+
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.last = new WeakMap(); // dernier état envoyé à chaque écran
+    ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get("g"); });
+  }
+
+  async create({ mode, name, target, style }) {
+    if (this.g) return null;
+    this.g = {
+      mode: mode === "evg" ? "evg" : "anniv",
+      name: clean(name, 30) || "X",
+      target: Math.min(100, Math.max(5, parseInt(target) || 20)),
+      tvKey: rid(), xKey: rid(), xToken: null, aKey: rid(), aToken: null,
+      style: clean(style, 20) || "fete", music: true,
+      stage: "lobby", score: 0, joker: true,
+      players: {}, entries: {}, cur: null, duel: null, usedQ: [], spins: 0,
+    };
+    await this.save();
+    await this.ctx.storage.setAlarm(Date.now() + 48 * 3600e3); // effacée au bout de 48 h
+    return { tvKey: this.g.tvKey };
+  }
+
+  async alarm() {
+    for (const ws of this.ctx.getWebSockets()) ws.close(1000, "expirée");
+    await this.ctx.storage.deleteAll();
+    this.g = undefined;
+  }
+
+  save() { return this.ctx.storage.put("g", this.g); }
+
+  async fetch() {
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({});
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, raw) {
+    if (typeof raw !== "string" || raw.length > 2000) return;
+    if (raw === "ping") return ws.send("pong");
+    let m; try { m = JSON.parse(raw); } catch { return; }
+    const g = this.g;
+    if (!g) return ws.send(JSON.stringify({ t: "gone" }));
+    const me = ws.deserializeAttachment() || {};
+
+    if (m.t === "hello") return this.hello(ws, m);
+    let changed = false;
+    if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
+    else if (me.role === "x") changed = ["stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
+    else if (me.role === "p") changed = this.guest(ws, me.pid, m);
+    if (changed) { await this.save(); this.broadcast(); }
+  }
+
+  async hello(ws, m) {
+    const g = this.g;
+    const deny = (why) => ws.send(JSON.stringify({ t: "denied", why }));
+    let att;
+    if (m.role === "tv") {
+      if (m.key !== g.tvKey) return deny("Écran non autorisé");
+      att = { role: "tv" };
+    } else if (m.role === "a") {
+      if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
+      g.aToken = clean(m.token, 40);
+      att = { role: "a" };
+    } else if (m.role === "x") {
+      // le premier téléphone qui scanne le QR télécommande la garde
+      if (m.key !== g.xKey || (g.xToken && g.xToken !== m.token)) return deny("La télécommande est déjà prise");
+      g.xToken = clean(m.token, 40);
+      att = { role: "x" };
+    } else {
+      let pid = Object.keys(g.players).find((id) => g.players[id].token === m.token);
+      if (!pid) {
+        const first = clean(m.first, 20), last = clean(m.last, 20);
+        if (!first || !last) return ws.send(JSON.stringify({ t: "needName", name: g.name, mode: g.mode }));
+        if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
+        pid = rid().slice(0, 8);
+        g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`, pts: 0 };
+      }
+      att = { role: "p", pid };
+    }
+    ws.serializeAttachment(att);
+    this.last.delete(ws);
+    await this.save();
+    this.broadcast();
+  }
+
+  guest(ws, pid, m) {
+    const g = this.g;
+    if (m.t === "add" && g.stage !== "end") {
+      const kind = m.kind === "gage" ? "gage" : "anec";
+      const text = clean(m.text, 240);
+      const mine = Object.values(g.entries).filter((e) => e.by === pid && e.kind === kind).length;
+      if (text.length < 4 || mine >= 5 || Object.keys(g.entries).length >= 1500) return false;
+      g.entries[rid().slice(0, 8)] = { by: pid, kind, text, used: false };
+      ws.send(JSON.stringify({ t: "added" }));
+      return true;
+    }
+    if (m.t === "vote" && g.stage === "vote") {
+      g.cur.votes[pid] = !!m.ok;
+      return true;
+    }
+    if (g.duel && g.duel.opp === pid) return this.duelAction("opp", m);
+    return false;
+  }
+
+  command(m) {
+    const g = this.g;
+    const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
+    switch (m.t) {
+      case "start":
+        if (g.stage !== "lobby" || !left().length) return false;
+        g.stage = "idle"; return true;
+      case "spin":
+        if (g.stage !== "idle" || !left().length) return false;
+        g.stage = "spinning"; return true;
+      case "stop": {
+        if (g.stage !== "spinning") return false;
+        const l = left();
+        const [id, e] = l[rnd(l.length)];
+        e.used = true;
+        g.spins++;
+        g.cur = { id, kind: e.kind, votes: {}, result: null };
+        g.stage = e.kind === "gage" ? "vote" : "guess";
+        return true;
+      }
+      case "joker":
+        if (g.stage !== "vote" || !g.joker) return false;
+        g.joker = false; g.cur = null; g.stage = "idle"; return true;
+      case "closeVote": {
+        if (g.stage !== "vote") return false;
+        const v = Object.values(g.cur.votes);
+        const yes = v.filter(Boolean).length;
+        const ok = yes >= v.length - yes; // égalité ou aucun vote : réussi
+        g.cur.gage = { ok, yes, no: v.length - yes };
+        g.score += ok ? 2 : -1;
+        g.stage = "guess"; return true;
+      }
+      case "judge": {
+        if (g.stage !== "guess") return false;
+        const author = g.entries[g.cur.id].by;
+        const ok = !!m.ok;
+        g.score += ok ? 3 : -1;
+        if (!ok) g.players[author].pts += 1;
+        // le nom n'est montré à tous que si X a trouvé
+        g.cur.result = { ok, author: ok ? g.players[author].name : null };
+        g.stage = "reveal"; return true;
+      }
+      case "music":
+        g.music = !g.music; return true;
+      case "next":
+        if (g.stage !== "reveal" && !(g.stage === "duel" && g.duel.step === "done")) return false;
+        g.cur = null; g.duel = null;
+        g.stage = g.score >= g.target ? "end" : "idle"; return true;
+      case "duel": {
+        if (g.stage !== "idle") return false;
+        const authors = [...new Set(Object.values(g.entries).map((e) => e.by))];
+        const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
+        const pool = authors.filter((id) => online.has(id));
+        const opp = m.pid && pool.includes(m.pid) ? m.pid : pool[rnd(pool.length || 1)];
+        if (!opp) return false;
+        if (g.usedQ.length >= QUESTIONS.length) g.usedQ = [];
+        const free = QUESTIONS.map((_, i) => i).filter((i) => !g.usedQ.includes(i));
+        const q = free[rnd(free.length)];
+        g.usedQ.push(q);
+        const choices = QUESTIONS[q].slice(1);
+        for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
+        g.duel = { opp, q, choices, step: "buzz", at: Date.now(), who: null, ms: 0, tried: [], win: null };
+        g.stage = "duel"; return true;
+      }
+      case "cancel":
+        if (g.stage !== "duel") return false;
+        g.duel = null; g.stage = "idle"; return true;
+      case "end":
+        if (g.stage === "lobby") return false;
+        g.stage = "end"; g.cur = null; g.duel = null; return true;
+      default:
+        return g.stage === "duel" ? this.duelAction("x", m) : false;
+    }
+  }
+
+  duelAction(side, m) {
+    const g = this.g, d = g.duel;
+    if (g.stage !== "duel") return false;
+    if (m.t === "buzz" && d.step === "buzz") {
+      d.who = side; d.ms = Date.now() - d.at; d.step = "answer"; return true;
+    }
+    if (m.t === "answer" && d.step === "answer" && d.who === side) {
+      const good = d.choices[m.i] === QUESTIONS[d.q][1];
+      d.tried.push(side);
+      if (good) {
+        d.win = side; d.step = "done";
+        if (side === "x") g.score += 2;
+        else { g.score -= 1; g.players[d.opp].pts += 1; }
+      } else if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x";
+      else d.step = "done";
+      return true;
+    }
+    return false;
+  }
+
+  view(role, pid) {
+    const g = this.g;
+    const all = Object.values(g.entries);
+    const players = Object.entries(g.players);
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music };
+    let duel = null;
+    if (g.duel) {
+      const d = g.duel;
+      duel = {
+        q: QUESTIONS[d.q][0], choices: d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
+        oppName: g.players[d.opp].name,
+        good: d.step === "done" ? QUESTIONS[d.q][1] : null,
+      };
+    }
+    if (role === "p") {
+      const mine = all.filter((e) => e.by === pid);
+      const inDuel = g.duel?.opp === pid;
+      return {
+        ...base, me: g.players[pid].name, pts: g.players[pid].pts,
+        anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
+        voted: g.cur?.votes[pid] ?? null,
+        text: g.stage === "vote" ? g.entries[g.cur.id].text : null,
+        duel: inDuel ? duel : null,
+      };
+    }
+    // le nom de l'auteur ne part jamais avant la révélation
+    const cur = g.cur && {
+      id: g.cur.id, kind: g.cur.kind, text: g.entries[g.cur.id].text, gage: g.cur.gage || null,
+      result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length,
+    };
+    const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
+    const authors = new Set(all.map((e) => e.by));
+    const shared = {
+      ...base, cur, duel, score: g.score, target: g.target, joker: g.joker, spins: g.spins,
+      count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
+    };
+    if (role === "x") return { ...shared, players: players.filter(([id]) => authors.has(id) && online.has(id)).map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+    if (role === "a") {
+      return {
+        ...shared, xKey: g.xKey, xOn: !!g.xToken,
+        author: g.cur ? g.players[g.entries[g.cur.id].by].name : null,
+        players: players.filter(([id]) => authors.has(id) && online.has(id)).map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+      };
+    }
+    return {
+      ...shared, aKey: g.aToken ? null : g.aKey,
+      last: players.slice(-12).map(([, p]) => p.name),
+      top: g.stage === "end" ? players.map(([, p]) => p).filter((p) => p.pts).sort((a, b) => b.pts - a.pts).slice(0, 3).map((p) => ({ name: p.name, pts: p.pts })) : [],
+    };
+  }
+
+  broadcast() {
+    if (!this.g) return;
+    for (const ws of this.ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment();
+      if (!a?.role) continue;
+      const msg = JSON.stringify(this.view(a.role, a.pid));
+      if (this.last.get(ws) === msg) continue;
+      this.last.set(ws, msg);
+      try { ws.send(msg); } catch {}
+    }
+  }
+
+  webSocketClose(ws, code) { try { ws.close(1000); } catch {} this.broadcast(); }
+}

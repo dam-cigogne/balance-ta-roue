@@ -1,1 +1,13 @@
-# balance-ta-roue
+# Balance ta Roue
+Jeu de soirée : la télé affiche la roue, la personne fêtée a la télécommande, les invités écrivent en secret. Aucune installation.
+
+## Point d'étape (à coller dans une nouvelle conversation)
+Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication sans son « Ok Github ».
+- Fait (v1, testé en local avec 3 invités) : mode anniversaire et EVG/EVJF, 3 QR (animateur sur la télé, X sur le téléphone de l'animateur, invités), rencontres/souvenirs et gages (5 max chacun), STOP, vote du gage, 1 joker par partie, l'animateur valide la réponse de X (nom affiché seulement si trouvé), duel buzzer culture G (QCM), scores, fin de partie, données effacées après 48 h.
+- Musique : extraits Deezer 30 s (/api/music, non testé contre Deezer réel), boucle synthétique en secours. Transitions animées sur la télé.
+- Technique : Cloudflare Worker + Durable Object (src/worker.js), pages statiques dans public/ servies par le même Worker. Test : npm i && npm run dev.
+- Points : auteur trouvé +3, raté -1 (auteur +1) ; gage réussi +2, raté -1 ; duel gagné +2, perdu -1. Objectif 15/20/30. Limite : 600 invités.
+- À faire : mise en ligne ; appli Android (WebView, APK construit par GitHub Actions, installable avec Downloader) une fois l'adresse connue ; modes Équipes (rouge contre bleu) et Solo (vert et laiton).
+
+## Mise en ligne (une seule fois)
+Cloudflare > Workers & Pages > Create > Import a repository > balance-ta-roue > Deploy. Ensuite chaque envoi sur GitHub met le jeu à jour.
