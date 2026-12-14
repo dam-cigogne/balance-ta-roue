@@ -19,7 +19,8 @@ const IDEAS = [
   "Danse 20 secondes sans musique",
   "Vends l'objet le plus proche comme dans un télé-achat",
 ];
-const titleOf = (s) => (s.mode === "evg" ? `EVG de ${s.name}` : `Anniversaire de ${s.name}`);
+const de = (n) => (/^[aeiouyàâéèêîïôûh]/i.test(n) ? "d'" : "de ") + n;
+const titleOf = (s) => (s.mode === "evg" ? "EVG " : "Anniversaire ") + de(s.name);
 
 let ws, S, hello, onMsg;
 function connect(code, helloFn, handler) {
@@ -79,17 +80,19 @@ function guest(code) {
     if (s.duel) body = duelPhone(s.duel, "opp", s.duel.oppName);
     else if (s.stage === "vote") body = `<div class="card"><h2>${esc(s.name)} fait le gage</h2><p class="sub">${esc(s.text)}</p><div class="row"><button class="${s.voted === true ? "on" : ""}" data-v="1">👍 Réussi</button><button class="hot ${s.voted === false ? "on" : ""}" data-v="0">👎 Raté</button></div></div>`;
     else if (s.stage === "end") body = `<div class="card"><h2>Partie terminée 🎉</h2><p class="sub">Regarde l'écran !</p></div>`;
+    else if (s.anec && s.gage) body = `<div class="card done"><div class="bigico">🎉</div><h2>Tu as tout balancé !</h2><p class="sub">Ton souvenir et ton gage sont dans la roue.<br>Garde ton téléphone : tu voteras pour les gages.</p></div>`;
     else {
-      const n = kind === "anec" ? s.anec : s.gage;
-      body = `<div class="row"><button class="alt ${kind === "anec" ? "on" : ""}" data-k="anec">💬 Souvenir ${s.anec}/5</button><button class="alt ${kind === "gage" ? "on" : ""}" data-k="gage">🎯 Gage ${s.gage}/5</button></div>
+      if (kind === "anec" ? s.anec : s.gage) kind = s.anec ? "gage" : "anec";
+      const tile = (k, ico, label, ok) => `<button class="tile ${kind === k ? "on" : ""}" data-k="${k}" ${ok ? "disabled" : ""}><span>${ok ? "✅" : ico}</span>${label}<small>${ok ? "envoyé" : "à écrire"}</small></button>`;
+      body = `<div class="row">${tile("anec", "💬", "Souvenir", s.anec)}${tile("gage", "🎯", "Gage", s.gage)}</div>
       <div class="card"><h2>${kind === "anec" ? `Ta rencontre avec ${esc(s.name)}, ou un souvenir` : `Donne un gage à ${esc(s.name)}`}</h2>
         <p class="sub">${kind === "anec" ? "Comment vous vous êtes connus, ou une anecdote vécue avec cette personne. Sans te nommer !" : "Malin et faisable ici, maintenant."}</p>
         ${kind === "gage" ? `<select id="idea"><option value="">💡 Besoin d'une idée ?</option>${IDEAS.map((i) => `<option>${esc(i)}</option>`).join("")}</select>` : ""}
         <textarea id="txt" maxlength="240" placeholder="Écris ici…">${esc(draft)}</textarea>
-        <button id="add" ${n >= 5 ? "disabled" : ""}>Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
+        <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     const focused = document.activeElement?.id === "txt";
-    app.innerHTML = `<div class="phone"><h2>${esc(titleOf(s))}</h2><p class="sub">${esc(s.me)} · ${s.pts} pt${s.pts > 1 ? "s" : ""} de piégeur</p>${body}</div>`;
+    app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.pts} pt${s.pts > 1 ? "s" : ""}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
     if (t) { t.oninput = () => (draft = t.value); if (focused) { t.focus(); t.setSelectionRange(draft.length, draft.length); } }
     const idea = app.querySelector("#idea");
@@ -148,7 +151,7 @@ function remote(code, role, key) {
       ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser()
-      : (boss ? `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button><p class="sub">${s.left} surprise(s) restante(s)</p>` : info("La roue va tourner…")) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="end">Terminer la partie</button>` : "");
+      : (boss ? `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button><p class="sub">${s.left} surprise(s) restante(s)</p>` : `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
     else if (s.stage === "duel") b = boss
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
@@ -247,39 +250,84 @@ function confetti() {
 }
 
 const N = 16, SEG = (Math.PI * 2) / N;
-let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, winKind = null;
+let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, kick = 0, disc = null, discKey = "", initial = "★";
+
+function dot(color) {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "#fff"); g.addColorStop(0.22, "#fff8d8"); g.addColorStop(0.45, color); g.addColorStop(1, "transparent");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+}
+let lamp = null;
+
+/* le disque est dessiné une seule fois puis tourné à chaque image */
+function buildDisc(evg) {
+  const c = document.createElement("canvas"); c.width = c.height = 1000;
+  const x = c.getContext("2d"); x.translate(500, 500);
+  const gold = evg ? ["#ffd08a", "#ff7a00"] : ["#ffe9a3", "#e9a92a"];
+  const styles = [
+    [gold, "#3a1d00"], [evg ? ["#3a3a3a", "#0d0d0d"] : ["#ff8a72", "#c81e3a"], "#fff"],
+    [["#fffdf4", "#f1dfb5"], "#3a1d00"], [evg ? ["#d8ff6b", "#6fb300"] : ["#2f8fd8", "#08346b"], evg ? "#142400" : "#fff"],
+  ];
+  for (let i = 0; i < N; i++) {
+    const [[c1, c2], ink] = styles[i % 4];
+    const g = x.createRadialGradient(0, 0, 90, 0, 0, 432); g.addColorStop(0, c1); g.addColorStop(1, c2);
+    x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
+    x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
+    x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
+    x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
+    x.fillText(i % 2 ? "GAGE" : "SOUVENIR", 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(i % 2 ? "🎯" : "💬", 388, 0);
+    x.restore();
+    x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
+  }
+  return c;
+}
+
+function metal(x, r1, r2, evg) {
+  const g = x.createLinearGradient(-r1, -r1, r1, r1);
+  const t = evg ? ["#5a2500", "#ffb257", "#7a3300", "#ffd9a0", "#4a1d00"] : ["#7a5200", "#ffe9a0", "#a87812", "#fff6d0", "#6b4600"];
+  t.forEach((col, i) => g.addColorStop(i / 4, col));
+  x.beginPath(); x.arc(0, 0, r1, 0, Math.PI * 2); x.moveTo(r2, 0); x.arc(0, 0, r2, 0, Math.PI * 2, true); x.fillStyle = g; x.fill();
+}
+
 function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv) return;
-  const x = cv.getContext("2d"), R = 500;
-  const css = getComputedStyle(document.body), A = css.getPropertyValue("--a").trim(), B = css.getPropertyValue("--b").trim();
-  const cols = [A, "#fff3d6", B, document.body.dataset.theme === "evg" ? "#1c1c1c" : "#14487a"];
+  const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
+  if (key !== discKey) { discKey = key; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
-  x.save(); x.translate(R, R);
-  x.beginPath(); x.arc(0, 0, 492, 0, 7); x.fillStyle = "#14100a"; x.fill();
-  x.lineWidth = 10; x.strokeStyle = A; x.stroke();
-  x.save(); x.rotate(angle);
-  for (let i = 0; i < N; i++) {
-    x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 450, i * SEG, (i + 1) * SEG); x.closePath();
-    x.fillStyle = cols[i % 4]; x.fill(); x.lineWidth = 4; x.strokeStyle = "#0006"; x.stroke();
-    x.save(); x.rotate((i + 0.5) * SEG);
-    x.fillStyle = i % 4 === 3 ? "#fff" : "#1b1200"; x.textAlign = "right"; x.textBaseline = "middle"; x.font = "900 34px system-ui";
-    x.fillText(i % 2 ? "GAGE 🎯" : "SOUVENIR 💬", 425, 0);
-    x.restore();
+  x.save(); x.translate(500, 500);
+  x.save(); x.shadowColor = evg ? "#ff7a00" : "#f2c14e"; x.shadowBlur = 40 + 15 * Math.sin(now / 400);
+  x.beginPath(); x.arc(0, 0, 478, 0, 7); x.fillStyle = "#160c02"; x.fill(); x.restore();
+  metal(x, 488, 466, evg);
+  x.save(); x.rotate(angle); x.drawImage(disc, -500, -500); x.restore();
+  metal(x, 446, 430, evg);
+  const step = Math.floor(now / (motion === "rest" ? 450 : 80));
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12, lit = (i + step) % 3 !== 0, r = lit ? 34 : 14;
+    x.globalAlpha = lit ? 1 : 0.55;
+    x.drawImage(lamp, Math.cos(a) * 456 - r, Math.sin(a) * 456 - r, r * 2, r * 2);
   }
+  x.globalAlpha = 1;
+  // reflet du vernis
+  const gl = x.createLinearGradient(0, -430, 0, 100); gl.addColorStop(0, "#ffffff55"); gl.addColorStop(0.55, "#ffffff08"); gl.addColorStop(1, "#fff0");
+  x.beginPath(); x.ellipse(0, -185, 345, 235, 0, 0, 7); x.fillStyle = gl; x.fill();
+  // moyeu
+  x.save(); x.shadowColor = "#000c"; x.shadowBlur = 30; x.beginPath(); x.arc(0, 0, 116, 0, 7); x.fillStyle = "#2a1700"; x.fill(); x.restore();
+  metal(x, 116, 88, evg);
+  const hub = x.createRadialGradient(-30, -35, 5, 0, 0, 92); hub.addColorStop(0, evg ? "#555" : "#3f7fc0"); hub.addColorStop(1, evg ? "#050505" : "#04152e");
+  x.beginPath(); x.arc(0, 0, 90, 0, 7); x.fillStyle = hub; x.fill();
+  x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8);
   x.restore();
-  for (let i = 0; i < 32; i++) {
-    const a = (i * Math.PI) / 16, lit = (i + Math.floor(now / (motion === "rest" ? 600 : 90))) % 2;
-    x.beginPath(); x.arc(Math.cos(a) * 471, Math.sin(a) * 471, 11, 0, 7);
-    x.fillStyle = lit ? "#fff" : "#7a6330"; x.shadowColor = A; x.shadowBlur = lit ? 25 : 0; x.fill();
-  }
-  x.shadowBlur = 0;
-  const hub = x.createRadialGradient(-30, -30, 10, 0, 0, 110); hub.addColorStop(0, "#fff"); hub.addColorStop(0.4, A); hub.addColorStop(1, "#3b2600");
-  x.beginPath(); x.arc(0, 0, 105, 0, 7); x.fillStyle = hub; x.fill();
-  x.fillStyle = "#1b1200"; x.font = "900 70px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("?", 0, 4);
-  x.restore();
-  x.beginPath(); x.moveTo(R - 40, 5); x.lineTo(R + 40, 5); x.lineTo(R, 100); x.closePath();
-  x.fillStyle = "#fff"; x.shadowColor = "#000a"; x.shadowBlur = 15; x.fill(); x.shadowBlur = 0;
+  // languette qui claque à chaque case
+  kick *= 0.86;
+  x.save(); x.translate(500, 34); x.rotate(-kick * 0.5); x.shadowColor = "#000b"; x.shadowBlur = 18; x.shadowOffsetY = 8;
+  x.beginPath(); x.moveTo(-46, -8); x.quadraticCurveTo(0, -36, 46, -8); x.lineTo(0, 108); x.closePath();
+  const rb = x.createLinearGradient(-46, 0, 46, 0); rb.addColorStop(0, "#ff9a8a"); rb.addColorStop(0.5, "#e0142f"); rb.addColorStop(1, "#7a0014");
+  x.fillStyle = rb; x.fill(); x.lineWidth = 7; x.strokeStyle = "#ffe9a0"; x.stroke();
+  x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fillStyle = "#fff6cf"; x.fill(); x.restore();
 }
 
 function tv(code) {
@@ -308,14 +356,15 @@ function tv(code) {
       if (k === 1) { motion = "rest"; settled = true; jingle(true); panel(); flash(S.cur?.kind === "gage" ? "Gage !" : "Souvenir !", S.cur?.kind === "gage" ? ["🎯", "😈"] : ["💬", "🤫"]); }
     }
     const seg = Math.floor(angle / SEG);
-    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; beep(900, 0.03, "square", 0.05); }
+    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; beep(900, 0.03, "square", 0.05); }
     drawWheel(now);
     requestAnimationFrame(loop);
   })(prev);
 
   function panel() {
     const s = S, c = s.cur;
-    header.innerHTML = `<h1>${esc(titleOf(s))}</h1><div class="scorebox">${s.score} / ${s.target} points${s.joker ? " · 🃏" : ""}<div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div></div>`;
+    initial = s.name.slice(0, 1).toUpperCase();
+    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox"><span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}<div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div></div>`;
     let h = "";
     if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p>`;
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>

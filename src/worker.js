@@ -11,7 +11,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/api/music") {
       // extraits gratuits de 30 s de l'API publique Deezer
-      const q = { fete: "party hits", disco: "disco funk classics", annees80: "années 80", annees2000: "hits 2000 dance", latino: "latino fiesta" }[url.searchParams.get("style")] || "party hits";
+      const q = { fete: "tubes soirée française", disco: "disco funk classics", annees80: "années 80 tubes", annees2000: "tubes années 2000", latino: "latino fiesta" }[url.searchParams.get("style")] || "tubes soirée française";
       try {
         const d = await (await fetch(`https://api.deezer.com/search?limit=60&q=${encodeURIComponent(q)}`)).json();
         const t = (d.data || []).filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
@@ -87,7 +87,7 @@ export class Room extends DurableObject {
     if (m.t === "hello") return this.hello(ws, m);
     let changed = false;
     if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
-    else if (me.role === "x") changed = ["stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
+    else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = this.guest(ws, me.pid, m);
     if (changed) { await this.save(); this.broadcast(); }
   }
@@ -131,7 +131,7 @@ export class Room extends DurableObject {
       const kind = m.kind === "gage" ? "gage" : "anec";
       const text = clean(m.text, 240);
       const mine = Object.values(g.entries).filter((e) => e.by === pid && e.kind === kind).length;
-      if (text.length < 4 || mine >= 5 || Object.keys(g.entries).length >= 1500) return false;
+      if (text.length < 4 || mine >= 1 || Object.keys(g.entries).length >= 1500) return false;
       g.entries[rid().slice(0, 8)] = { by: pid, kind, text, used: false };
       ws.send(JSON.stringify({ t: "added" }));
       return true;
