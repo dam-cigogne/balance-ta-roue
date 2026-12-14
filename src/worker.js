@@ -52,6 +52,13 @@ export default {
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
+    if (url.pathname === "/api/screen" && req.method === "POST") {
+      const { code, pin } = await req.json().catch(() => ({}));
+      const c = String(code || "").toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(c)) return json({ error: "Code inconnu" }, 400);
+      const res = await env.ROOMS.get(env.ROOMS.idFromName(c)).screen(String(pin || ""));
+      return json(res, res.tvKey ? 200 : 403);
+    }
     if (url.pathname === "/ws") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (req.headers.get("Upgrade") !== "websocket" || !/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
@@ -81,6 +88,22 @@ export class Room extends DurableObject {
     };
     await this.save();
     return { tvKey: this.g.tvKey };
+  }
+
+  // relier un rétro ou un PC à une partie avec le code affiché chez l'animateur
+  async screen(pin) {
+    const g = this.g;
+    if (!g?.pin) return { error: "Code inconnu" };
+    if (g.lock > Date.now()) return { error: "Trop d'essais, attends 10 minutes" };
+    if (pin !== g.pin) {
+      g.fails = (g.fails || 0) + 1;
+      if (g.fails >= 10) { g.fails = 0; g.lock = Date.now() + 600e3; }
+      await this.save();
+      return { error: "Code écran incorrect" };
+    }
+    g.fails = 0;
+    await this.save();
+    return { tvKey: g.tvKey };
   }
 
   async alarm() {
@@ -202,6 +225,7 @@ export class Room extends DurableObject {
     } else if (m.role === "a") {
       if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
       g.aToken = clean(m.token, 40);
+      g.pin ||= String(1000 + rnd(9000));
       att = { role: "a" };
     } else if (m.role === "x") {
       // le premier téléphone qui scanne le QR télécommande la garde
@@ -439,7 +463,7 @@ export class Room extends DurableObject {
     if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
       return {
-        ...shared, ...pics, xKey: g.xKey, xOn: !!g.xToken,
+        ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
         players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };

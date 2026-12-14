@@ -15,6 +15,7 @@ Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication san
 - Morceau entier : bouton Apple Music sur le téléphone animateur (ouvre la recherche, coupe la télé).
 - Jauge : bouteille de champagne (bulles, +points animés, bouchon qui saute à l'objectif).
 - Album : chaque invité envoie une photo, l'animateur en ajoute autant qu'il veut (300 max) ; affichage en grand ou diaporama, depuis le téléphone ou la vignette en bas à droite de la télé.
+- Relier un écran : « Afficher une partie ici » sur l'accueil (code de partie + code écran à 4 chiffres affiché chez l'animateur).
 - Appli Android (android/, APK fabriqué par GitHub Actions) : https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk
 - À faire : modes Équipes (rouge contre bleu) et Solo (vert et laiton).
 

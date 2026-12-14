@@ -132,10 +132,21 @@ function home() {
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button></div>
+    <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
   on("[data-m]", (b) => { mode = b.dataset.m; document.body.dataset.theme = mode; app.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b)); });
   on("[data-go]", (b) => (location.href = b.dataset.go));
   on("[data-rm]", (b) => { if (confirm("Retirer cette partie de la liste ?")) { forget(b.dataset.rm); home(); } });
+  on("#screen", async (btn) => {
+    const c = app.querySelector("#scode").value.trim().toUpperCase(), pin = app.querySelector("#spin4").value.trim();
+    if (c.length !== 5 || pin.length !== 4) return;
+    try {
+      const r = await (await fetch("/api/screen", { method: "POST", body: JSON.stringify({ code: c, pin }) })).json();
+      if (!r.tvKey) { btn.textContent = r.error || "Erreur, réessayer"; return; }
+      store.set("btr-tv-" + c, r.tvKey);
+      location.href = `/?tv=${c}`;
+    } catch { btn.textContent = "Erreur, réessayer"; }
+  });
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
   on("#go", async (btn) => {
     const name = app.querySelector("#name").value.trim();
@@ -313,6 +324,14 @@ function remote(code, role, key) {
     }
     const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
     app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
+    if (menu) app.querySelector("#share").closest(".card").insertAdjacentHTML("beforebegin", `<div class="card"><h2>📺 Écran rétro ou PC</h2><p class="sub">Sur cet écran, ouvre le jeu, puis « Afficher une partie ici » :</p><p>Partie <b class="big-code">${code}</b><br>Code écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">📤 Envoyer l'adresse du jeu et de l'appli</button></div>`);
+    on("#apk", async () => {
+      const text = `Jeu (PC) : ${location.origin}\nAppli Android (rétro, avec Downloader) : ${location.origin}/apk`;
+      try {
+        if (navigator.share) await navigator.share({ text });
+        else { await navigator.clipboard.writeText(text); alert("Adresses copiées"); }
+      } catch {}
+    });
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; render(); });
     on("#addpics", () => pick.click());
