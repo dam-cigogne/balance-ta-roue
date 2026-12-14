@@ -118,6 +118,14 @@ function picker(multiple, done) {
 }
 const picUrl = (code, key, id) => `/api/album?r=${code}&id=${id}&key=${key}`;
 
+const clock = (ms) => { const t = Math.ceil(ms / 1000); return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+/* décompte affiché sur les téléphones */
+setInterval(() => document.querySelectorAll("[data-end]").forEach((el) => {
+  const left = +el.dataset.end - Date.now();
+  el.textContent = left > 0 ? clock(left) : "⏰ C'est l'heure !";
+}), 500);
+const pauseClock = (p) => `<p class="big-code" data-end="${Date.now() + p.left}">${p.left > 0 ? clock(p.left) : "⏰ C'est l'heure !"}</p>`;
+
 /* ---------- Accueil ---------- */
 function home() {
   let mode = "anniv";
@@ -302,6 +310,10 @@ function remote(code, role, key) {
       <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
       <div class="row"><button class="alt ${s.slide ? "on" : ""}" id="slide" ${s.album.length ? "" : "disabled"}>${s.slide ? "⏹ Stop diaporama" : "▶ Diaporama"}</button><button class="alt" id="hide" ${s.show || s.slide ? "" : "disabled"}>Masquer</button></div>
       <button class="alt" id="closealb">Retour au jeu</button></div>`;
+    if (s.pause) b = boss
+      ? `<div class="card"><h2>⏸ Pause</h2>${pauseClock(s.pause)}<p class="sub">Le décompte est sur l'écran. Les photos et la musique restent disponibles.</p><button id="resume">▶ Reprendre le jeu</button><button class="alt" id="more">+ 5 minutes</button></div>`
+      : `<div class="card"><h2>⏸ Pause</h2>${pauseClock(s.pause)}</div>`;
+    else if (boss && s.mode === "anniv" && ["idle", "reveal"].includes(s.stage) && !choosing && !bank) b += `<div class="card"><h2>⏸ Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>`;
     if (boss && photos) b = albView();
     else if (boss && dj) b = djView();
     else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
@@ -332,6 +344,9 @@ function remote(code, role, key) {
         else { await navigator.clipboard.writeText(text); alert("Adresses copiées"); }
       } catch {}
     });
+    on("[data-min]", (el) => confirm(`Pause de ${el.dataset.min} minutes ?`) && send({ t: "pause", min: +el.dataset.min }));
+    on("#more", () => send({ t: "more" }));
+    on("#resume", () => send({ t: "resume" }));
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; render(); });
     on("#addpics", () => pick.click());
@@ -581,7 +596,7 @@ function tv(code) {
   };
   const mix = () => {
     const base = { lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S?.stage] ?? 0.5;
-    music.level(!S?.music || music.silent ? 0 : (music.special ? 1 : base) * (S.vol ?? 1));
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (music.special ? 1 : base) * (S.vol ?? 1));
   };
   let settled = true;
 
@@ -656,7 +671,7 @@ function tv(code) {
     }
     if (m.show || m.slide) gallery.hidden = true;
     if (m.slide && list.length) {
-      if (!slideTimer) { const step = () => { const l = S.album; display(l[slideAt++ % l.length]); }; step(); slideTimer = setInterval(step, 6000); }
+      if (!slideTimer) { const step = () => { const l = S.album; const p = l[slideAt++ % l.length]; display(p); if (p && !p.seen) send({ t: "seen", id: p.id }); }; step(); slideTimer = setInterval(step, 6000); }
     } else {
       clearInterval(slideTimer); slideTimer = null;
       display(list.find((p) => p.id === m.show));
@@ -666,10 +681,52 @@ function tv(code) {
   gallery.onclick = (e) => { if (e.target.dataset.id) send({ t: "show", id: e.target.dataset.id }); gallery.hidden = true; };
   big.onclick = () => send({ t: "show", id: null });
 
+  // pause : grand décompte, puis alarme jusqu'à la reprise par l'animateur
+  const rest = Object.assign(document.createElement("div"), { className: "pause", hidden: true });
+  document.body.append(rest);
+  let pauseEnd = 0, over = false, alarm = null;
+  const ring = () => [880, 1175, 880, 1175].forEach((f, i) => setTimeout(() => beep(f, 0.22, "square", 0.35), i * 260));
+  const tick = () => {
+    if (!S?.pause) return;
+    const left = pauseEnd - Date.now(), done = left <= 0;
+    rest.classList.toggle("mini", !done && !!(S.show || S.slide));
+    rest.querySelector("b").textContent = clock(Math.max(0, left));
+    rest.querySelector("i").style.width = `${Math.max(0, Math.min(100, (left / S.pause.total) * 100))}%`;
+    if (done !== over) {
+      over = done;
+      rest.classList.toggle("over", done);
+      rest.querySelector("h2").textContent = done ? "⏰ On reprend !" : "⏸ Pause";
+      rest.querySelector("p").textContent = done ? "Tout le monde revient à la roue !" : "La roue reprend dans…";
+      clearInterval(alarm);
+      if (done) { ring(); alarm = setInterval(ring, 2500); if (S.show || S.slide) send({ t: "show", id: null }); }
+      mix();
+    }
+  };
+  setInterval(tick, 250);
+  // en fond : seulement les photos déjà montrées à l'écran
+  let bgAt = 0;
+  const backdrop = () => {
+    const img = rest.querySelector("figure img"), list = (S?.album || []).filter((p) => p.seen);
+    if (!img) return;
+    img.hidden = !list.length;
+    if (!list.length) return;
+    const src = picUrl(code, key, list[bgAt++ % list.length].id);
+    if (img.getAttribute("src") === src) return;
+    img.src = src; img.style.animation = "none"; void img.offsetWidth; img.style.animation = "";
+  };
+  setInterval(backdrop, 7000);
+  const pauseTv = (m) => {
+    if (!m.pause) { rest.hidden = true; over = false; clearInterval(alarm); return; }
+    pauseEnd = Date.now() + m.pause.left;
+    if (rest.hidden) { rest.hidden = false; over = false; rest.className = "pause"; rest.innerHTML = `<figure><img alt="" hidden></figure><h2>⏸ Pause</h2><p>La roue reprend dans…</p><b></b><div><i></i></div>`; backdrop(); }
+    tick();
+  };
+
   connect(code, () => ({ t: "hello", role: "tv", key }), (m) => {
     if (m.t !== "state") return;
     const old = S; S = m;
     photosTv(m);
+    pauseTv(m);
     if (!loading) loading = music.load(m.style);
     else if (old && old.style !== m.style) loading = music.load(m.style).then(() => { if (!music.special) { music.i = 0; music.next(); } });
     if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);

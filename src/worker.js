@@ -207,7 +207,7 @@ export class Room extends DurableObject {
     }
     const stage = g.stage;
     if (me.role === "a" && m.t === "pdel") { changed = !!g.album?.[m.id]; if (changed) await this.dropPhoto(m.id); }
-    else if (me.role === "tv") changed = ["show", "slide"].includes(m.t) && this.command(m);
+    else if (me.role === "tv") changed = ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = this.guest(ws, me.pid, m);
@@ -276,7 +276,20 @@ export class Room extends DurableObject {
   command(m) {
     const g = this.g;
     const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
+    if (g.pause && ["spin", "gage", "duel"].includes(m.t)) return false; // le jeu attend la fin de la pause
     switch (m.t) {
+      case "pause": { // anniversaire : la soirée continue, le jeu reprend après le décompte
+        const min = Math.round(Number(m.min));
+        if (g.mode !== "anniv" || !["idle", "reveal"].includes(g.stage) || !(min >= 1 && min <= 180)) return false;
+        g.pause = { end: Date.now() + min * 60e3, total: min * 60e3 }; return true;
+      }
+      case "more": {
+        if (!g.pause) return false;
+        g.pause = { end: Math.max(g.pause.end, Date.now()) + 5 * 60e3, total: g.pause.total + 5 * 60e3 }; return true;
+      }
+      case "resume":
+        if (!g.pause) return false;
+        g.pause = null; g.show = null; g.slide = false; return true;
       case "start":
         if (g.stage !== "lobby" || !left().length) return false;
         g.stage = "idle"; return true;
@@ -339,7 +352,7 @@ export class Room extends DurableObject {
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
         Object.values(g.entries).forEach((e) => (e.used = false));
         Object.values(g.players).forEach((p) => (p.pts = 0));
-        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, cur: null, duel: null, stage: "lobby" });
+        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, cur: null, duel: null, stage: "lobby" });
         return true;
       case "query": // musique demandée par l'animateur
         if (!clean(m.q, 120)) return false;
@@ -350,7 +363,12 @@ export class Room extends DurableObject {
         g.dj = this.dj({ url: u, title: clean(m.track.title, 80), artist: clean(m.track.artist, 80) }); g.music = true; return true;
       }
       case "show": // une photo en grand sur la télé (ou rien)
-        g.show = g.album?.[m.id] ? m.id : null; g.slide = false; return true;
+        g.show = g.album?.[m.id] ? m.id : null; g.slide = false;
+        if (g.show) g.album[g.show].seen = true;
+        return true;
+      case "seen": // photo passée dans le diaporama
+        if (!g.album?.[m.id] || g.album[m.id].seen) return false;
+        g.album[m.id].seen = true; return true;
       case "slide":
         if (!Object.keys(g.album || {}).length) return false;
         g.slide = !g.slide; g.show = null; return true;
@@ -395,7 +413,7 @@ export class Room extends DurableObject {
         g.duel = null; g.stage = "idle"; return true;
       case "end":
         if (g.stage === "lobby") return false;
-        g.stage = "end"; g.cur = null; g.duel = null; return true;
+        g.stage = "end"; g.cur = null; g.duel = null; g.pause = null; return true;
       default:
         return g.stage === "duel" ? this.duelAction("x", m) : false;
     }
@@ -425,7 +443,8 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1 };
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1,
+      pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     let duel = null;
     if (g.duel) {
       const d = g.duel;
@@ -458,7 +477,7 @@ export class Room extends DurableObject {
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
     };
     // la liste des photos ne part que vers l'animateur et la télé
-    const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "" }));
+    const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "", seen: !!a.seen }));
     const pics = { album, show: g.show || null, slide: !!g.slide };
     if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {

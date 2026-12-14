@@ -151,3 +151,17 @@ a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;paddi
 @keyframes picin{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1)}}
 .gallery[hidden],.bigpic[hidden],.tvfab[hidden]{display:none}
 .big-code{font-family:Titre;font-weight:400;font-size:2rem;letter-spacing:.12em;color:var(--a)}
+.pause{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:rgba(3,11,24,.96);text-align:center}
+.pause h2{font-size:9vh;margin:0}.pause p{font-size:4vh;margin:0}
+.pause b{font-family:Titre;font-weight:400;font-size:34vh;line-height:1;color:var(--a);font-variant-numeric:tabular-nums}
+.pause div{width:60vw;height:2.4vh;border-radius:99px;border:2px solid var(--a);overflow:hidden}.pause i{display:block;height:100%;background:var(--a)}
+.pause.mini{inset:auto auto 2vh 2vh;z-index:55;flex-direction:row;padding:1vh 2vw;border-radius:99px;border:2px solid var(--a)}
+.pause.mini h2{font-size:4vh}.pause.mini p,.pause.mini div{display:none}.pause.mini b{font-size:6vh}
+.pause.over{z-index:60;animation:alarm .6s steps(2,jump-none) infinite}.pause.over b,.pause.over div{display:none}.pause.over h2{font-size:18vh;font-family:Titre;color:#fff}.pause.over p{font-size:6vh;color:#fff}
+@keyframes alarm{from{background:#c4001a}to{background:#e8a200}}
+.pause[hidden]{display:none}
+.pause figure{position:absolute;inset:0;margin:0;z-index:-1;overflow:hidden}
+.pause figure img{width:100%;height:100%;object-fit:contain;opacity:.42;animation:fond 7s ease-out both}
+@keyframes fond{0%{opacity:0;transform:scale(1)}15%{opacity:.42}100%{opacity:.42;transform:scale(1.08)}}
+.pause h2,.pause p,.pause b{text-shadow:0 3px 14px #000,0 0 6px #000}
+.pause.mini figure,.pause.over figure{display:none}
