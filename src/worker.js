@@ -1,5 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
+import "../public/gages.js";
+
+const RESERVE = Object.values(globalThis.GAGES).flat();
+const tune = (t) => globalThis.TUNES.find(([k]) => t.includes(k))?.[1];
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -189,7 +193,7 @@ export class Room extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== "string" || raw.length > 2000) return;
+    if (typeof raw !== "string" || raw.length > 30000) return;
     if (raw === "ping") return ws.send("pong");
     let m; try { m = JSON.parse(raw); } catch { return; }
     const g = this.g;
@@ -278,6 +282,13 @@ export class Room extends DurableObject {
     const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
     if (g.pause && ["spin", "gage", "duel"].includes(m.t)) return false; // le jeu attend la fin de la pause
     switch (m.t) {
+      case "reserve": // gages ajoutés ou retirés par l'animateur
+        g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 150).map((t) => clean(t, 240));
+        g.mine = (Array.isArray(m.mine) ? m.mine : []).slice(0, 60).map((x) => ({ text: clean(x.text, 240), q: typeof x.q === "string" ? clean(x.q, 120) : undefined })).filter((x) => x.text);
+        return true;
+      case "extra": // objectif atteint mais il reste des idées d'invités à montrer
+        if (g.stage !== "end" || !left().length) return false;
+        g.free = true; g.cur = null; g.stage = "idle"; return true;
       case "pause": { // anniversaire : la soirée continue, le jeu reprend après le décompte
         const min = Math.round(Number(m.min));
         if (g.mode !== "anniv" || !["idle", "reveal"].includes(g.stage) || !(min >= 1 && min <= 180)) return false;
@@ -294,7 +305,7 @@ export class Room extends DurableObject {
         if (g.stage !== "lobby" || !left().length) return false;
         g.stage = "idle"; return true;
       case "spin":
-        if (g.stage !== "idle" || !left().length) return false;
+        if (g.stage !== "idle") return false; // roue des invités vide : la réserve prend le relais
         g.stage = "spinning"; return true;
       case "stop": {
         if (g.stage !== "spinning") return false;
@@ -304,6 +315,20 @@ export class Room extends DurableObject {
           g.bonus = (g.bonus || 0) + 1;
           g.cur = { kind: "bonus", votes: {} };
           g.stage = "bonus";
+          return true;
+        }
+        if (!l.length) { // toutes les idées des invités sont passées
+          const ban = new Set(g.ban || []), mine = g.mine || [];
+          g.usedG ||= [];
+          const all = [...mine, ...RESERVE.filter((t) => !ban.has(t)).map((text) => ({ text, q: tune(text) }))];
+          let free = all.filter((x) => !g.usedG.includes(x.text));
+          if (!free.length) { g.usedG = []; free = all; }
+          const pick = free[rnd(free.length)] || { text: RESERVE[0] };
+          g.usedG.push(pick.text);
+          g.spins++;
+          g.cur = { kind: "gage", bank: true, text: pick.text, votes: {} };
+          g.dj = typeof pick.q === "string" ? this.dj({ q: pick.q }) : null;
+          g.stage = "vote";
           return true;
         }
         const [id, e] = l[rnd(l.length)];
@@ -352,7 +377,7 @@ export class Room extends DurableObject {
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
         Object.values(g.entries).forEach((e) => (e.used = false));
         Object.values(g.players).forEach((p) => (p.pts = 0));
-        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, cur: null, duel: null, stage: "lobby" });
+        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, usedG: [], cur: null, duel: null, stage: "lobby" });
         return true;
       case "query": // musique demandée par l'animateur
         if (!clean(m.q, 120)) return false;
@@ -387,7 +412,7 @@ export class Room extends DurableObject {
       case "next":
         if (g.stage !== "reveal" && !(g.stage === "duel" && g.duel.step === "done")) return false;
         g.cur = null; g.duel = null; g.dj = null;
-        g.stage = g.score >= g.target ? "end" : "idle"; return true;
+        g.stage = (g.free ? !left().length : g.score >= g.target) ? "end" : "idle"; return true;
       case "duel": {
         if (g.stage !== "idle" && g.stage !== "bonus") return false;
         // n'importe quel invité inscrit ; au hasard, seulement parmi les connectés

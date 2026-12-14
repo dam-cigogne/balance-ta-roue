@@ -240,31 +240,17 @@ function bindDuel() {
   on("[data-a]", (el) => send({ t: "answer", i: +el.dataset.a }));
 }
 
-const GAGES = {
-  "Scène": ["Chante le refrain de ton choix avec une cuillère en guise de micro","Fais un discours de remerciement de 30 secondes, comme aux César","Présente la météo de la soirée comme à la télé","Vends l'objet le plus proche comme dans un télé-achat","Commente en direct ce que fait un invité, comme un match de foot","Raconte ta journée façon bande-annonce de film","Fais une publicité pour la personne à ta droite","Déclare ta flamme à une chaise avec le plus grand sérieux"],
-  "Mime": ["Mime ton métier sans parler","Imite une personne présente jusqu'à ce qu'on devine qui c'est","Mime un film, les invités ont 1 minute pour trouver","Fais un défilé de mode d'un bout à l'autre de la pièce","Mime le réveil d'un lundi matin","Imite trois animaux choisis par les invités"],
-  "Défi": ["Fais trois compliments à trois personnes différentes, sans rire","Cite 10 prénoms d'invités en 15 secondes","Tiens en équilibre sur un pied pendant toute une chanson","Parle avec un accent choisi par l'animateur jusqu'au prochain tour","Interdiction de dire « oui » ou « non » jusqu'au prochain tour","Récite l'alphabet à l'envers depuis la lettre M","Fais rire quelqu'un en moins de 30 secondes","Danse 20 secondes sans musique"],
-  "À plusieurs": ["Choisis un partenaire et dansez un slow de 30 secondes","Lance une chenille avec au moins 5 personnes","Fais chanter « joyeux anniversaire » à toute la salle en canon","Choisis deux invités et formez une statue sur le thème de la soirée","Prends un selfie de groupe avec le plus de monde possible","Organise une ola dans toute la pièce"],
-};
-/* musique lancée avec chaque gage de la banque ("" = silence) */
-const TUNES = [
-  ["cuillère", "karaoke tubes"], ["César", "Queen We Are The Champions"], ["météo", "Herb Alpert Rise"], ["télé-achat", "Herb Alpert Spanish Flea"],
-  ["match de foot", "Europe The Final Countdown"], ["bande-annonce", "Two Steps From Hell"], ["publicité", "Herb Alpert Tijuana Taxi"], ["chaise", "Celine Dion My Heart Will Go On"],
-  ["métier", "Yakety Sax"], ["Imite une personne", "Yakety Sax"], ["Mime un film", "John Williams Indiana Jones"], ["défilé", "Madonna Vogue"],
-  ["lundi matin", "Grieg Morning Mood"], ["animaux", "The Lion Sleeps Tonight"], ["compliments", "Louis Armstrong What A Wonderful World"], ["10 prénoms", "Mission Impossible Theme"],
-  ["équilibre", "Gonna Fly Now Rocky"], ["alphabet", "Pink Panther Theme"], ["rire", "Yakety Sax"], ["sans musique", ""],
-  ["slow", "Richard Sanderson Reality"], ["chenille", "La Bande à Basile La chenille"], ["joyeux anniversaire", "Joyeux anniversaire"], ["statue", "Vangelis Chariots of Fire"],
-  ["selfie", "Pharrell Williams Happy"], ["ola", "Queen We Will Rock You"],
-];
 const tuneFor = (g) => { const own = JSON.parse(store.get("btr-mus") || "{}"); return own[g] ?? TUNES.find(([k]) => g.includes(k))?.[1]; };
 const STYLES = { fete: "🎶 Fête", disco: "🪩 Disco", annees80: "📼 80", annees2000: "💿 2000", latino: "💃 Latino" };
 const QUICK = { "🕺 Slow": "Richard Sanderson Reality", "🐛 Chenille": "La Bande à Basile La chenille", "🎂 Anniversaire": "Joyeux anniversaire", "🥁 Suspense": "Mission Impossible Theme", "🏆 Victoire": "Queen We Are The Champions", "😂 Comique": "Yakety Sax" };
-const CATS = { "": "🎲 Au hasard", general: "🧠 Culture G", sport: "⚽ Sport", cuisine: "🍳 Cuisine", cine: "🎬 Ciné & musique" };
+const CATS = { "": "🎲 Au hasard", musique: "🎵 Musique", monde: "🌍 Monde", general: "🧠 Culture G", sport: "⚽ Sport", cuisine: "🍳 Cuisine", cine: "🎬 Ciné & musique" };
 const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
   let photos = false;
+  let synced = false;
+  const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
@@ -288,12 +274,12 @@ function remote(code, role, key) {
       ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
       <div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
     let b = "";
-    if (s.stage === "end") b = info(s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + `<button onclick="location.href='/'">Accueil</button>`;
+    if (s.stage === "end") b = info(s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
       ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
-      : (boss ? `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button><p class="sub">${s.left} surprise(s) restante(s)</p>` : `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Banque de gages</button><button class="alt" id="end">Terminer la partie</button>` : "");
+      : (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
     else if (s.stage === "duel") b = boss
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
@@ -361,7 +347,7 @@ function remote(code, role, key) {
     on("[data-s]", (el) => send({ t: "style", style: el.dataset.s }));
     on("[data-vol]", (el) => send({ t: "vol", d: +el.dataset.vol }));
     on("[data-f]", (el) => send({ t: "play", track: found[+el.dataset.f] }));
-    for (const [id, t] of [["djoff", "djoff"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
+    for (const [id, t] of [["djoff", "djoff"], ["extra", "extra"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
     const pic = app.querySelector("#pic");
     if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
@@ -384,21 +370,21 @@ function remote(code, role, key) {
     on("[data-c]", (el) => { cat = el.dataset.c; render(); });
     on("[data-t]", (el) => { tab = el.dataset.t; render(); });
     on("[data-b]", (el) => send({ t: "bonus", pick: el.dataset.b }));
-    on("[data-g]", (el) => confirm("Lancer ce gage ?\n\n" + el.dataset.g) && ((bank = false), send({ t: "gage", text: el.dataset.g, q: tuneFor(el.dataset.g) })));
+    on("[data-g]", (el) => confirm((S.left ? `Il reste ${S.left} surprise(s) d'invités : elles sont prioritaires. Lancer quand même ce gage de la réserve ?` : "Lancer ce gage ?") + "\n\n" + el.dataset.g) && ((bank = false), send({ t: "gage", text: el.dataset.g, q: tuneFor(el.dataset.g) })));
     on("[data-x]", (el) => {
       const g = el.dataset.x;
       if (!confirm("Retirer ce gage ?")) return;
       if (tab === "Les miens") store.set("btr-mine", JSON.stringify(saved("btr-mine").filter((v) => v !== g)));
       else store.set("btr-hidden", JSON.stringify([...saved("btr-hidden"), g]));
-      render();
+      syncReserve(); render();
     });
-    on("#restore", () => { store.set("btr-hidden", "[]"); render(); });
+    on("#restore", () => { store.set("btr-hidden", "[]"); syncReserve(); render(); });
     const mt = app.querySelector("#minetune");
     if (mt) mt.oninput = () => (mineTune = mt.value);
     const nm = app.querySelector("#mine");
     if (nm) nm.oninput = () => (mine = nm.value);
     on("#addmine", () => { if (mine.trim().length < 4) return; store.set("btr-mine", JSON.stringify([...saved("btr-mine"), mine.trim()])); if (mineTune.trim()) store.set("btr-mus", JSON.stringify({ ...JSON.parse(store.get("btr-mus") || "{}"), [mine.trim()]: mineTune.trim() }));
-      mine = ""; mineTune = ""; tab = "Les miens"; render(); });
+      mine = ""; mineTune = ""; tab = "Les miens"; syncReserve(); render(); });
     on("#back", () => { choosing = false; render(); });
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -408,6 +394,7 @@ function remote(code, role, key) {
     if (S?.stage === "spinning" && ["vote", "guess", "bonus"].includes(m.stage)) { stoppedAt = Date.now(); setTimeout(render, 6600); }
     if (S && S.stage !== m.stage) { filter = ""; choosing = false; bank = false; }
     S = m; render();
+    if (role === "a" && !synced) { synced = true; syncReserve(); }
   });
 }
 
@@ -625,7 +612,7 @@ function tv(code) {
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
       <p>${s.count} invité(s) · ${s.total} surprise(s)</p><div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
     else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(s.name)}, appuie sur STOP !</h2>`;
-    else if (s.stage === "idle") h = `<h2 class="quote">${s.left ? `À toi de jouer, ${esc(s.name)} !` : "La roue est vide !"}</h2><p>${s.left} surprise(s) restante(s)</p><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`;
+    else if (s.stage === "idle") h = `<h2 class="quote">À toi de jouer, ${esc(s.name)} !</h2><p>${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span><div class="card"><div class="quote">${esc(c.text)}</div></div><p>Votez sur vos téléphones : ${c.votes} vote(s)</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;

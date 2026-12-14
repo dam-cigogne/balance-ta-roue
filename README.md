@@ -9,6 +9,7 @@ Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication san
 - Parties : liste « Mes parties » à l'accueil (par appareil), préparation à l'avance par lien partagé ou QR invités imprimés (8 cartes par A4 ou affiche), rejouer, quitter, effacer.
 - Photo facultative de la personne fêtée au centre de la roue (/api/photo, effacée avec la partie).
 - Musique pilotée par l'animateur : pause, suivant, volume, ambiances, effets rapides, recherche d'un titre ; chaque gage de la banque lance sa musique (TUNES dans public/app.js).
+- Priorité aux surprises des invités ; quand elles sont épuisées, la roue pioche dans la réserve (public/gages.js). Si l'objectif est atteint avant, l'animateur peut continuer.
 - Technique : Cloudflare Worker + Durable Object (src/worker.js), pages statiques dans public/ servies par le même Worker. Test : npm i && npm run dev.
 - Points : auteur trouvé +3, raté -1 (auteur +1) ; gage réussi +2, raté -1 ; duel gagné +2, perdu -1. Objectif 15/20/30. Limite : 600 invités.
 - En ligne : https://balance-ta-roue.dam-cigogne.workers.dev (Cloudflare, déploiement auto à chaque push).
