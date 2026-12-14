@@ -194,6 +194,7 @@ function guest(code) {
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
+    body += `<div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.pts} pt${s.pts > 1 ? "s" : ""}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
@@ -203,6 +204,7 @@ function guest(code) {
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
     on("#sendpic", () => pick.click());
+    on("[data-r]", (b) => { send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
     on("[data-v]", (b) => send({ t: "vote", ok: b.dataset.v === "1" }));
     bindDuel();
   };
@@ -272,7 +274,7 @@ function remote(code, role, key) {
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
       <input id="song" maxlength="80" placeholder="Chercher un titre ou un artiste" value="${esc(search)}"><button id="find">🔍 Chercher</button>
       ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
-      <div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
+      <button class="alt" id="voice">🗣 Présentateur : ${s.voice ? "activé" : "coupé"}</button><div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
     let b = "";
     if (s.stage === "end") b = info(s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
@@ -347,7 +349,7 @@ function remote(code, role, key) {
     on("[data-s]", (el) => send({ t: "style", style: el.dataset.s }));
     on("[data-vol]", (el) => send({ t: "vol", d: +el.dataset.vol }));
     on("[data-f]", (el) => send({ t: "play", track: found[+el.dataset.f] }));
-    for (const [id, t] of [["djoff", "djoff"], ["extra", "extra"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
+    for (const [id, t] of [["djoff", "djoff"], ["extra", "extra"], ["voice", "voice"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
     const pic = app.querySelector("#pic");
     if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
@@ -458,6 +460,7 @@ function flash(text, emoji) {
   setTimeout(() => d.remove(), 2200);
 }
 
+const REACTS = ["👏", "😂", "😱", "❤️", "🔥"];
 /* ---------- Télé ---------- */
 let audio;
 function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
@@ -467,6 +470,30 @@ function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d);
 }
 const jingle = (ok) => (ok ? [523, 659, 784, 1047] : [330, 262, 196]).forEach((f, i) => setTimeout(() => beep(f, 0.3), i * 130));
+/* bruitages fabriqués sur place : souffle filtré (cliquet, tambour, applaudissements), cuivres */
+let hiss = null;
+function burst(at, d, freq, vol, q = 1) {
+  if (!audio) return;
+  if (!hiss) { hiss = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; }
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), t = audio.currentTime + at;
+  src.buffer = hiss; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  src.connect(f).connect(g).connect(audio.destination); src.start(t, Math.random() * 0.5, d);
+}
+const tick = () => { burst(0, 0.035, 2600, 0.9, 3); burst(0, 0.06, 420, 0.7, 6); }; // languette sur les picots
+const drumroll = (sec) => { for (let t = 0; t < sec; t += 0.045) burst(t, 0.07, 190, 0.25 + (0.6 * t) / sec, 0.8); burst(sec, 0.5, 5000, 0.5, 0.7); };
+const applause = (sec = 2.8) => { for (let i = 0; i < sec * 70; i++) { const t = Math.random() * sec; burst(t, 0.03, 900 + Math.random() * 2000, 0.35 * (1 - (t / sec) * 0.7), 1.2); } };
+function horn(at, from, to, d, vol = 0.16) {
+  if (!audio) return;
+  const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain(), t = audio.currentTime + at;
+  o.type = "sawtooth"; o.frequency.setValueAtTime(from, t); o.frequency.linearRampToValueAtTime(to, t + d);
+  f.type = "lowpass"; f.frequency.value = 1500;
+  g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(f).connect(g).connect(audio.destination); o.start(t); o.stop(t + d);
+}
+const sadTrombone = () => [[233, 220], [220, 207], [207, 196], [196, 150]].forEach(([a, b], i) => horn(i * 0.38, a, b, i === 3 ? 1.1 : 0.34, 0.22));
+const fanfare = () => [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48], [659, 0.68], [784, 0.82]].forEach(([f, t]) => { horn(t, f, f, t > 0.8 ? 0.9 : 0.2); horn(t, f / 2, f / 2, t > 0.8 ? 0.9 : 0.2); });
+const whoosh = () => { for (let i = 0; i < 8; i++) burst(i * 0.03, 0.12, 400 + i * 450, 0.18, 1.5); };
 
 function confetti() {
   const c = document.getElementById("fx"), x = c.getContext("2d");
@@ -492,6 +519,7 @@ function dot(color) {
 }
 let lamp = null;
 let face = null, faceId = 0;
+let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
 function buildDisc(evg) {
@@ -509,8 +537,8 @@ function buildDisc(evg) {
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
     x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
-    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : "SOUVENIR", 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : "💬", 388, 0);
+    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 || noAnec ? "GAGE" : "SOUVENIR", 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 || noAnec ? "🎯" : "💬", 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -528,7 +556,7 @@ function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv) return;
   const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
-  if (key !== discKey) { discKey = key; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  if (key + noAnec !== discKey) { discKey = key + noAnec; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
   const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
   x.save(); x.translate(500, 500);
@@ -577,13 +605,30 @@ function tv(code) {
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
   app.querySelector("#show").onclick = async () => {
     audio = new AudioContext();
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain").remove();
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
   };
+  // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
+  let speaking = false, speakEnd = null;
+  const quiet = (on) => { speaking = on; mix(); };
+  const say = (text) => {
+    if (!S?.voice) return;
+    const clean = String(text).replace(/[«»]/g, "").slice(0, 300);
+    clearTimeout(speakEnd); quiet(true);
+    speakEnd = setTimeout(() => quiet(false), 1200 + clean.length * 75);
+    if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
+    if (!window.speechSynthesis) return quiet(false);
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = "fr-FR"; u.rate = 1.02; u.pitch = 1.1; u.volume = 1;
+    u.voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith("fr")) || null;
+    speechSynthesis.speak(u);
+  };
   const mix = () => {
     const base = { lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S?.stage] ?? 0.5;
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (music.special ? 1 : base) * (S.vol ?? 1));
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (music.special ? 1 : base) * (S.vol ?? 1) * (speaking ? 0.25 : 1));
   };
   let settled = true;
 
@@ -594,10 +639,10 @@ function tv(code) {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; jingle(true); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
-    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; beep(900, 0.03, "square", 0.05); }
+    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; tick(); }
     drawWheel(now);
     requestAnimationFrame(loop);
   })(prev);
@@ -686,7 +731,7 @@ function tv(code) {
       rest.querySelector("h2").textContent = done ? "⏰ On reprend !" : "⏸ Pause";
       rest.querySelector("p").textContent = done ? "Tout le monde revient à la roue !" : "La roue reprend dans…";
       clearInterval(alarm);
-      if (done) { ring(); alarm = setInterval(ring, 2500); if (S.show || S.slide) send({ t: "show", id: null }); }
+      if (done) { ring(); alarm = setInterval(ring, 2500); setTimeout(() => say("La pause est finie ! Tout le monde revient à la roue !"), 1300); if (S.show || S.slide) send({ t: "show", id: null }); }
       mix();
     }
   };
@@ -710,7 +755,21 @@ function tv(code) {
     tick();
   };
 
+  const announce = () => {
+    const c = S?.cur;
+    if (!c) return;
+    if (c.kind === "bonus") say("Joker ! L'animateur choisit la suite.");
+    else if (c.kind === "gage") say(`Gage ! ${c.text}`);
+    else say(`Un souvenir ! ${c.text} . Mais qui a écrit ça ?`);
+  };
+  const float = (e) => {
+    const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] });
+    el.style.left = `${5 + Math.random() * 85}vw`;
+    document.body.append(el); setTimeout(() => el.remove(), 3300);
+  };
+
   connect(code, () => ({ t: "hello", role: "tv", key }), (m) => {
+    if (m.t === "react") return void float(m.e);
     if (m.t !== "state") return;
     const old = S; S = m;
     photosTv(m);
@@ -721,6 +780,7 @@ function tv(code) {
     else if (old && old.skip !== m.skip) music.next();
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && m.cur) {
+      if (m.cur.kind === "anec") noAnec = false;
       const cells = [...Array(N).keys()].filter((n) => (m.cur.kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (m.cur.kind === "gage" ? 1 : 0)));
       const i = cells[Math.floor(Math.random() * cells.length)];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
@@ -728,22 +788,35 @@ function tv(code) {
       t0 = performance.now(); motion = "brake"; settled = false;
     }
     mix();
+    if (m.stage === "idle" || m.stage === "lobby") noAnec = m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && old.stage !== m.stage) {
-      if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); }
-      if (m.stage === "vote" && old.stage !== "spinning") flash("Gage !", ["🎯", "😈"]);
-      if (old.stage === "lobby") flash("C'est parti !", ["🎉", "🥳", "🎈"]);
-      if (m.stage === "duel") flash("Duel !", ["⚡", "🔥"]);
+      if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
+      if (m.stage === "vote" && old.stage !== "spinning") { flash("Gage !", ["🎯", "😈"]); fanfare(); announce(); }
+      if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !`); }
+      if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
+      if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.name} contre ${m.duel.oppName}. Buzzez !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
-        jingle(good); music.next();
-        flash(r.bonus ? "Bonus !" : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
-        if (good) confetti();
+        flash("Alors… ?", ["🥁"]); drumroll(1.5);
+        setTimeout(() => { // le suspense d'abord, le verdict ensuite
+          flash(r.bonus ? "Bonus !" : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
+          if (good) { fanfare(); applause(); confetti(); } else sadTrombone();
+          say(r.bonus === "gift" ? "Cadeau ! Deux points de plus !" : r.bonus ? "Gage collectif pour tous les invités !" : r.bank ? (good ? "Gage réussi, bravo !" : "Gage raté !") : good ? `Démasqué ! C'était ${r.author} !` : "Raté ! Le mystère reste entier.");
+        }, 1600);
+        music.next();
       }
-      if (m.stage === "end") { music.next(); jingle(true); confetti(); flash("Bravo à tous !", ["🏆", "🎉", "🥂"]); }
+      if (m.stage === "end") {
+        const won = m.score >= m.target;
+        music.next(); confetti(); flash("Bravo à tous !", ["🏆", "🎉", "🥂"]); fanfare(); applause(4);
+        if (won) setTimeout(() => { burst(0, 0.12, 700, 1.4, 2); beep(130, 0.2, "sine", 0.5); }, 700); // le bouchon
+        say(won ? `Victoire ! Bravo ${m.name} !` : "La partie est terminée. Bravo à tous !");
+      }
     }
+    if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
+    if (old && m.show && m.show !== old.show) whoosh();
     if (m.duel && old?.duel) {
-      if (m.duel.step === "answer" && old.duel.step === "buzz") beep(160, 0.6, "sawtooth", 0.3);
-      if (m.duel.step === "done" && old.duel.step !== "done") jingle(!!m.duel.win);
+      if (m.duel.step === "answer" && old.duel.step === "buzz") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.duel.who === "x" ? m.name : m.duel.oppName} a buzzé !`); }
+      if (m.duel.step === "done" && old.duel.step !== "done") { jingle(!!m.duel.win); if (m.duel.win) applause(2); else sadTrombone(); say(m.duel.win ? `${m.duel.win === "x" ? m.name : m.duel.oppName} remporte le duel !` : "Personne n'a trouvé !"); }
     }
     panel();
   });

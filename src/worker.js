@@ -32,9 +32,13 @@ export default {
       };
       const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 6);
       try {
+        // la recherche "artist:…" de Deezer mélange n'importe quoi : on passe par la fiche de l'artiste
+        const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const get = async (u) => (await (await fetch("https://api.deezer.com" + u)).json()).data || [];
         const found = await Promise.all(names.map(async (n) => {
-          const d = await (await fetch(`https://api.deezer.com/search?limit=6&q=${encodeURIComponent(`artist:"${n}"`)}`)).json();
-          return d.data || [];
+          const hit = (await get(`/search/artist?limit=5&q=${encodeURIComponent(n)}`))
+            .filter((x) => norm(x.name) === norm(n)).sort((x, y) => y.nb_fan - x.nb_fan)[0];
+          return hit ? get(`/artist/${hit.id}/top?limit=8`) : [];
         }));
         const t = found.flat().filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
         for (let i = t.length - 1; i > 0; i--) { const j = rnd(i + 1); [t[i], t[j]] = [t[j], t[i]]; }
@@ -201,6 +205,14 @@ export class Room extends DurableObject {
     const me = ws.deserializeAttachment() || {};
 
     if (m.t === "hello") return this.hello(ws, m);
+    if (me.role === "p" && m.t === "react") { // applaudissements des invités, envoyés seulement à la télé
+      const now = Date.now();
+      this.reacted ||= new WeakMap();
+      if (!(m.e >= 0 && m.e < 5) || now - (this.reacted.get(ws) || 0) < 700) return;
+      this.reacted.set(ws, now);
+      for (const s of this.ctx.getWebSockets()) if (s.deserializeAttachment()?.role === "tv") try { s.send(JSON.stringify({ t: "react", e: m.e | 0 })); } catch {}
+      return;
+    }
     let changed = false;
     if (me.role === "a" && m.t === "delete") {
       for (const s of this.ctx.getWebSockets()) { s.send(JSON.stringify({ t: "gone" })); s.close(1000, "effacée"); }
@@ -407,6 +419,8 @@ export class Room extends DurableObject {
         g.style = clean(m.style, 20) || "fete"; g.dj = null; g.music = true; return true;
       case "vol":
         g.vol = Math.min(1, Math.max(0.2, (g.vol ?? 1) + (m.d > 0 ? 0.2 : -0.2))); return true;
+      case "voice":
+        g.mute = !g.mute; return true;
       case "music":
         g.music = !g.music; return true;
       case "next":
@@ -468,7 +482,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1,
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1, voice: !g.mute,
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     let duel = null;
     if (g.duel) {
@@ -500,6 +514,7 @@ export class Room extends DurableObject {
     const shared = {
       ...base, cur, duel, score: g.score, target: g.target, joker: g.joker, spins: g.spins,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
+      anecLeft: all.filter((e) => !e.used && e.kind === "anec").length,
     };
     // la liste des photos ne part que vers l'animateur et la télé
     const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "", seen: !!a.seen }));

@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import java.util.Locale;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -11,6 +14,21 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
   private WebView web;
+  private TextToSpeech voice;
+
+  // la WebView n'a pas de voix : la page passe par celle d'Android
+  private class Voice {
+    @JavascriptInterface
+    public void speak(String text) {
+      if (voice != null) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "roue");
+    }
+  }
+
+  @Override
+  protected void onDestroy() {
+    if (voice != null) voice.shutdown();
+    super.onDestroy();
+  }
 
   @Override
   protected void onCreate(Bundle state) {
@@ -23,6 +41,8 @@ public class MainActivity extends Activity {
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setUseWideViewPort(true);
     s.setLoadWithOverviewMode(true);
+    voice = new TextToSpeech(this, status -> { if (status == TextToSpeech.SUCCESS) voice.setLanguage(Locale.FRANCE); });
+    web.addJavascriptInterface(new Voice(), "AndroidTTS");
     web.setWebViewClient(new WebViewClient());
     web.setWebChromeClient(new WebChromeClient());
     setContentView(web);

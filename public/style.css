@@ -125,8 +125,8 @@ a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;paddi
 @keyframes fill{from{transform:scaleX(var(--from))}to{transform:scaleX(var(--to))}}
 .bottle .bub{fill:#fff;opacity:.7;animation:bub 2s linear infinite}
 @keyframes bub{from{transform:translateY(8px);opacity:.8}to{transform:translateY(-42px);opacity:0}}
-.bottle.win .cork{animation:pop 1.2s ease-out var(--late) forwards}
-@keyframes pop{to{transform:translate(70px,-60px) rotate(220deg);transform-origin:365px 40px;opacity:0}}
+.bottle.win .cork{animation:corkpop 1.2s ease-out var(--late) forwards}
+@keyframes corkpop{to{transform:translate(70px,-60px) rotate(220deg);transform-origin:365px 40px;opacity:0}}
 .bottle .spray{fill:#fff6cf;opacity:0;animation:spray 1.1s ease-out infinite}
 @keyframes spray{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y))}}
 .bottle .delta{position:absolute;right:28%;top:-10px;font-family:Titre;font-size:2rem;color:#8dffb0;text-shadow:0 2px 6px #000;opacity:0;animation:delta 3s ease-out var(--late) both;pointer-events:none}
@@ -168,3 +168,8 @@ a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;paddi
 .tvfab{font-size:5vh}
 .gallery .mystery{aspect-ratio:1;width:100%;margin:0;padding:0;border-radius:14px;font-family:Titre;font-size:9vh;position:relative}
 .gallery .mystery small{position:absolute;right:10px;bottom:6px;font-size:2.4vh}
+@media (orientation:portrait){.tv>header{flex-wrap:wrap;justify-content:center}.tv header h1.sign{font-size:3.4vh}.tv header .scorebox{flex-basis:100%;max-width:100%;text-align:center}}
+.floaty{position:fixed;bottom:-8vh;z-index:45;font-size:9vh;pointer-events:none;animation:floaty 3.2s ease-out forwards}
+@keyframes floaty{0%{opacity:0;transform:translateY(0) scale(.5)}12%{opacity:1}100%{opacity:0;transform:translateY(-95vh) scale(1.3) rotate(12deg)}}
+.react{position:sticky;bottom:8px;display:flex;gap:6px;justify-content:center;z-index:5}.react button{flex:1;font-size:1.7rem;padding:10px 0;margin:0}
+.phone:has(.albfab){padding-bottom:96px}
