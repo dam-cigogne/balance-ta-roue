@@ -1,0 +1,6 @@
+plugins { id "com.android.application" version "8.5.2" }
+android {
+  namespace "fr.damcigogne.roue"
+  compileSdk 34
+  defaultConfig { applicationId "fr.damcigogne.roue"; minSdk 21; targetSdk 34; versionCode 1; versionName "1.0" }
+}

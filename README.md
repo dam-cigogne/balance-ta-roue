@@ -12,7 +12,8 @@ Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication san
 - Technique : Cloudflare Worker + Durable Object (src/worker.js), pages statiques dans public/ servies par le même Worker. Test : npm i && npm run dev.
 - Points : auteur trouvé +3, raté -1 (auteur +1) ; gage réussi +2, raté -1 ; duel gagné +2, perdu -1. Objectif 15/20/30. Limite : 600 invités.
 - En ligne : https://balance-ta-roue.dam-cigogne.workers.dev (Cloudflare, déploiement auto à chaque push).
-- À faire : appli Android (WebView, APK construit par GitHub Actions, installable avec Downloader) une fois l'adresse connue ; modes Équipes (rouge contre bleu) et Solo (vert et laiton).
+- Appli Android (android/, APK fabriqué par GitHub Actions) : https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk
+- À faire : modes Équipes (rouge contre bleu) et Solo (vert et laiton).
 
 ## Mise en ligne (une seule fois)
 Cloudflare > Workers & Pages > Create > Import a repository > balance-ta-roue > Deploy. Ensuite chaque envoi sur GitHub met le jeu à jour.
