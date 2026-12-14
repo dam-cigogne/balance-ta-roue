@@ -9,6 +9,7 @@ const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, m
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/apk") return Response.redirect("https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk", 302);
     if (url.pathname === "/api/music") {
       const search = clean(url.searchParams.get("q"), 120);
       if (search) {
