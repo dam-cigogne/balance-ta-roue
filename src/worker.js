@@ -284,6 +284,8 @@ export class Room extends DurableObject {
         if (!/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//.test(u) || u.length > 600) return false;
         g.dj = this.dj({ url: u, title: clean(m.track.title, 80), artist: clean(m.track.artist, 80) }); g.music = true; return true;
       }
+      case "mute": // le morceau entier est joué par le téléphone de l'animateur
+        g.dj = this.dj({ q: "" }); return true;
       case "djoff":
         g.dj = null; return true;
       case "skip":

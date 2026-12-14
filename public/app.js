@@ -205,7 +205,8 @@ function remote(code, role, key) {
         <div class="names">${list.map((g) => `<div class="row item"><button class="alt" data-g="${esc(g)}">${tuneFor(g) ? "🎵 " : ""}${esc(g)}</button><button class="alt del" data-x="${esc(g)}">✕</button></div>`).join("") || `<p class="sub">Aucun gage ici</p>`}</div>
         <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><input id="minetune" maxlength="80" placeholder="Musique : titre ou artiste (facultatif)" value="${esc(mineTune)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
     };
-    const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}
+    const apple = (term) => term ? `<a class="apple" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
+    const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
       <input id="song" maxlength="80" placeholder="Chercher un titre ou un artiste" value="${esc(search)}"><button id="find">🔍 Chercher</button>
@@ -230,6 +231,7 @@ function remote(code, role, key) {
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     if (boss && dj) b = djView();
+    else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
     const typing = document.activeElement?.id === "search";
     const menu = boss && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
@@ -247,6 +249,7 @@ function remote(code, role, key) {
       on("#find", go);
       song.onkeydown = (e) => e.key === "Enter" && go();
     }
+    on(".apple", () => send({ t: "mute" }));
     on("#opendj", () => { dj = !dj; render(); });
     on("#closedj", () => { dj = false; render(); });
     on("[data-q]", (el) => send({ t: "query", q: el.dataset.q }));
