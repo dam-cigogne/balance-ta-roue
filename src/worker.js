@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { QUESTIONS } from "./questions.js";
+import { BANK } from "./questions.js";
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
@@ -157,6 +157,13 @@ export class Room extends DurableObject {
       case "stop": {
         if (g.stage !== "spinning") return false;
         const l = left();
+        // case joker : 2 fois maximum par partie
+        if ((g.bonus || 0) < 2 && g.spins > 0 && rnd(8) === 0) {
+          g.bonus = (g.bonus || 0) + 1;
+          g.cur = { kind: "bonus", votes: {} };
+          g.stage = "bonus";
+          return true;
+        }
         const [id, e] = l[rnd(l.length)];
         e.used = true;
         g.spins++;
@@ -164,6 +171,16 @@ export class Room extends DurableObject {
         g.stage = e.kind === "gage" ? "vote" : "guess";
         return true;
       }
+      case "gage": { // gage de la banque de l'animateur, sans auteur
+        const text = clean(m.text, 240);
+        if ((g.stage !== "idle" && g.stage !== "bonus") || text.length < 4) return false;
+        g.cur = { kind: "gage", bank: true, text, votes: {} };
+        g.stage = "vote"; return true;
+      }
+      case "bonus":
+        if (g.stage !== "bonus" || !["gift", "all"].includes(m.pick)) return false;
+        if (m.pick === "gift") g.score += 2;
+        g.cur.result = { bonus: m.pick }; g.stage = "reveal"; return true;
       case "joker":
         if (g.stage !== "vote" || !g.joker) return false;
         g.joker = false; g.cur = null; g.stage = "idle"; return true;
@@ -174,7 +191,9 @@ export class Room extends DurableObject {
         const ok = yes >= v.length - yes; // égalité ou aucun vote : réussi
         g.cur.gage = { ok, yes, no: v.length - yes };
         g.score += ok ? 2 : -1;
-        g.stage = "guess"; return true;
+        g.stage = "guess";
+        if (g.cur.bank) { g.cur.result = { bank: true, ok }; g.stage = "reveal"; }
+        return true;
       }
       case "judge": {
         if (g.stage !== "guess") return false;
@@ -193,19 +212,23 @@ export class Room extends DurableObject {
         g.cur = null; g.duel = null;
         g.stage = g.score >= g.target ? "end" : "idle"; return true;
       case "duel": {
-        if (g.stage !== "idle") return false;
-        const authors = [...new Set(Object.values(g.entries).map((e) => e.by))];
-        const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
-        const pool = authors.filter((id) => online.has(id));
-        const opp = m.pid && pool.includes(m.pid) ? m.pid : pool[rnd(pool.length || 1)];
+        if (g.stage !== "idle" && g.stage !== "bonus") return false;
+        // n'importe quel invité inscrit ; au hasard, seulement parmi les connectés
+        const online = new Set(this.ctx.getWebSockets().map((s) => s.deserializeAttachment()?.pid));
+        const pool = Object.keys(g.players).filter((id) => online.has(id));
+        const opp = m.pid && g.players[m.pid] ? m.pid : pool[rnd(pool.length || 1)];
         if (!opp) return false;
-        if (g.usedQ.length >= QUESTIONS.length) g.usedQ = [];
-        const free = QUESTIONS.map((_, i) => i).filter((i) => !g.usedQ.includes(i));
-        const q = free[rnd(free.length)];
-        g.usedQ.push(q);
-        const choices = QUESTIONS[q].slice(1);
+        const cats = Object.keys(BANK);
+        const cat = cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
+        let free = BANK[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + i));
+        if (!free.length) free = BANK[cat].map((_, i) => i);
+        const i = free[rnd(free.length)];
+        g.usedQ.push(cat + i);
+        const item = BANK[cat][i];
+        const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
-        g.duel = { opp, q, choices, step: "buzz", at: Date.now(), who: null, ms: 0, tried: [], win: null };
+        g.cur = null;
+        g.duel = { opp, cat, item, choices, step: "buzz", at: Date.now(), who: null, ms: 0, tried: [], win: null };
         g.stage = "duel"; return true;
       }
       case "cancel":
@@ -226,7 +249,7 @@ export class Room extends DurableObject {
       d.who = side; d.ms = Date.now() - d.at; d.step = "answer"; return true;
     }
     if (m.t === "answer" && d.step === "answer" && d.who === side) {
-      const good = d.choices[m.i] === QUESTIONS[d.q][1];
+      const good = d.choices[m.i] === d.item[1];
       d.tried.push(side);
       if (good) {
         d.win = side; d.step = "done";
@@ -248,9 +271,9 @@ export class Room extends DurableObject {
     if (g.duel) {
       const d = g.duel;
       duel = {
-        q: QUESTIONS[d.q][0], choices: d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
+        q: d.item[0], cat: d.cat, choices: d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
         oppName: g.players[d.opp].name,
-        good: d.step === "done" ? QUESTIONS[d.q][1] : null,
+        good: d.step === "done" ? d.item[1] : null,
       };
     }
     if (role === "p") {
@@ -260,27 +283,26 @@ export class Room extends DurableObject {
         ...base, me: g.players[pid].name, pts: g.players[pid].pts,
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
         voted: g.cur?.votes[pid] ?? null,
-        text: g.stage === "vote" ? g.entries[g.cur.id].text : null,
+        text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
         duel: inDuel ? duel : null,
       };
     }
     // le nom de l'auteur ne part jamais avant la révélation
     const cur = g.cur && {
-      id: g.cur.id, kind: g.cur.kind, text: g.entries[g.cur.id].text, gage: g.cur.gage || null,
+      id: g.cur.id || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null,
       result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length,
     };
     const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
-    const authors = new Set(all.map((e) => e.by));
     const shared = {
       ...base, cur, duel, score: g.score, target: g.target, joker: g.joker, spins: g.spins,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
     };
-    if (role === "x") return { ...shared, players: players.filter(([id]) => authors.has(id) && online.has(id)).map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+    if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
       return {
         ...shared, xKey: g.xKey, xOn: !!g.xToken,
-        author: g.cur ? g.players[g.entries[g.cur.id].by].name : null,
-        players: players.filter(([id]) => authors.has(id) && online.has(id)).map(([id, p]) => ({ id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
+        players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {

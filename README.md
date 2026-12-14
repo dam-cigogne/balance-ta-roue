@@ -5,6 +5,7 @@ Jeu de soirée : la télé affiche la roue, la personne fêtée a la télécomma
 Projet de Damien, dépôt dam-cigogne/balance-ta-roue. Jamais de publication sans son « Ok Github ».
 - Fait (v1, testé en local avec 3 invités) : mode anniversaire et EVG/EVJF, 3 QR (animateur sur la télé, X sur le téléphone de l'animateur, invités), rencontres/souvenirs et gages (1 de chaque par personne), STOP, vote du gage, 1 joker par partie, l'animateur valide la réponse de X (nom affiché seulement si trouvé), duel buzzer culture G (QCM), scores, fin de partie, données effacées après 48 h.
 - Musique : extraits Deezer 30 s (/api/music, non testé contre Deezer réel), boucle synthétique en secours. Transitions animées sur la télé.
+- Animateur : banque de gages (28 intégrés, ajout/retrait mémorisés sur son téléphone), duel par catégorie (culture G, sport, cuisine, ciné et musique, src/questions.js), case JOKER (2 max : +2, gage collectif, duel, carte blanche).
 - Technique : Cloudflare Worker + Durable Object (src/worker.js), pages statiques dans public/ servies par le même Worker. Test : npm i && npm run dev.
 - Points : auteur trouvé +3, raté -1 (auteur +1) ; gage réussi +2, raté -1 ; duel gagné +2, perdu -1. Objectif 15/20/30. Limite : 600 invités.
 - En ligne : https://balance-ta-roue.dam-cigogne.workers.dev (Cloudflare, déploiement auto à chaque push).

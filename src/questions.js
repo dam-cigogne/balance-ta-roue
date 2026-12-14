@@ -1,5 +1,5 @@
 // [question, bonne réponse, 3 mauvaises]
-export const QUESTIONS = [
+const general = [
 ["Quelle est la capitale de l'Australie ?","Canberra","Sydney","Melbourne","Perth"],
 ["Combien de joueurs une équipe de football aligne-t-elle sur le terrain ?","11","10","12","9"],
 ["Quelle planète est la plus proche du Soleil ?","Mercure","Vénus","Mars","La Terre"],
@@ -31,3 +31,46 @@ export const QUESTIONS = [
 ["Quel pays a la forme d'une botte ?","L'Italie","La Grèce","Le Portugal","La Croatie"],
 ["À quelle température l'eau bout-elle au niveau de la mer ?","100 °C","90 °C","110 °C","120 °C"],
 ];
+const sport = [
+["Combien de temps dure un match de football, hors prolongations ?", "90 minutes", "80 minutes", "100 minutes", "70 minutes"],
+["Dans quel sport réalise-t-on un « home run » ?", "Le baseball", "Le golf", "Le tennis", "Le rugby"],
+["Combien de joueurs d'une équipe de basket sont sur le terrain ?", "5", "6", "7", "4"],
+["Quel pays a remporté la Coupe du monde de football 2018 ?", "La France", "La Croatie", "Le Brésil", "L'Allemagne"],
+["Sur quelle surface se joue Roland-Garros ?", "La terre battue", "Le gazon", "La résine", "La moquette"],
+["Combien vaut un essai au rugby à XV ?", "5 points", "3 points", "4 points", "7 points"],
+["Quelle est la distance officielle d'un marathon ?", "42,195 km", "40 km", "45 km", "38,5 km"],
+["Quelle couleur de maillot porte le leader du Tour de France ?", "Jaune", "Vert", "Blanc", "Rose"],
+["Combien de joueurs d'une équipe de volley sont sur le terrain ?", "6", "5", "7", "8"],
+["Dans quelle ville ont eu lieu les Jeux olympiques d'été de 2024 ?", "Paris", "Tokyo", "Los Angeles", "Londres"],
+["Dans quel sport s'illustre Teddy Riner ?", "Le judo", "La boxe", "La lutte", "Le karaté"],
+["Combien de trous compte un parcours de golf classique ?", "18", "12", "16", "20"],
+];
+const cuisine = [
+["Quel est l'ingrédient principal du guacamole ?", "L'avocat", "La courgette", "Le petit pois", "Le concombre"],
+["De quelle région vient la quiche traditionnelle ?", "La Lorraine", "La Bretagne", "L'Alsace", "La Savoie"],
+["Avec quoi fait-on le houmous ?", "Des pois chiches", "Des lentilles", "Des haricots blancs", "Des fèves"],
+["Quelle ville de Provence est célèbre pour ses calissons ?", "Aix-en-Provence", "Arles", "Avignon", "Toulon"],
+["Quel fromage met-on traditionnellement dans une tartiflette ?", "Le reblochon", "La raclette", "Le comté", "Le munster"],
+["De quel pays vient la paella ?", "L'Espagne", "L'Italie", "Le Portugal", "Le Mexique"],
+["Quelle épice donne sa couleur jaune à de nombreux currys ?", "Le curcuma", "Le paprika", "La cannelle", "La muscade"],
+["Quel est l'ingrédient de base du pesto génois ?", "Le basilic", "Le persil", "La menthe", "La roquette"],
+["Quelle soupe de poissons est une spécialité de Marseille ?", "La bouillabaisse", "Le gaspacho", "La bisque", "La garbure"],
+["Qu'est-ce qui fait monter une pâte à pain ?", "La levure", "Le sel", "Le beurre", "Le sucre"],
+["Quel légume est la base de la ratatouille avec la courgette et la tomate ?", "L'aubergine", "La carotte", "Le poireau", "Le chou"],
+["Le tiramisu se prépare avec quel fromage ?", "Le mascarpone", "La ricotta", "La mozzarella", "Le parmesan"],
+];
+const cine = [
+["Qui chante « Alors on danse » ?", "Stromae", "Soprano", "Gims", "Orelsan"],
+["Dans quel pays le groupe ABBA est-il né ?", "La Suède", "La Norvège", "Le Danemark", "L'Angleterre"],
+["Qui a réalisé le film « Titanic » ?", "James Cameron", "Steven Spielberg", "Ridley Scott", "Luc Besson"],
+["Quel acteur joue dans « Intouchables » aux côtés de François Cluzet ?", "Omar Sy", "Jamel Debbouze", "Kad Merad", "Dany Boon"],
+["Qui a réalisé « Bienvenue chez les Ch'tis » ?", "Dany Boon", "Franck Dubosc", "Alain Chabat", "Claude Zidi"],
+["Quel chanteur était surnommé « le King » ?", "Elvis Presley", "Michael Jackson", "Freddie Mercury", "Johnny Cash"],
+["De quel groupe Freddie Mercury était-il le chanteur ?", "Queen", "Genesis", "The Police", "U2"],
+["Combien y avait-il de Beatles ?", "4", "3", "5", "6"],
+["Quel instrument a des touches noires et blanches ?", "Le piano", "La harpe", "La flûte", "Le violon"],
+["Quelle chanteuse française est connue pour « Je veux » ?", "Zaz", "Angèle", "Louane", "Vianney"],
+["Quelle récompense du cinéma français est remise chaque année à Paris ?", "Les César", "Les Oscars", "Les Molières", "Les Victoires"],
+["Qui interprète « La Bohème » ?", "Charles Aznavour", "Jacques Brel", "Yves Montand", "Gilbert Bécaud"],
+];
+export const BANK = { general, sport, cuisine, cine };

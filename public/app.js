@@ -136,30 +136,48 @@ function bindDuel() {
   on("[data-a]", (el) => send({ t: "answer", i: +el.dataset.a }));
 }
 
+const GAGES = {
+  "Scène": ["Chante le refrain de ton choix avec une cuillère en guise de micro","Fais un discours de remerciement de 30 secondes, comme aux César","Présente la météo de la soirée comme à la télé","Vends l'objet le plus proche comme dans un télé-achat","Commente en direct ce que fait un invité, comme un match de foot","Raconte ta journée façon bande-annonce de film","Fais une publicité pour la personne à ta droite","Déclare ta flamme à une chaise avec le plus grand sérieux"],
+  "Mime": ["Mime ton métier sans parler","Imite une personne présente jusqu'à ce qu'on devine qui c'est","Mime un film, les invités ont 1 minute pour trouver","Fais un défilé de mode d'un bout à l'autre de la pièce","Mime le réveil d'un lundi matin","Imite trois animaux choisis par les invités"],
+  "Défi": ["Fais trois compliments à trois personnes différentes, sans rire","Cite 10 prénoms d'invités en 15 secondes","Tiens en équilibre sur un pied pendant toute une chanson","Parle avec un accent choisi par l'animateur jusqu'au prochain tour","Interdiction de dire « oui » ou « non » jusqu'au prochain tour","Récite l'alphabet à l'envers depuis la lettre M","Fais rire quelqu'un en moins de 30 secondes","Danse 20 secondes sans musique"],
+  "À plusieurs": ["Choisis un partenaire et dansez un slow de 30 secondes","Lance une chenille avec au moins 5 personnes","Fais chanter « joyeux anniversaire » à toute la salle en canon","Choisis deux invités et formez une statue sur le thème de la soirée","Prends un selfie de groupe avec le plus de monde possible","Organise une ola dans toute la pièce"],
+};
+const CATS = { "": "🎲 Au hasard", general: "🧠 Culture G", sport: "⚽ Sport", cuisine: "🍳 Cuisine", cine: "🎬 Ciné & musique" };
+const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
+
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let filter = "", choosing = false, stoppedAt = 0;
+  let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "";
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
   const render = () => {
     const s = S, c = s.cur, boss = role === "a";
     const wait = Date.now() - stoppedAt < 6500;
     const info = (h, t = "") => `<div class="card"><h2>${h}</h2>${t ? `<p class="sub">${t}</p>` : ""}</div>`;
-    const chooser = () => `<div class="card"><h2>Qui est défié ?</h2><button class="hot" data-d="">🎲 Au hasard</button><input id="search" placeholder="Chercher un nom" value="${esc(filter)}"><div class="names">${s.players.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase())).map((p) => `<button class="alt" data-d="${p.id}">${esc(p.name)}</button>`).join("")}</div><button class="alt" id="back">Retour</button></div>`;
+    const chooser = () => `<div class="card"><h2>Qui est défié ?</h2><p class="sub">🟢 téléphone prêt · ⚪ à réveiller</p><div class="pills">${Object.entries(CATS).map(([k, v]) => `<button class="alt ${cat === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div><button class="hot" data-d="">🎲 Adversaire au hasard</button><input id="search" placeholder="Chercher un nom" value="${esc(filter)}"><div class="names">${s.players.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase())).map((p) => `<button class="alt" data-d="${p.id}">${p.on ? "🟢" : "⚪"} ${esc(p.name)}</button>`).join("")}</div><button class="alt" id="back">Retour</button></div>`;
+    const bankView = () => {
+      const hidden = saved("btr-hidden"), custom = saved("btr-mine");
+      const list = tab === "Les miens" ? custom : GAGES[tab].filter((g) => !hidden.includes(g));
+      return `<div class="card"><h2>📚 Banque de gages</h2><div class="pills">${[...Object.keys(GAGES), "Les miens"].map((k) => `<button class="alt ${tab === k ? "on" : ""}" data-t="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+        <div class="names">${list.map((g) => `<div class="row item"><button class="alt" data-g="${esc(g)}">${esc(g)}</button><button class="alt del" data-x="${esc(g)}">✕</button></div>`).join("") || `<p class="sub">Aucun gage ici</p>`}</div>
+        <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
+    };
     let b = "";
     if (s.stage === "end") b = info(s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
       ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
-    else if (s.stage === "idle") b = choosing ? chooser()
-      : (boss ? `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button><p class="sub">${s.left} surprise(s) restante(s)</p>` : `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="end">Terminer la partie</button>` : "");
+    else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
+      : (boss ? `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button><p class="sub">${s.left} surprise(s) restante(s)</p>` : `<button class="big" id="spin" ${s.left ? "" : "disabled"}>🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Banque de gages</button><button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
     else if (s.stage === "duel") b = boss
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
       : duelPhone(s.duel, "x", s.duel.oppName) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : "");
     else if (wait) b = info("La roue s'arrête… 👀");
+    else if (s.stage === "bonus") b = !boss ? info("🃏 JOKER !", "L'animateur choisit la suite.") : choosing ? chooser() : bank ? bankView() : `<div class="card"><h2>🃏 JOKER : à toi de choisir</h2><button data-b="gift">🎁 Cadeau : +2 points</button><button data-b="all">🙌 Gage collectif</button><button class="hot" id="chal">⚡ Duel buzzer</button><button class="alt" id="bank">✍️ Carte blanche / banque de gages</button></div>`;
     else if (!boss) b = info(s.stage === "vote" ? "🎯 À toi de faire le gage !" : s.stage === "guess" ? "Qui a écrit ça ? Dis-le à voix haute !" : "Regarde l'écran 👀", esc(c?.text));
     else if (s.stage === "vote") b = info("🎯 Gage de " + esc(s.author), esc(c.text)) + `<p class="sub">${c.votes} vote(s)</p><button id="close">Gage fini : résultat du vote</button><button class="alt" id="joker" ${s.joker ? "" : "disabled"}>🃏 ${s.joker ? "Joker (une seule fois)" : "Joker déjà utilisé"}</button>`;
     else if (s.stage === "guess") b = `<div class="card"><p class="sub">${esc(c.text)}</p><p class="sub">🤫 Écrit par</p><h2>${esc(s.author)}</h2><p class="sub">Quel nom a donné ${esc(s.name)} ?</p><div class="row"><button data-j="1">✅ Bon</button><button class="hot" data-j="0">❌ Faux</button></div></div>`;
+    else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const typing = document.activeElement?.id === "search";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
@@ -170,14 +188,31 @@ function remote(code, role, key) {
     on("#joker", () => confirm("Passer ce gage avec le seul joker ?") && send({ t: "joker" }));
     on("#end", () => confirm("Terminer la partie ?") && send({ t: "end" }));
     on("#chal", () => { choosing = true; filter = ""; render(); });
+    on("#bank", () => { bank = true; render(); });
+    on("#closebank", () => { bank = false; render(); });
+    on("[data-c]", (el) => { cat = el.dataset.c; render(); });
+    on("[data-t]", (el) => { tab = el.dataset.t; render(); });
+    on("[data-b]", (el) => send({ t: "bonus", pick: el.dataset.b }));
+    on("[data-g]", (el) => confirm("Lancer ce gage ?\n\n" + el.dataset.g) && ((bank = false), send({ t: "gage", text: el.dataset.g })));
+    on("[data-x]", (el) => {
+      const g = el.dataset.x;
+      if (!confirm("Retirer ce gage ?")) return;
+      if (tab === "Les miens") store.set("btr-mine", JSON.stringify(saved("btr-mine").filter((v) => v !== g)));
+      else store.set("btr-hidden", JSON.stringify([...saved("btr-hidden"), g]));
+      render();
+    });
+    on("#restore", () => { store.set("btr-hidden", "[]"); render(); });
+    const nm = app.querySelector("#mine");
+    if (nm) nm.oninput = () => (mine = nm.value);
+    on("#addmine", () => { if (mine.trim().length < 4) return; store.set("btr-mine", JSON.stringify([...saved("btr-mine"), mine.trim()])); mine = ""; tab = "Les miens"; render(); });
     on("#back", () => { choosing = false; render(); });
-    on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d }); });
+    on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
   };
   connect(code, () => ({ t: "hello", role, key, token }), (m) => {
     if (m.t !== "state") return;
-    if (S?.stage === "spinning" && (m.stage === "vote" || m.stage === "guess")) { stoppedAt = Date.now(); setTimeout(render, 6600); }
-    if (S && S.stage !== m.stage) { filter = ""; choosing = false; }
+    if (S?.stage === "spinning" && ["vote", "guess", "bonus"].includes(m.stage)) { stoppedAt = Date.now(); setTimeout(render, 6600); }
+    if (S && S.stage !== m.stage) { filter = ""; choosing = false; bank = false; }
     S = m; render();
   });
 }
@@ -249,7 +284,7 @@ function confetti() {
   })();
 }
 
-const N = 16, SEG = (Math.PI * 2) / N;
+const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11];
 let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, kick = 0, disc = null, discKey = "", initial = "★";
 
 function dot(color) {
@@ -270,14 +305,14 @@ function buildDisc(evg) {
     [["#fffdf4", "#f1dfb5"], "#3a1d00"], [evg ? ["#d8ff6b", "#6fb300"] : ["#2f8fd8", "#08346b"], evg ? "#142400" : "#fff"],
   ];
   for (let i = 0; i < N; i++) {
-    const [[c1, c2], ink] = styles[i % 4];
+    const [[c1, c2], ink] = JOKERS.includes(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
     const g = x.createRadialGradient(0, 0, 90, 0, 0, 432); g.addColorStop(0, c1); g.addColorStop(1, c2);
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
     x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
-    x.fillText(i % 2 ? "GAGE" : "SOUVENIR", 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(i % 2 ? "🎯" : "💬", 388, 0);
+    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : "SOUVENIR", 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : "💬", 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -343,7 +378,7 @@ function tv(code) {
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
   };
-  const mix = () => music.level(!S?.music ? 0 : ({ lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S.stage] ?? 0.5));
+  const mix = () => music.level(!S?.music ? 0 : ({ lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S.stage] ?? 0.5));
   let settled = true;
 
   let prev = performance.now();
@@ -353,7 +388,7 @@ function tv(code) {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; jingle(true); panel(); flash(S.cur?.kind === "gage" ? "Gage !" : "Souvenir !", S.cur?.kind === "gage" ? ["🎯", "😈"] : ["💬", "🤫"]); }
+      if (k === 1) { motion = "rest"; settled = true; jingle(true); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; beep(900, 0.03, "square", 0.05); }
@@ -371,14 +406,17 @@ function tv(code) {
       <p>${s.count} invité(s) · ${s.total} surprise(s)</p><div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
     else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(s.name)}, appuie sur STOP !</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${s.left ? `À toi de jouer, ${esc(s.name)} !` : "La roue est vide !"}</h2><p>${s.left} surprise(s) restante(s)</p><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`;
+    else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span><div class="card"><div class="quote">${esc(c.text)}</div></div><p>Votez sur vos téléphones : ${c.votes} vote(s)</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
+    else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="author">🎁 +2 points</div>` : `<div class="author">🙌 Gage collectif</div><div class="quote">Tous les invités : une chanson pour ${esc(s.name)} !</div>`;
+    else if (s.stage === "reveal" && c.result.bank) h = `<div class="author">${c.result.ok ? "✅ Gage réussi !" : "❌ Gage raté"}</div>`;
     else if (s.stage === "reveal") h = c.result.ok
       ? `<div class="quote">✅ Bonne réponse !</div><p>C'était bien…</p><div class="author">${esc(c.result.author)}</div>`
       : `<div class="author">❌ Raté !</div><div class="quote">Le mystère reste entier 🤫</div>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? s.name : d.oppName);
-      h = `<span class="tag">⚡ ${esc(s.name)} contre ${esc(d.oppName)}</span><div class="card"><div class="quote">${esc(d.q)}</div><div>${d.choices.map(esc).join(" · ")}</div></div>`;
+      h = `<span class="tag">⚡ ${esc(s.name)} contre ${esc(d.oppName)}</span><p>${CATS[d.cat]}</p><div class="card"><div class="quote">${esc(d.q)}</div><div>${d.choices.map(esc).join(" · ")}</div></div>`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>`;
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
@@ -396,8 +434,8 @@ function tv(code) {
     if (!loading) loading = music.load(m.style);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && m.cur) {
-      // les cases paires sont des potins, les impaires des gages
-      const i = Math.floor(Math.random() * (N / 2)) * 2 + (m.cur.kind === "gage" ? 1 : 0);
+      const cells = [...Array(N).keys()].filter((n) => (m.cur.kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (m.cur.kind === "gage" ? 1 : 0)));
+      const i = cells[Math.floor(Math.random() * cells.length)];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
@@ -405,9 +443,15 @@ function tv(code) {
     mix();
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { music.next(); flash("Ça tourne !", ["🎡", "✨"]); }
+      if (m.stage === "vote" && old.stage !== "spinning") flash("Gage !", ["🎯", "😈"]);
       if (old.stage === "lobby") flash("C'est parti !", ["🎉", "🥳", "🎈"]);
       if (m.stage === "duel") flash("Duel !", ["⚡", "🔥"]);
-      if (m.stage === "reveal") { jingle(m.cur.result.ok); music.next(); flash(m.cur.result.ok ? "Démasqué !" : "Raté !", m.cur.result.ok ? ["🎉", "👏"] : ["🙈", "😂"]); if (m.cur.result.ok) confetti(); }
+      if (m.stage === "reveal") {
+        const r = m.cur.result, good = r.bonus ? true : r.ok;
+        jingle(good); music.next();
+        flash(r.bonus ? "Bonus !" : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
+        if (good) confetti();
+      }
       if (m.stage === "end") { music.next(); jingle(true); confetti(); flash("Bravo à tous !", ["🏆", "🎉", "🥂"]); }
     }
     if (m.duel && old?.duel) {
