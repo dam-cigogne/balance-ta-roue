@@ -114,3 +114,4 @@ h1.small{font-size:clamp(1.7rem,8vw,2.3rem);line-height:1.1}
 .sheet.poster{grid-template-columns:1fr}.poster .ticket{height:260mm;gap:8mm;border:3mm double #c9901c}
 .poster h2{font-size:13mm}.poster .ticket .q{width:125mm}.poster b{font-size:14mm}.poster p,.poster small{font-size:7mm}
 @media print{@page{size:A4;margin:10mm}body{background:#fff;min-height:0}.set,.bar,#fx{display:none}}
+.file{display:flex;flex-direction:column;gap:6px;text-align:center;font-weight:800;font-size:.95rem}.file input{font-size:.85rem;padding:9px}

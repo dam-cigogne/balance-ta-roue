@@ -51,6 +51,22 @@ const remember = (m) => {
 };
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
+/* photo recadrée en carré et réduite avant l'envoi */
+async function sendPhoto(code, key, file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement("canvas"), side = Math.min(img.naturalWidth, img.naturalHeight);
+    c.width = c.height = 400;
+    c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.3, side, side, 0, 0, 400, 400);
+    const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82));
+    const r = await fetch(`/api/photo?r=${code}&key=${key}`, { method: "POST", body: blob });
+    if (!r.ok) throw 0;
+    return true;
+  } catch { alert("Impossible d'envoyer cette photo, essaies-en une autre."); return false; }
+  finally { URL.revokeObjectURL(url); }
+}
+
 /* ---------- Accueil ---------- */
 function home() {
   let mode = "anniv";
@@ -61,6 +77,7 @@ function home() {
       <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
       <div class="row"><button class="alt" disabled>👥 Équipes (bientôt)</button><button class="alt" disabled>🙋 Solo (bientôt)</button></div>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
+      <label class="file">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button></div>
@@ -77,6 +94,8 @@ function home() {
       const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mode, name, target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
       if (!r.code) throw 0;
       store.set("btr-tv-" + r.code, r.tvKey);
+      const file = app.querySelector("#photo").files[0];
+      if (file) await sendPhoto(r.code, r.tvKey, file);
       location.href = `/?tv=${r.code}`;
     } catch { btn.disabled = false; btn.textContent = "Erreur, réessayer"; }
   });
@@ -193,11 +212,13 @@ function remote(code, role, key) {
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const typing = document.activeElement?.id === "search";
     const menu = boss && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
-      ? `<div class="card"><h2>⚙️ La partie</h2><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
+      ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     for (const [id, t] of [["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
+    const pic = app.querySelector("#pic");
+    if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
     on("#replay", () => confirm("Remettre les scores à zéro et rejouer avec les mêmes invités et surprises ?") && send({ t: "replay" }));
     on("#del", () => confirm("Effacer la partie, les noms et les souvenirs ? Impossible de revenir en arrière.") && send({ t: "delete" }));
@@ -319,6 +340,7 @@ function dot(color) {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
 }
 let lamp = null;
+let face = null, faceId = 0;
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
 function buildDisc(evg) {
@@ -379,7 +401,11 @@ function drawWheel(now) {
   metal(x, 116, 88, evg);
   const hub = x.createRadialGradient(-30, -35, 5, 0, 0, 92); hub.addColorStop(0, evg ? "#555" : "#3f7fc0"); hub.addColorStop(1, evg ? "#050505" : "#04152e");
   x.beginPath(); x.arc(0, 0, 90, 0, 7); x.fillStyle = hub; x.fill();
-  x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8);
+  if (face?.complete && face.naturalWidth) {
+    // moyeu agrandi pour la photo
+    metal(x, 152, 126, evg);
+    x.save(); x.beginPath(); x.arc(0, 0, 128, 0, Math.PI * 2); x.clip(); x.drawImage(face, -128, -128, 256, 256); x.restore();
+  } else { x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
   x.restore();
   // languette qui claque à chaque case
   kick *= 0.86;
@@ -425,6 +451,7 @@ function tv(code) {
   function panel() {
     const s = S, c = s.cur;
     initial = s.name.slice(0, 1).toUpperCase();
+    if (s.photo !== faceId) { faceId = s.photo; face = s.photo ? Object.assign(new Image(), { src: `/api/photo?r=${code}&v=${s.photo}` }) : null; }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox"><span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}<div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div></div>`;
     let h = "";
     if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p>`;

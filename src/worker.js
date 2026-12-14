@@ -39,6 +39,11 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
+    if (url.pathname === "/api/photo") {
+      const code = (url.searchParams.get("r") || "").toUpperCase();
+      if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
+      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+    }
     if (url.pathname === "/ws") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (req.headers.get("Upgrade") !== "websocket" || !/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
@@ -85,11 +90,34 @@ export class Room extends DurableObject {
     await this.ctx.storage.put("g", this.g);
   }
 
-  async fetch() {
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/api/photo") return this.photo(req, url);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({});
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // photo de la personne fêtée, au centre de la roue
+  async photo(req, url) {
+    const g = this.g;
+    if (!g) return json({ error: "absente" }, 404);
+    if (req.method === "POST") {
+      const key = url.searchParams.get("key");
+      if (key !== g.aKey && key !== g.tvKey) return json({ error: "refusé" }, 403);
+      if (Number(req.headers.get("content-length")) > 300000) return json({ error: "trop grande" }, 413);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > 300000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
+      await this.ctx.storage.put("photo", bytes);
+      g.photo = Date.now();
+      await this.save();
+      this.broadcast();
+      return json({ ok: true });
+    }
+    const bytes = await this.ctx.storage.get("photo");
+    if (!bytes) return json({ error: "absente" }, 404);
+    return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
 
   async webSocketMessage(ws, raw) {
@@ -294,7 +322,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music };
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0 };
     let duel = null;
     if (g.duel) {
       const d = g.duel;
