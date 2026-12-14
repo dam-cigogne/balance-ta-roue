@@ -173,12 +173,25 @@ const GAGES = {
   "Défi": ["Fais trois compliments à trois personnes différentes, sans rire","Cite 10 prénoms d'invités en 15 secondes","Tiens en équilibre sur un pied pendant toute une chanson","Parle avec un accent choisi par l'animateur jusqu'au prochain tour","Interdiction de dire « oui » ou « non » jusqu'au prochain tour","Récite l'alphabet à l'envers depuis la lettre M","Fais rire quelqu'un en moins de 30 secondes","Danse 20 secondes sans musique"],
   "À plusieurs": ["Choisis un partenaire et dansez un slow de 30 secondes","Lance une chenille avec au moins 5 personnes","Fais chanter « joyeux anniversaire » à toute la salle en canon","Choisis deux invités et formez une statue sur le thème de la soirée","Prends un selfie de groupe avec le plus de monde possible","Organise une ola dans toute la pièce"],
 };
+/* musique lancée avec chaque gage de la banque ("" = silence) */
+const TUNES = [
+  ["cuillère", "karaoke tubes"], ["César", "Queen We Are The Champions"], ["météo", "Herb Alpert Rise"], ["télé-achat", "Herb Alpert Spanish Flea"],
+  ["match de foot", "Europe The Final Countdown"], ["bande-annonce", "Two Steps From Hell"], ["publicité", "Herb Alpert Tijuana Taxi"], ["chaise", "Celine Dion My Heart Will Go On"],
+  ["métier", "Yakety Sax"], ["Imite une personne", "Yakety Sax"], ["Mime un film", "John Williams Indiana Jones"], ["défilé", "Madonna Vogue"],
+  ["lundi matin", "Grieg Morning Mood"], ["animaux", "The Lion Sleeps Tonight"], ["compliments", "Louis Armstrong What A Wonderful World"], ["10 prénoms", "Mission Impossible Theme"],
+  ["équilibre", "Gonna Fly Now Rocky"], ["alphabet", "Pink Panther Theme"], ["rire", "Yakety Sax"], ["sans musique", ""],
+  ["slow", "Richard Sanderson Reality"], ["chenille", "La Bande à Basile La chenille"], ["joyeux anniversaire", "Joyeux anniversaire"], ["statue", "Vangelis Chariots of Fire"],
+  ["selfie", "Pharrell Williams Happy"], ["ola", "Queen We Will Rock You"],
+];
+const tuneFor = (g) => { const own = JSON.parse(store.get("btr-mus") || "{}"); return own[g] ?? TUNES.find(([k]) => g.includes(k))?.[1]; };
+const STYLES = { fete: "🎶 Fête", disco: "🪩 Disco", annees80: "📼 80", annees2000: "💿 2000", latino: "💃 Latino" };
+const QUICK = { "🕺 Slow": "Richard Sanderson Reality", "🐛 Chenille": "La Bande à Basile La chenille", "🎂 Anniversaire": "Joyeux anniversaire", "🥁 Suspense": "Mission Impossible Theme", "🏆 Victoire": "Queen We Are The Champions", "😂 Comique": "Yakety Sax" };
 const CATS = { "": "🎲 Au hasard", general: "🧠 Culture G", sport: "⚽ Sport", cuisine: "🍳 Cuisine", cine: "🎬 Ciné & musique" };
 const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "";
+  let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
   const render = () => {
     const s = S, c = s.cur, boss = role === "a";
@@ -189,9 +202,15 @@ function remote(code, role, key) {
       const hidden = saved("btr-hidden"), custom = saved("btr-mine");
       const list = tab === "Les miens" ? custom : GAGES[tab].filter((g) => !hidden.includes(g));
       return `<div class="card"><h2>📚 Banque de gages</h2><div class="pills">${[...Object.keys(GAGES), "Les miens"].map((k) => `<button class="alt ${tab === k ? "on" : ""}" data-t="${esc(k)}">${esc(k)}</button>`).join("")}</div>
-        <div class="names">${list.map((g) => `<div class="row item"><button class="alt" data-g="${esc(g)}">${esc(g)}</button><button class="alt del" data-x="${esc(g)}">✕</button></div>`).join("") || `<p class="sub">Aucun gage ici</p>`}</div>
-        <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
+        <div class="names">${list.map((g) => `<div class="row item"><button class="alt" data-g="${esc(g)}">${tuneFor(g) ? "🎵 " : ""}${esc(g)}</button><button class="alt del" data-x="${esc(g)}">✕</button></div>`).join("") || `<p class="sub">Aucun gage ici</p>`}</div>
+        <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><input id="minetune" maxlength="80" placeholder="Musique : titre ou artiste (facultatif)" value="${esc(mineTune)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
     };
+    const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}
+      <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
+      <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
+      <input id="song" maxlength="80" placeholder="Chercher un titre ou un artiste" value="${esc(search)}"><button id="find">🔍 Chercher</button>
+      ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
+      <div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
     let b = "";
     if (s.stage === "end") b = info(s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
@@ -210,13 +229,31 @@ function remote(code, role, key) {
     else if (s.stage === "guess") b = `<div class="card"><p class="sub">${esc(c.text)}</p><p class="sub">🤫 Écrit par</p><h2>${esc(s.author)}</h2><p class="sub">Quel nom a donné ${esc(s.name)} ?</p><div class="row"><button data-j="1">✅ Bon</button><button class="hot" data-j="0">❌ Faux</button></div></div>`;
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
+    if (boss && dj) b = djView();
     const typing = document.activeElement?.id === "search";
     const menu = boss && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<button class="alt" id="music">${s.music ? "🔊 Couper la musique" : "🔇 Remettre la musique"}</button>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2><div class="scorebar"><i style="width:${Math.max(0, Math.min(100, (s.score / s.target) * 100))}%"></i></div><p class="sub">${s.score} / ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
-    for (const [id, t] of [["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
+    const song = app.querySelector("#song");
+    if (song) {
+      song.oninput = () => (search = song.value);
+      const go = async () => {
+        if (!search.trim()) return;
+        try { found = (await (await fetch("/api/music?q=" + encodeURIComponent(search))).json()).tracks; } catch { found = []; }
+        render();
+      };
+      on("#find", go);
+      song.onkeydown = (e) => e.key === "Enter" && go();
+    }
+    on("#opendj", () => { dj = !dj; render(); });
+    on("#closedj", () => { dj = false; render(); });
+    on("[data-q]", (el) => send({ t: "query", q: el.dataset.q }));
+    on("[data-s]", (el) => send({ t: "style", style: el.dataset.s }));
+    on("[data-vol]", (el) => send({ t: "vol", d: +el.dataset.vol }));
+    on("[data-f]", (el) => send({ t: "play", track: found[+el.dataset.f] }));
+    for (const [id, t] of [["djoff", "djoff"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"]]) on("#" + id, () => send({ t }));
     const pic = app.querySelector("#pic");
     if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
@@ -239,7 +276,7 @@ function remote(code, role, key) {
     on("[data-c]", (el) => { cat = el.dataset.c; render(); });
     on("[data-t]", (el) => { tab = el.dataset.t; render(); });
     on("[data-b]", (el) => send({ t: "bonus", pick: el.dataset.b }));
-    on("[data-g]", (el) => confirm("Lancer ce gage ?\n\n" + el.dataset.g) && ((bank = false), send({ t: "gage", text: el.dataset.g })));
+    on("[data-g]", (el) => confirm("Lancer ce gage ?\n\n" + el.dataset.g) && ((bank = false), send({ t: "gage", text: el.dataset.g, q: tuneFor(el.dataset.g) })));
     on("[data-x]", (el) => {
       const g = el.dataset.x;
       if (!confirm("Retirer ce gage ?")) return;
@@ -248,9 +285,12 @@ function remote(code, role, key) {
       render();
     });
     on("#restore", () => { store.set("btr-hidden", "[]"); render(); });
+    const mt = app.querySelector("#minetune");
+    if (mt) mt.oninput = () => (mineTune = mt.value);
     const nm = app.querySelector("#mine");
     if (nm) nm.oninput = () => (mine = nm.value);
-    on("#addmine", () => { if (mine.trim().length < 4) return; store.set("btr-mine", JSON.stringify([...saved("btr-mine"), mine.trim()])); mine = ""; tab = "Les miens"; render(); });
+    on("#addmine", () => { if (mine.trim().length < 4) return; store.set("btr-mine", JSON.stringify([...saved("btr-mine"), mine.trim()])); if (mineTune.trim()) store.set("btr-mus", JSON.stringify({ ...JSON.parse(store.get("btr-mus") || "{}"), [mine.trim()]: mineTune.trim() }));
+      mine = ""; mineTune = ""; tab = "Les miens"; render(); });
     on("#back", () => { choosing = false; render(); });
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -268,14 +308,30 @@ const qr = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); retu
 /* ---------- Musique et transitions (télé) ---------- */
 const music = {
   el: new Audio(), tracks: [], i: 0, vol: 0.5, live: false, timer: null, step: 0,
+  base: [], special: false, silent: false,
+  async fetch(query) {
+    try { return (await (await fetch("/api/music?" + query)).json()).tracks; } catch { return []; }
+  },
   async load(style) {
-    try { this.tracks = (await (await fetch("/api/music?style=" + encodeURIComponent(style))).json()).tracks; } catch { this.tracks = []; }
+    this.base = await this.fetch("style=" + encodeURIComponent(style));
+    if (!this.special) this.tracks = this.base;
     this.el.onended = () => this.next();
-    this.el.onerror = () => { this.tracks.splice((this.i - 1) % this.tracks.length, 1); this.next(); };
+    this.el.onerror = () => { if (!this.tracks.length) return; this.tracks.splice((this.i - 1) % this.tracks.length, 1); this.next(); };
+  },
+  // morceau demandé par l'animateur ou lié à un gage
+  async dj(d) {
+    this.special = !!d;
+    this.silent = !!d && d.q === "";
+    let list = this.base;
+    if (d && !this.silent) list = d.url ? [d] : (await this.fetch("q=" + encodeURIComponent(d.q))).slice(0, 1);
+    this.tracks = list.length ? list : this.base;
+    if (!d) this.i++;
+    this.i = d ? 0 : this.i;
+    if (this.silent) this.el.pause(); else this.next();
   },
   start() { this.live = true; this.next(); },
   next() {
-    if (!this.live) return;
+    if (!this.live || this.silent) return;
     if (!this.tracks.length) return this.synth();
     clearInterval(this.timer); this.timer = null;
     const t = this.tracks[this.i++ % this.tracks.length];
@@ -430,7 +486,10 @@ function tv(code) {
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
   };
-  const mix = () => music.level(!S?.music ? 0 : ({ lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S.stage] ?? 0.5));
+  const mix = () => {
+    const base = { lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, end: 0.9 }[S?.stage] ?? 0.5;
+    music.level(!S?.music || music.silent ? 0 : (music.special ? 1 : base) * (S.vol ?? 1));
+  };
   let settled = true;
 
   let prev = performance.now();
@@ -485,6 +544,9 @@ function tv(code) {
     if (m.t !== "state") return;
     const old = S; S = m;
     if (!loading) loading = music.load(m.style);
+    else if (old && old.style !== m.style) loading = music.load(m.style).then(() => { if (!music.special) { music.i = 0; music.next(); } });
+    if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
+    else if (old && old.skip !== m.skip) music.next();
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && m.cur) {
       const cells = [...Array(N).keys()].filter((n) => (m.cur.kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (m.cur.kind === "gage" ? 1 : 0)));
@@ -495,7 +557,7 @@ function tv(code) {
     }
     mix();
     if (old && old.stage !== m.stage) {
-      if (m.stage === "spinning") { music.next(); flash("Ça tourne !", ["🎡", "✨"]); }
+      if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); }
       if (m.stage === "vote" && old.stage !== "spinning") flash("Gage !", ["🎯", "😈"]);
       if (old.stage === "lobby") flash("C'est parti !", ["🎉", "🥳", "🎈"]);
       if (m.stage === "duel") flash("Duel !", ["⚡", "🔥"]);

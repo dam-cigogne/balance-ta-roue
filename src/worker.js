@@ -10,6 +10,13 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/api/music") {
+      const search = clean(url.searchParams.get("q"), 120);
+      if (search) {
+        try {
+          const d = await (await fetch(`https://api.deezer.com/search?limit=10&q=${encodeURIComponent(search)}`)).json();
+          return json({ tracks: (d.data || []).filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" })) });
+        } catch { return json({ tracks: [] }); }
+      }
       // extraits gratuits de 30 s de l'API publique Deezer
       const lists = {
         fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes"],
@@ -195,6 +202,11 @@ export class Room extends DurableObject {
     return false;
   }
 
+  dj(o) {
+    this.g.djn = (this.g.djn || 0) + 1;
+    return { n: this.g.djn, ...o };
+  }
+
   command(m) {
     const g = this.g;
     const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
@@ -226,6 +238,7 @@ export class Room extends DurableObject {
         const text = clean(m.text, 240);
         if ((g.stage !== "idle" && g.stage !== "bonus") || text.length < 4) return false;
         g.cur = { kind: "gage", bank: true, text, votes: {} };
+        g.dj = typeof m.q === "string" ? this.dj({ q: clean(m.q, 120) }) : null;
         g.stage = "vote"; return true;
       }
       case "bonus":
@@ -234,7 +247,7 @@ export class Room extends DurableObject {
         g.cur.result = { bonus: m.pick }; g.stage = "reveal"; return true;
       case "joker":
         if (g.stage !== "vote" || !g.joker) return false;
-        g.joker = false; g.cur = null; g.stage = "idle"; return true;
+        g.joker = false; g.dj = null; g.cur = null; g.stage = "idle"; return true;
       case "closeVote": {
         if (g.stage !== "vote") return false;
         const v = Object.values(g.cur.votes);
@@ -242,6 +255,7 @@ export class Room extends DurableObject {
         const ok = yes >= v.length - yes; // égalité ou aucun vote : réussi
         g.cur.gage = { ok, yes, no: v.length - yes };
         g.score += ok ? 2 : -1;
+        g.dj = null;
         g.stage = "guess";
         if (g.cur.bank) { g.cur.result = { bank: true, ok }; g.stage = "reveal"; }
         return true;
@@ -259,13 +273,29 @@ export class Room extends DurableObject {
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
         Object.values(g.entries).forEach((e) => (e.used = false));
         Object.values(g.players).forEach((p) => (p.pts = 0));
-        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, cur: null, duel: null, stage: "lobby" });
+        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, cur: null, duel: null, stage: "lobby" });
         return true;
+      case "query": // musique demandée par l'animateur
+        if (!clean(m.q, 120)) return false;
+        g.dj = this.dj({ q: clean(m.q, 120) }); g.music = true; return true;
+      case "play": {
+        const u = String(m.track?.url || "");
+        if (!/^https:\/\/[a-z0-9.-]+\.dzcdn\.net\//.test(u) || u.length > 600) return false;
+        g.dj = this.dj({ url: u, title: clean(m.track.title, 80), artist: clean(m.track.artist, 80) }); g.music = true; return true;
+      }
+      case "djoff":
+        g.dj = null; return true;
+      case "skip":
+        g.skip = (g.skip || 0) + 1; return true;
+      case "style":
+        g.style = clean(m.style, 20) || "fete"; g.dj = null; g.music = true; return true;
+      case "vol":
+        g.vol = Math.min(1, Math.max(0.2, (g.vol ?? 1) + (m.d > 0 ? 0.2 : -0.2))); return true;
       case "music":
         g.music = !g.music; return true;
       case "next":
         if (g.stage !== "reveal" && !(g.stage === "duel" && g.duel.step === "done")) return false;
-        g.cur = null; g.duel = null;
+        g.cur = null; g.duel = null; g.dj = null;
         g.stage = g.score >= g.target ? "end" : "idle"; return true;
       case "duel": {
         if (g.stage !== "idle" && g.stage !== "bonus") return false;
@@ -322,7 +352,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0 };
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1 };
     let duel = null;
     if (g.duel) {
       const d = g.duel;
