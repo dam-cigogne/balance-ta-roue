@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.4";
+const APP_VERSION = "2.4.5";
 const CHANGELOG = [
+  { v: "2.4.5", d: "15/12/2026", t: "Écran sans retour vers l'appli", n: [
+    "Écran en attente : plus de bouton « Accueil », et le bouton 🏠 de l'écran ramène à « Écran prêt » (jamais à l'appli entière)",
+  ] },
   { v: "2.4.4", d: "15/12/2026", t: "Écran, roue et mise à jour automatique", n: [
     "Correctif important : on peut de nouveau TAPER dans la recherche de musique et dans les réponses écrites (quiz et mime) sur iPhone ; le champ ne se vide plus quand l'écran se met à jour",
     "Apple Music : le bouton est maintenant un vrai lien direct vers le titre (préparé à l'avance), le titre est aussi copié",

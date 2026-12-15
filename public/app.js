@@ -1051,7 +1051,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/logo.png" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
-  app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
+  app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
   app.querySelector("#show").onclick = async () => {
     audio = new AudioContext();
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
@@ -1421,10 +1421,11 @@ let lastTick = -1;
 /* ---------- Écran en attente (Fire Stick, rétro, PC) ---------- */
 async function waitPage() {
   document.body.classList.add("waitpage");
+  try { localStorage.setItem("btr-screenmode", "1"); } catch {} // cet appareil est un écran : plus de retour vers l'appli
   let c = "";
   try { c = (await (await fetch("/api/pairopen", { method: "POST" })).json()).c || ""; } catch {}
   if (!c) { app.innerHTML = `<div class="waitscr"><h1>Pas de connexion</h1><button id="again">Réessayer</button></div>`; app.querySelector("#again").onclick = () => location.reload(); return; }
-  app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p><button class="alt" onclick="location.href='/?home=1'">Accueil</button></div>`;
+  app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p></div>`;
   const poll = async () => {
     try {
       const r = await (await fetch("/api/pairget?c=" + c + "&t=" + Date.now(), { cache: "no-store" })).json();
