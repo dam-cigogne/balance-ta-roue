@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.3";
+const APP_VERSION = "2.4.4";
 const CHANGELOG = [
+  { v: "2.4.4", d: "15/12/2026", t: "Textes adaptés à Solo / Équipes", n: [
+    "Écran : « Scanne et rejoins la partie ! » et « N joueurs inscrits » au lieu de « Scanne et balance » / « surprises » (qui ne concernent que l'anniversaire et l'EVG)",
+    "Téléphone des joueurs (Solo / Équipes) : message d'accueil et de confirmation adaptés (gages, quiz et mimes ; plus de « personne ne saura que c'est toi »)",
+    "Écran : sous le QR, « Scanne pour rejoindre la partie » ; la ligne « la roue décide » liste ce qui est activé (gage, quiz, mime)",
+  ] },
   { v: "2.4.3", d: "15/12/2026", t: "Mime 1 min, roue cohérente, son constant", n: [
     "Roue plus grande sur l'écran, avec la photo de la personne agrandie au centre",
     "Solo / Équipes : les cases de la roue portent maintenant GAGE, QUIZ et MIME selon ce que tu as choisi, et la roue s'arrête sur la case qui correspond (fini « Souvenir » ou « Quiz » quand c'est un mime)",
