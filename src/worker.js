@@ -667,7 +667,7 @@ export class Room extends DurableObject {
       }
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
         Object.values(g.entries).forEach((e) => (e.used = false));
-        Object.values(g.players).forEach((p) => (p.pts = 0));
+        Object.values(g.players).forEach((p) => { p.pts = 0; p.jk = 2; });
         g.ts = [0, 0, 0, 0]; g.tn = {}; g.turn = null;
         Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, usedG: [], usedM: [], cur: null, duel: null, mime: null, stage: "lobby" });
         return true;
@@ -830,19 +830,39 @@ export class Room extends DurableObject {
   duelAction(side, m) {
     const g = this.g, d = g.duel;
     if (g.stage !== "duel") return false;
+    const who = (sd) => (sd === "x" ? d.a : d.opp);
     if (m.t === "buzz" && d.step === "buzz") {
-      d.who = side; d.ms = Date.now() - d.at; d.step = "answer"; return true;
+      d.who = side; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null; return true;
     }
-    if (m.t === "answer" && d.step === "answer" && d.who === side) {
-      const good = d.choices[m.i] === d.item[1];
+    if (d.step === "answer" && d.who === side && g.bankOnly) {
+      const p = g.players[who(side)];
+      if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; return true; }
+      if (m.t === "joker" && p && (p.jk ?? 2) > 0) { // 2 jokers par joueur et par partie
+        if (m.k === "hint" && !d.hint) {
+          const ans = String(d.item[1]), letters = ans.replace(/[^\p{L}\p{N}]/gu, "").length, show = Math.max(1, Math.ceil(letters / 3));
+          let n = 0;
+          d.hint = [...ans].map((ch) => (/[\p{L}\p{N}]/u.test(ch) ? (n++ < show ? ch : "_") : ch)).join("");
+        } else if (m.k === "fifty" && d.mode !== "type" && !(d.removed || []).length && d.choices.length > 2) {
+          const right = d.choices.indexOf(d.item[1]), wrong = d.choices.map((_, i) => i).filter((i) => i !== right);
+          for (let i = wrong.length - 1; i > 0; i--) { const j = rnd(i + 1); [wrong[i], wrong[j]] = [wrong[j], wrong[i]]; }
+          d.removed = wrong.slice(0, 2);
+        } else return false;
+        p.jk = (p.jk ?? 2) - 1; return true;
+      }
+    }
+    const typed = m.t === "type" && g.bankOnly && d.mode === "type" && String(m.text || "").trim();
+    if ((m.t === "answer" || typed) && d.step === "answer" && d.who === side) {
+      let good;
+      if (typed) { d.said = clean(m.text, 60); good = mimeMatch(m.text, d.item[1]); }
+      else { if (d.mode === "type") return false; good = d.choices[m.i] === d.item[1]; if (g.bankOnly) d.mode = "qcm"; }
       d.tried.push(side);
       if (good) {
         d.win = side; d.step = "done";
-        if (g.bankOnly) this.duelPts(side, 2); // solo / équipes : le bon répondeur marque
+        if (g.bankOnly) this.duelPts(side, typed ? 4 : 2); // solo / équipes : le bon répondeur marque (écrit = plus de points)
         else if (side === "x") this.add(2);
         else { this.add(-1); this.bonusTo(d.opp, 1); }
       } else if (g.bankOnly) { this.duelPts(side, -1); // mauvaise réponse : on perd, l'autre peut répondre
-        if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x"; else d.step = "done";
+        if (d.tried.length < 2) { d.who = side === "x" ? "opp" : "x"; d.mode = null; } else d.step = "done";
       } else if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x";
       else d.step = "done";
       return true;
@@ -874,6 +894,7 @@ export class Room extends DurableObject {
         q: d.item[0], cat: d.cat, choices: d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
         oppName: g.players[d.opp].name, aName: d.a ? g.players[d.a].name : g.name,
         good: d.step === "done" ? d.item[1] : null,
+        mode: d.mode || null, hint: d.hint || null, removed: d.removed || [], said: d.said || null, canType: !!g.bankOnly,
       };
     }
     if (role === "p") {
@@ -895,7 +916,7 @@ export class Room extends DurableObject {
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
         voted: g.cur?.votes[pid] ?? null,
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
-        duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp" } : null,
+        duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp", jk: g.players[pid].jk ?? 2 } : null,
         mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iBuzzed: g.mime.who === pid && g.mime.step === "judge", canBuzz: g.mime.pid !== pid && !g.mime.tried.includes(pid) },
       };
     }

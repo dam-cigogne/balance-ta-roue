@@ -413,11 +413,18 @@ function guest(code) {
 }
 
 /* ---------- Duel côté téléphone ---------- */
+let dtext = "";
 function duelPhone(d, side, oppName) {
   let h = `<div class="card"><h2>⚡ Duel ${side === "x" ? "contre " + esc(oppName) : d.aName && d.aName !== "X" ? "contre " + esc(d.aName) : "de culture G"}</h2><p class="sub">${esc(d.q)}</p>`;
+  const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice</button>`}${d.mode === "type" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50</button>`}</div><p class="sub">🃏 Jokers restants : ${d.jk ?? 0} / 2</p>`;
   if (d.step === "buzz") h += `<button class="buzz" id="buzz">BUZZ</button>`;
-  else if (d.step === "answer" && d.who === side) h += d.choices.map((c, i) => `<button data-a="${i}">${esc(c)}</button>`).join("");
-  else if (d.step === "answer") h += `<h2>L'adversaire répond…</h2>`;
+  else if (d.step === "answer" && d.who === side) {
+    if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
+    if (d.canType && !d.mode) h += `<p class="sub">Comment tu réponds ?</p><button data-md="qcm">🔘 Choix multiple · +2 pts</button><button data-md="type">⌨️ J'écris la réponse · +4 pts</button>` + jokers();
+    else if (d.mode === "type") h += `<input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="dgo">Valider · +4 pts</button>` + jokers();
+    else h += d.choices.map((c, i) => ((d.removed || []).includes(i) ? "" : `<button data-a="${i}">${esc(c)}</button>`)).join("") + (d.canType ? jokers() : "");
+  }
+  else if (d.step === "answer") h += `<h2>L'adversaire répond…</h2>${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
   else h += `<h2>${d.win === side ? "🏆 Gagné !" : d.win ? "Perdu…" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
   return h + `</div>`;
 }
@@ -444,6 +451,16 @@ function mimePhone(m, boss) {
   return h + `</div>`;
 }
 function bindDuel() {
+  on("[data-md]", (el) => send({ t: "mode", mode: el.dataset.md }));
+  on("[data-jk]", (el) => send({ t: "joker", k: el.dataset.jk }));
+  const dt = app.querySelector("#dtext");
+  if (dt) {
+    dt.value = dtext; dt.oninput = () => (dtext = dt.value);
+    const go = () => { if (dtext.trim()) { send({ t: "type", text: dtext }); dtext = ""; } };
+    dt.onkeydown = (e) => e.key === "Enter" && go();
+    on("#dgo", go);
+    dt.focus();
+  }
   on("#seeword", () => { seeWord = true; window.__render?.(); });
   const mt = app.querySelector("#mtext");
   if (mt) {
@@ -1051,7 +1068,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       : `<div class="author">❌ Raté !</div><div class="quote">Le mystère reste entier 🤫</div>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? d.aName : d.oppName);
-      h = `<span class="tag">⚡ ${esc(d.aName)} contre ${esc(d.oppName)}</span><p>${CATS[d.cat]}</p><div class="card"><div class="quote">${esc(d.q)}</div><div>${d.choices.map(esc).join(" · ")}</div></div>`;
+      h = `<span class="tag">⚡ ${esc(d.aName)} contre ${esc(d.oppName)}</span><p>${CATS[d.cat]}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>`;
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
