@@ -59,7 +59,7 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo" || url.pathname === "/api/album") {
+    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -137,6 +137,7 @@ export class Room extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/api/photo") return this.photo(req, url);
+    if (url.pathname === "/api/face") return this.face(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
@@ -161,6 +162,29 @@ export class Room extends DurableObject {
       return json({ ok: true });
     }
     const bytes = await this.ctx.storage.get("photo");
+    if (!bytes) return json({ error: "absente" }, 404);
+    return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+  }
+
+  // selfie d'un joueur (modes équipes et solo) : au centre de la roue pendant son tour
+  async face(req, url) {
+    const g = this.g;
+    if (!g) return json({ error: "absente" }, 404);
+    if (req.method === "POST") {
+      const token = url.searchParams.get("t");
+      const pid = token ? Object.keys(g.players).find((id) => g.players[id].token === token) : null;
+      if (!pid) return json({ error: "refusé" }, 403);
+      if (Number(req.headers.get("content-length")) > 300000) return json({ error: "trop grande" }, 413);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > 300000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
+      await this.ctx.storage.put("fc:" + pid, bytes);
+      g.players[pid].face = Date.now();
+      await this.save();
+      this.broadcast();
+      return json({ ok: true });
+    }
+    const pid = url.searchParams.get("p") || "";
+    const bytes = g.players[pid]?.face ? await this.ctx.storage.get("fc:" + pid) : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
@@ -572,7 +596,7 @@ export class Room extends DurableObject {
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
-    base.turn = tp ? { pid: g.turn.pid, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
+    base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm;
     let duel = null;
     if (g.duel) {
@@ -587,7 +611,7 @@ export class Room extends DurableObject {
       const mine = all.filter((e) => e.by === pid);
       const inDuel = g.duel?.opp === pid;
       return {
-        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid,
+        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0,
         team: tm ? { i: g.players[pid].team, ...tm[g.players[pid].team], score: g.ts[g.players[pid].team] } : null,
         pic: Object.values(g.album || {}).some((a) => a.by === pid),
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,

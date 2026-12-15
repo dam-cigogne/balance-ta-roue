@@ -80,7 +80,7 @@ function bottle(s) {
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
 /* photo recadrée en carré et réduite avant l'envoi */
-async function sendPhoto(code, key, file) {
+async function sendPhoto(code, key, file, api) {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = url; await img.decode();
@@ -88,7 +88,7 @@ async function sendPhoto(code, key, file) {
     c.width = c.height = 400;
     c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) * 0.3, side, side, 0, 0, 400, 400);
     const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.82));
-    const r = await fetch(`/api/photo?r=${code}&key=${key}`, { method: "POST", body: blob });
+    const r = await fetch(api || `/api/photo?r=${code}&key=${key}`, { method: "POST", body: blob });
     if (!r.ok) throw 0;
     return true;
   } catch { alert("Impossible d'envoyer cette photo, essaies-en une autre."); return false; }
@@ -189,6 +189,10 @@ function guest(code) {
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
   let kind = "anec", draft = "", flash = "", asked = false, joined = !!store.get("btr-in-" + code);
   const pick = picker(false, (f) => sendAlbum(code, "t=" + encodeURIComponent(token), f));
+  const selfie = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
+  const gallery = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
+  selfie.setAttribute("capture", "user");
+  for (const i of [selfie, gallery]) { i.onchange = async () => { if (i.files[0]) await sendPhoto(code, "", i.files[0], `/api/face?r=${code}&t=${encodeURIComponent(token)}`); i.value = ""; }; document.body.append(i); }
   const render = () => {
     const s = S;
     let body = "";
@@ -210,12 +214,13 @@ function guest(code) {
     }
     if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
     let top = "";
+    const faceCard = GROUP(s) && s.stage !== "end" && !s.duel ? `<div class="card"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
     if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
-    body = top + body;
+    body = top + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body;
     body += `<button class="alt" id="seetv">📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
@@ -226,6 +231,8 @@ function guest(code) {
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
     on("#sendpic", () => pick.click());
+    on("#selfie", () => selfie.click());
+    on("#gal", () => gallery.click());
     on("#seetv", () => (location.href = `/?tv=${code}&v=${encodeURIComponent(token)}`));
     on("#gspin", () => send({ t: "spin" }));
     on("#gstop", () => send({ t: "stop" }));
@@ -682,7 +689,12 @@ function tv(code) {
   function panel() {
     const s = S, c = s.cur;
     initial = turnName(s).slice(0, 1).toUpperCase();
-    if (s.photo !== faceId) { faceId = s.photo; face = s.photo ? Object.assign(new Image(), { src: `/api/photo?r=${code}&v=${s.photo}` }) : null; }
+    const fid = GROUP(s) ? (s.turn?.face ? `${s.turn.pid}:${s.turn.face}` : 0) : s.photo;
+    if (fid !== faceId) {
+      faceId = fid;
+      const src = !fid ? null : GROUP(s) ? `/api/face?r=${code}&p=${s.turn.pid}&v=${s.turn.face}` : `/api/photo?r=${code}&v=${s.photo}`;
+      face = src ? Object.assign(new Image(), { src }) : null;
+    }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
     if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p>`;
