@@ -447,7 +447,7 @@ function remote(code, role, key) {
         <div class="names">${list.map((g) => `<div class="row item"><button class="alt" data-g="${esc(g)}">${tuneFor(g) ? "🎵 " : ""}${esc(g)}</button><button class="alt del" data-x="${esc(g)}">✕</button></div>`).join("") || `<p class="sub">Aucun gage ici</p>`}</div>
         <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><input id="minetune" maxlength="80" placeholder="Musique : titre ou artiste (facultatif)" value="${esc(mineTune)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
     };
-    const apple = (term) => term ? `<a class="apple" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
+    const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
@@ -518,6 +518,14 @@ function remote(code, role, key) {
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
+    app.querySelectorAll("[data-ap]").forEach((a) => (a.onclick = async (e) => {
+      e.preventDefault();
+      const w = window.open("about:blank", "_blank");
+      let u = "";
+      try { u = (await (await fetch("/api/apple?q=" + encodeURIComponent(a.dataset.ap))).json()).url; } catch {}
+      const dest = u || a.href;
+      if (w) w.location.href = dest; else location.href = dest;
+    }));
     const song = app.querySelector("#song");
     if (song) {
       song.oninput = () => (search = song.value);
@@ -693,7 +701,7 @@ const qr = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); retu
 
 /* ---------- Musique et transitions (télé) ---------- */
 const music = {
-  el: new Audio(), tracks: [], i: 0, vol: 0.5, live: false, timer: null, step: 0,
+  els: [new Audio(), new Audio()], cur: 0, get el() { return this.els[this.cur]; }, tracks: [], i: 0, vol: 0.5, live: false, timer: null, step: 0,
   base: [], special: false, silent: false,
   async fetch(query) {
     try { return (await (await fetch("/api/music?" + query)).json()).tracks; } catch { return []; }
@@ -701,8 +709,11 @@ const music = {
   async load(style) {
     this.base = await this.fetch("style=" + encodeURIComponent(style));
     if (!this.special) this.tracks = this.base;
-    this.el.onended = () => this.next();
-    this.el.onerror = () => { if (!this.tracks.length) return; this.tracks.splice((this.i - 1) % this.tracks.length, 1); this.next(); };
+    this.els.forEach((el) => {
+      el.onended = () => { if (el === this.el) this.next(); };
+      el.ontimeupdate = () => { if (el === this.el && el.duration && el.duration - el.currentTime < 2.2 && !this.fading) this.next(); }; // fondu enchaîné avant la fin
+      el.onerror = () => { if (el !== this.el || !this.tracks.length) return; this.tracks.splice((this.i - 1) % this.tracks.length, 1); this.next(); };
+    });
   },
   // morceau demandé par l'animateur ou lié à un gage
   async dj(d) {
@@ -713,7 +724,7 @@ const music = {
     this.tracks = list.length ? list : this.base;
     if (!d) this.i++;
     this.i = d ? 0 : this.i;
-    if (this.silent) this.el.pause(); else this.next();
+    if (this.silent) this.els.forEach((e) => e.pause()); else this.next();
   },
   start() { this.live = true; this.next(); },
   next() {
@@ -721,7 +732,17 @@ const music = {
     if (!this.tracks.length) return this.synth();
     clearInterval(this.timer); this.timer = null;
     const t = this.tracks[this.i++ % this.tracks.length];
-    this.el.src = t.url; this.el.volume = this.vol; this.el.play().catch(() => {});
+    const old = this.el; this.cur = 1 - this.cur; const nw = this.el;
+    nw.src = t.url; nw._f = 0; nw.volume = 0; nw.play().catch(() => {});
+    this.fading = true;
+    const st = performance.now();
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - st) / 2000);
+      nw._f = k; nw.volume = this.vol * k;
+      old._f = 1 - k; old.volume = this.vol * (1 - k);
+      if (k < 1) setTimeout(tick, 50); else { old.pause(); this.fading = false; }
+    };
+    tick();
     const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`;
   },
   // petite boucle festive maison si Deezer ne répond pas
@@ -737,7 +758,7 @@ const music = {
       if (s % 4 !== 3) beep(lead[s % 8], 0.12, "triangle", v / 2);
     }, 240);
   },
-  level(v) { this.vol = v; this.el.volume = v; },
+  level(v) { this.vol = v; this.els.forEach((e) => { e.volume = Math.min(1, v * (e._f ?? 1)); }); },
 };
 
 function flash(text, emoji) {

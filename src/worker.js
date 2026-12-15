@@ -18,6 +18,13 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === "/apk") return Response.redirect("https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk", 302);
+    if (url.pathname === "/api/apple") {
+      const term = clean(url.searchParams.get("q"), 120);
+      try {
+        const d = await (await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=1&country=fr&term=${encodeURIComponent(term)}`)).json();
+        return json({ url: d.results?.[0]?.trackViewUrl || "" });
+      } catch { return json({ url: "" }); }
+    }
     if (url.pathname === "/api/music") {
       const search = clean(url.searchParams.get("q"), 120);
       if (search) {
