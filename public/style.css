@@ -248,3 +248,16 @@ body.awheel-on #awheel .side>h2,body.awheel-on #awheel .side .quote{font-size:mi
 body.awheel-on #awheel .exit{display:none}
 body.awheel-on .phone{padding-top:calc(46dvh + 10px)}
 body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
+
+/* scores équipes / solo : barre de progression en fond, couronne, tour en cours */
+.board .tm{background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--a)) 55%,transparent) var(--w,0%),var(--card) var(--w,0%));transition:background .8s,transform .3s}
+.board .tm i{display:none}
+.board .tm em{font-style:normal;display:grid;place-items:center;min-width:1.7em;height:1.7em;border-radius:50%;background:rgba(0,0,0,.35);font-size:1.1em}
+.board .tm b{flex:1;display:flex;flex-direction:column;line-height:1.15;text-align:left}
+.board .tm b small{font-weight:600;font-size:.62em;opacity:.75}
+.board .tm b small.turn{color:var(--gold,#ffd35c);opacity:1;font-weight:800}
+.board .tm span{min-width:1.8em;text-align:center;padding:0 .35em;border-radius:12px;background:rgba(0,0,0,.4);font-size:1.7em;line-height:1.25}
+.board .tm.lead{border-color:var(--gold,#ffd35c)}
+.board .tm.bump span{animation:scorebump .9s ease-out}
+@keyframes scorebump{0%{transform:scale(1)}30%{transform:scale(1.5);background:var(--gold,#ffd35c);color:#1a1200}100%{transform:scale(1)}}
+.tv header .board .tm b small{font-size:.55em}

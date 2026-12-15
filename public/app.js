@@ -24,7 +24,17 @@ const GROUP = (s) => s.mode === "teams" || s.mode === "solo";
 const turnName = (s) => s.turn?.name || s.name;
 const titleOf = (s) => (GROUP(s) ? s.name : (s.mode === "evg" ? "EVG " : "Anniversaire ") + de(s.name));
 /* tableau des scores : équipes (barres colorées) ou classement solo */
-const boardHtml = (s) => `<div class="board">${(s.board || []).map((t, i) => `<div class="tm ${t.active ? "on" : ""}" style="--c:${t.color || "var(--a)"}"><b>${t.ico || ["🥇", "🥈", "🥉"][i] || "•"} ${esc(t.name)}</b><span>${t.score ?? t.pts}</span><i style="width:${Math.min(100, ((t.score ?? t.pts) / s.target) * 100)}%"></i></div>`).join("") || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
+const lastSc = {};
+const boardHtml = (s) => {
+  const b = s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
+  const rows = b.map((t, i) => {
+    const v = t.score ?? t.pts ?? 0, w = Math.min(100, (v / (s.target || 20)) * 100);
+    const up = lastSc[t.name] !== undefined && v > lastSc[t.name]; lastSc[t.name] = v;
+    const lead = top > 0 && v === top;
+    return `<div class="tm ${t.active ? "on" : ""} ${lead ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "var(--a)"};--w:${w}%"><em>${lead ? "👑" : t.ico || i + 1}</em><b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}${t.active ? `<small class="turn">🎯 à son tour</small>` : ""}</b><span>${v}</span></div>`;
+  }).join("");
+  return `<div class="board">${rows || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
+};
 const gauge = (s) => (GROUP(s) ? boardHtml(s) : bottle(s));
 
 let ws, S, hello, onMsg;
