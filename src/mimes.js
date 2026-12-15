@@ -1,0 +1,12 @@
+// Mots à mimer, par catégorie (le mimeur les voit sur son téléphone, les autres devinent)
+export const MIMES = {
+  "🎬 Film": ["Titanic","Le Roi Lion","Harry Potter","Spider-Man","Les Bronzés","Astérix","Shrek","Jurassic Park","La Reine des neiges","Taxi","Star Wars","Rocky","Forrest Gump","Les Minions","Ratatouille","Pirates des Caraïbes"],
+  "🐾 Animal": ["Un flamant rose","Un kangourou","Un singe","Un éléphant","Un chat qui chasse","Un crabe","Un pingouin","Une girafe","Un serpent","Un chien qui fait pipi","Un lapin","Un paresseux","Un gorille","Un canard","Un cheval","Une grenouille"],
+  "💼 Métier": ["Pompier","Coiffeur","Dentiste","Serveur","Plombier","Pilote d'avion","Boulanger","Jardinier","Policier","Médecin","Maçon","Cuisinier","Peintre","Facteur","Coach sportif","Magicien"],
+  "🏃 Action": ["Faire du ski","Prendre une douche","Changer une roue","Faire un câlin","Nager le crawl","Jouer de la guitare","Faire du vélo","Faire la vaisselle","Conduire sous la pluie","Passer l'aspirateur","Éternuer","Faire cuire des crêpes","Monter un meuble","Se brosser les dents","Pêcher","Faire du surf"],
+  "⚽ Sport": ["Football","Tennis","Boxe","Golf","Natation","Basket","Pétanque","Judo","Escrime","Ping-pong","Équitation","Rugby","Escalade","Danse classique","Yoga","Fléchettes"],
+  "🍔 Objet ou plat": ["Une pizza","Un parapluie","Un aspirateur","Un téléphone","Une tronçonneuse","Un sèche-cheveux","Un hamburger","Des spaghettis","Un ballon de baudruche","Un appareil photo","Une moto","Un ordinateur","Un micro-ondes","Une glace qui fond","Une raclette","Un fer à repasser"],
+  "🦸 Personnage": ["Superman","Michael Jackson","Charlie Chaplin","Napoléon","Un zombie","Un robot","Mario","Un pirate","Un cowboy","Un fantôme","Spider-Man","Un bébé","Un vampire","Un ninja","Elvis Presley","Un chef d'orchestre"],
+  "😀 Situation": ["Rater son bus","Avoir très froid","Se faire piquer par une guêpe","Attendre au guichet","Gagner au loto","Faire un selfie","Se réveiller en retard","Marcher pieds nus sur un Lego","Manger un piment","Perdre ses clés","Être dans un ascenseur en panne","Dormir en avion","Prendre un coup de soleil","Danser au mariage","Avoir le hoquet","Courir après un chat"],
+  "🎵 Chanson": ["Alors on danse","Macarena","Waka Waka","Happy","Les Champs-Élysées","Ça plane pour moi","Gangnam Style","YMCA","La Danse des canards","Despacito","Aïcha","Je danse le Mia","Bohemian Rhapsody","Alexandrie Alexandra","Libérée, délivrée","Hakuna Matata"],
+};

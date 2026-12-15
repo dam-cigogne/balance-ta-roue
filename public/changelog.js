@@ -1,8 +1,16 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.3";
+const APP_VERSION = "2.4";
 const CHANGELOG = [
+  { v: "2.4", d: "15/12/2026", t: "Salon entre amis : mime et programme au choix", n: [
+    "Solo et Équipes : tu choisis ce qu'on joue (🎯 gages, ❓ quiz, 🎭 mime), avant le départ et pendant la partie",
+    "Nouveau jeu du Mime : un joueur mime un mot secret (affiché sur son téléphone), le premier qui trouve buzze et marque des points",
+    "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",
+    "Bouton « Lancer un mime maintenant » pour l'animateur" ] },
   { v: "2.3", d: "15/12/2026", t: "Logo géant avant le départ", n: [
-    "Avant le démarrage, le logo s'affiche en très grand sur la télé et pulse doucement : la roue reste une surprise" ] },
+    "Avant le démarrage, le logo s'affiche en très grand sur la télé et pulse doucement : la roue reste une surprise",
+    "Fondu enchaîné de 2 secondes entre les morceaux, comme un DJ",
+    "Le bouton Apple Music ouvre directement le bon titre (sinon le titre est copié pour le coller)",
+    "Musique : 19 idées de tubes à toucher, et le champ de recherche ne se vide plus" ] },
   { v: "2.2", d: "15/12/2026", t: "Consigne IA toute prête", n: [
     "La consigne pour l'IA est complète dans l'appli : un bouton la copie, ou tu la lis et la sélectionnes toi-même" ] },
   { v: "2.1", d: "15/12/2026", t: "Tes gages et tes quiz", n: [

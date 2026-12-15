@@ -345,3 +345,5 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
   body.lobbyon .lobbylogo{width:auto;height:auto;max-height:30vh;max-width:62vw;aspect-ratio:1}
   body.lobbyon .stage{min-height:0;height:auto}
 }
+.mimeword{font-family:'Lilita One',system-ui,sans-serif;font-size:2.2rem;text-align:center;margin:10px 0;padding:16px;border-radius:18px;background:linear-gradient(#ffe08a,#e8b93f);color:#1b1200;box-shadow:0 6px 0 #a87b12}
+.mimetimer{font-size:4rem;font-weight:900;color:#ffd35a;margin:10px 0;text-shadow:0 4px 18px #000a}
