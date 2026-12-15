@@ -218,3 +218,16 @@ body.viewer .tv header .board .tm{padding:.4vh 2vw;font-size:min(1.9vh,3.6vw);mi
 body.viewer .side .quote{font-size:min(3.4vh,6vw)}
 body.viewer .side{font-size:min(2.6vh,4.4vw)}
 }
+/* écran joueur combiné */
+body.combo #app{display:flex;flex-direction:column;height:100dvh}
+body.combo #ctop{flex:0 0 52dvh;min-height:0;overflow:hidden}
+body.combo #ctop .tv{height:52dvh;padding:.8vh 3vw;gap:.6vh}
+body.combo #ctop #wheel{width:min(27dvh,70vw);height:min(27dvh,70vw)}
+body.combo #ctop .tv header h1.sign{font-size:min(2.2vh,4.6vw);border-width:.3vh}
+body.combo #ctop .side{font-size:min(2.1vh,4vw);gap:.6vh}
+body.combo #ctop .side>h2,body.combo #ctop .side .quote{font-size:min(2.8vh,5.2vw)}
+body.combo #ctop .side .card{padding:.8vh 2vw}
+body.combo #cbot{flex:1;min-height:0;width:100%;border:0;border-top:2px solid var(--line)}
+body.combo .exit{display:none}
+body.embed .live,body.embed #seetv,body.embed .facecard,body.embed h1.small{display:none}
+body.embed .phone{padding-top:8px}

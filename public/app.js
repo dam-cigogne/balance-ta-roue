@@ -186,8 +186,17 @@ function home() {
   });
 }
 
+/* ---------- Écran joueur : la roue en haut, les boutons en bas (parties sans télé) ---------- */
+function player(code) {
+  document.body.classList.add("combo");
+  app.innerHTML = `<div id="ctop"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1"></iframe>`;
+  tv(code, app.querySelector("#ctop"));
+}
+
 /* ---------- Invité ---------- */
 function guest(code) {
+  const embed = Q.get("embed");
+  if (embed) document.body.classList.add("embed");
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
   let kind = "anec", draft = "", flash = "", asked = false, joined = !!store.get("btr-in-" + code);
   const pick = picker(false, (f) => sendAlbum(code, "t=" + encodeURIComponent(token), f));
@@ -216,16 +225,17 @@ function guest(code) {
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
+    if (!embed && s.noscreen && s.stage !== "lobby" && s.me) return void location.replace(`/?p=${code}`);
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
-    const faceCard = GROUP(s) && s.stage !== "end" && !s.duel ? `<div class="card"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
+    const faceCard = GROUP(s) && s.stage !== "end" && !s.duel ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
     if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
     body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body;
-    body += `<button class="alt" id="seetv">📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
+    body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
@@ -237,7 +247,7 @@ function guest(code) {
     on("#sendpic", () => pick.click());
     on("#selfie", () => selfie.click());
     on("#gal", () => gallery.click());
-    on("#seetv", () => (location.href = `/?tv=${code}&v=${encodeURIComponent(token)}`));
+    on("#seetv", () => (location.href = s.noscreen ? `/?p=${code}` : `/?tv=${code}&v=${encodeURIComponent(token)}`));
     on("#gspin", () => send({ t: "spin" }));
     on("#gstop", () => send({ t: "stop" }));
     on("[data-tm]", (b) => send({ t: "team", team: +b.dataset.tm }));
@@ -641,8 +651,9 @@ function drawWheel(now) {
   x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fillStyle = "#fff6cf"; x.fill(); x.restore();
 }
 
-function tv(code) {
-  const viewer = Q.get("v"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
+function tv(code, host = document.getElementById("app")) {
+  const app = host; // peut s'afficher dans la moitié haute de l'écran joueur
+  const viewer = Q.get("v") || (host !== document.getElementById("app") && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
@@ -827,7 +838,7 @@ function tv(code) {
     document.body.append(el); setTimeout(() => el.remove(), 3300);
   };
 
-  connect(code, () => ({ t: "hello", role: "tv", key, ptoken: viewer }), (m) => {
+  connect(code, () => ({ t: "hello", role: "tv", key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer }), (m) => {
     if (m.t === "react") return void float(m.e);
     if (m.t !== "state") return;
     const old = S; S = m;
@@ -900,8 +911,9 @@ function printPage(code) {
   render();
 }
 
-const code = (Q.get("tv") || Q.get("r") || "").toUpperCase();
+const code = (Q.get("tv") || Q.get("r") || Q.get("p") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
+else if (Q.get("p")) player(code);
 else if (Q.get("r") && Q.get("a")) remote(code, "a", Q.get("a"));
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);
