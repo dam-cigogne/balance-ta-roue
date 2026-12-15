@@ -132,6 +132,12 @@ setInterval(() => document.querySelectorAll("[data-end]").forEach((el) => {
 const pauseClock = (p) => `<p class="big-code" data-end="${Date.now() + p.left}">${p.left > 0 ? clock(p.left) : "⏰ C'est l'heure !"}</p>`;
 
 /* ---------- Accueil ---------- */
+const MODE_INFO = {
+  anniv: "🎂 Pour une personne fêtée : les invités écrivent des souvenirs et des gages. Elle doit deviner qui a écrit quoi. On gagne tous ensemble.",
+  evg: "🔥 Pour un EVG / EVJF : mêmes souvenirs et gages, version déjantée. Le ou la futur(e) marié(e) devine les auteurs.",
+  teams: "👥 2 à 4 équipes. Rien à écrire : gages et quiz de l'appli. Quiz équipe contre équipe, les points vont à l'équipe.",
+  solo: "🙋 Chacun pour sa peau. Rien à écrire : gages et quiz de l'appli, classement individuel.",
+};
 function home() {
   let mode = "anniv";
   app.innerHTML = `<div class="phone">
@@ -140,6 +146,7 @@ function home() {
     <div class="card"><h2>Créer une partie sur la télé</h2>
       <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
       <div class="row"><button class="alt" data-m="teams">👥 Équipes</button><button class="alt" data-m="solo">🙋 Solo (chacun pour soi)</button></div>
+      <p class="sub" id="modeinfo"></p>
       <select id="nt" hidden><option value="2">2 équipes : rouge et bleue</option><option value="3">3 équipes</option><option value="4">4 équipes</option></select>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
@@ -149,8 +156,10 @@ function home() {
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
+  app.querySelector("#modeinfo").textContent = MODE_INFO.anniv;
   on("[data-m]", (b) => {
     mode = b.dataset.m; document.body.dataset.theme = mode;
+    app.querySelector("#modeinfo").textContent = MODE_INFO[mode];
     app.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b));
     const grp = mode === "teams" || mode === "solo";
     app.querySelector("#nt").hidden = mode !== "teams";
@@ -870,7 +879,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (viewer) { /* pas de musique sur les téléphones */ }
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
-    quizMode = m.mode === "solo";
+    quizMode = !!m.bankOnly;
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel")) {
       const kind = m.cur?.kind || "quiz";

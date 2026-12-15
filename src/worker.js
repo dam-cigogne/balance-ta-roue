@@ -92,7 +92,7 @@ export class Room extends DurableObject {
     this.g = {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || ({ teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
-      noscreen: !!noscreen, bankOnly: mode === "solo", // solo : uniquement gages et quiz de l'appli
+      noscreen: !!noscreen, bankOnly: mode === "solo" || mode === "teams", // solo et équipes : uniquement gages et quiz de l'appli
        nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
       tvKey: rid(), xKey: rid(), xToken: null, aKey: rid(), aToken: null,
@@ -659,6 +659,7 @@ export class Room extends DurableObject {
       if (good) {
         d.win = side; d.step = "done";
         if (side === "x") this.add(2);
+        else if (g.mode === "teams") this.bonusTo(d.opp, 2); // équipe contre équipe : la gagnante marque
         else { this.add(-1); this.bonusTo(d.opp, 1); }
       } else if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x";
       else d.step = "done";
