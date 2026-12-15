@@ -133,8 +133,8 @@ const pauseClock = (p) => `<p class="big-code" data-end="${Date.now() + p.left}"
 
 /* ---------- Accueil ---------- */
 const MODE_INFO = {
-  anniv: "🎂 Pour une personne fêtée : les invités écrivent des souvenirs et des gages. Elle doit deviner qui a écrit quoi. On gagne tous ensemble.",
-  evg: "🔥 Pour un EVG / EVJF : mêmes souvenirs et gages, version déjantée. Le ou la futur(e) marié(e) devine les auteurs.",
+  anniv: "🎂 Pour une personne fêtée : les invités écrivent des souvenirs et des gages. Elle devine qui a écrit quoi : c'est elle qui gagne ou perd des points.",
+  evg: "🔥 Pour un EVG / EVJF : mêmes souvenirs et gages, version déjantée. Le ou la futur(e) marié(e) devine les auteurs et gagne ou perd des points.",
   teams: "👥 2 à 4 équipes. Rien à écrire : gages et quiz de l'appli. Quiz équipe contre équipe, les points vont à l'équipe.",
   solo: "🙋 Chacun pour sa peau. Rien à écrire : gages et quiz de l'appli, classement individuel.",
 };
