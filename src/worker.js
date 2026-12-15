@@ -373,6 +373,14 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] += n;
   }
 
+  duelPts(side, n) { // points d'un duel (solo / équipes), jamais sous zéro
+    const g = this.g, d = g.duel;
+    const p = g.players[side === "x" ? (d.a || g.turn?.pid) : d.opp];
+    if (!p) return;
+    p.pts = Math.max(0, p.pts + n);
+    if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
+  }
+
   best() {
     const g = this.g;
     if (g.mode === "teams") return Math.max(...g.ts.slice(0, g.nt));
@@ -658,9 +666,11 @@ export class Room extends DurableObject {
       d.tried.push(side);
       if (good) {
         d.win = side; d.step = "done";
-        if (side === "x") this.add(2);
-        else if (g.mode === "teams") this.bonusTo(d.opp, 2); // équipe contre équipe : la gagnante marque
+        if (g.bankOnly) this.duelPts(side, 2); // solo / équipes : le bon répondeur marque
+        else if (side === "x") this.add(2);
         else { this.add(-1); this.bonusTo(d.opp, 1); }
+      } else if (g.bankOnly) { this.duelPts(side, -1); // mauvaise réponse : on perd, l'autre peut répondre
+        if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x"; else d.step = "done";
       } else if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x";
       else d.step = "done";
       return true;
