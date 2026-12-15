@@ -510,7 +510,7 @@ function remote(code, role, key) {
     else if (boss && photos) b = albView();
     else if (boss && dj) b = djView();
     else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
-    const typing = document.activeElement?.id === "search";
+    const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
@@ -519,6 +519,7 @@ function remote(code, role, key) {
     const song = app.querySelector("#song");
     if (song) {
       song.oninput = () => (search = song.value);
+      if (typingSong) { song.focus(); song.setSelectionRange(search.length, search.length); }
       const go = async () => {
         if (!search.trim()) return;
         try { found = (await (await fetch("/api/music?q=" + encodeURIComponent(search))).json()).tracks; } catch { found = []; }
