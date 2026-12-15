@@ -7,6 +7,7 @@ const CHANGELOG = [
     "Quiz solo / équipes : après le buzz, on choisit « choix multiple » (+2 pts) ou « j'écris la réponse » (+4 pts, jugé par l'appli)",
     "2 jokers par joueur et par partie : 🔤 indice (premières lettres de la réponse) et ✂️ 50/50 (retire 2 mauvaises réponses)",
     "Au départ d'une partie Solo ou Équipes, les règles s'affichent sur la télé (points gagnés et perdus) ; bouton « 📜 Règles » pour les réafficher",
+    "Mime : tic-tac sur la télé pendant les 10 dernières secondes (de plus en plus aigu) et buzzer de fin",
     "Anti-triche mime : le mimeur gagne 1 point seulement si au moins une personne trouve",
     "Mime chronométré (2 min) : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse, l'appli juge toute seule ; le plus rapide marque le plus (3, 2 puis 1 pt), le mimeur gagne 1 pt si au moins un joueur trouve",
     "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",

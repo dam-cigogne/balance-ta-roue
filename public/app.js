@@ -1360,8 +1360,14 @@ setInterval(() => {
     const l = Math.max(0, (m.tot || 120) - Math.floor((performance.now() - mimeT0) / 1000));
     e.textContent = l ? `⏱ ${mmss(l)}` : "⏰ Temps écoulé !";
     e.classList.toggle("hot", l <= 15);
+    if (l !== lastTick && l <= 10 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) { // tic-tac des 10 dernières secondes, sur la télé seulement
+      lastTick = l;
+      if (l > 0) { beep(l % 2 ? 1100 : 820, 0.07, "square", l <= 3 ? 0.35 : 0.25); if (l <= 3) setTimeout(() => beep(1500, 0.05, "square", 0.3), 120); }
+      else { beep(220, 0.9, "sawtooth", 0.4); beep(165, 0.9, "square", 0.25); }
+    }
   });
 }, 400);
+let lastTick = -1;
 
 /* ---------- Écran en attente (Fire Stick, rétro, PC) ---------- */
 async function waitPage() {
