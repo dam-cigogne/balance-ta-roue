@@ -4,6 +4,7 @@ const CHANGELOG = [
   { v: "1.6", d: "15/12/2026", t: "Consignes plus claires pour les invités", n: [
     "Souvenir : une anecdote croustillante sur la rencontre ou un souvenir commun, sans trop en dire et sans se nommer",
     "Gage : faisable dès aujourd'hui pendant la soirée, drôle mais correct",
+    "Photo : une photo insolite ou drôle de la personne fêtée",
     "Exemples dans les champs d'écriture" ] },
   { v: "1.5", d: "15/12/2026", t: "Mises à jour visibles", n: [
     "Numéro de version et historique des nouveautés à l'ouverture",
