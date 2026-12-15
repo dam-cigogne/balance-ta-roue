@@ -187,3 +187,21 @@ button.alt[style*="--c"]{border-color:var(--c)}button.alt.on[style*="--c"]{backg
 .logo{display:block;width:min(52vw,210px);margin:0 auto 6px;border-radius:22%;box-shadow:0 8px 30px #0008}
 .logo.big{width:auto;height:46vh;max-width:70vw;object-fit:contain}
 .file[hidden]{display:none}
+/* télé en portrait (iPad vertical, téléphone) : tout tient dans l'écran, sans défilement */
+@media (orientation:portrait){
+.tv{display:flex;flex-direction:column;height:100dvh;overflow:hidden;gap:1.2vh;padding:1.6vh 4vw}
+.tv>header{flex:0 0 auto;gap:1vh}
+.tv header h1.sign{font-size:min(3.4vh,6vw)}
+.tv header .scorebox{font-size:min(2.2vh,3.6vw)}.scorebox span{font-size:min(3vh,5vw)}
+.stage{flex:0 0 auto;width:100%}
+#wheel{width:min(38dvh,88vw);height:min(38dvh,88vw);max-width:none}
+.side{flex:1 1 0;min-height:0;overflow:hidden;font-size:min(2.3vh,3.8vw);gap:1.2vh;justify-content:flex-start}
+.side>h2{font-size:min(3.6vh,6.4vw)}
+.side .quote{font-size:min(3.2vh,5.4vw)}
+.side .author{font-size:min(4.6vh,8vw)}
+.side .card{padding:1.6vh 3vw;gap:1vh}
+.side .code{font-size:min(3.6vh,7vw)}
+.side .qr{width:min(17dvh,42vw);padding:1vh;border-width:.7vh}
+.side .qr.small{width:min(14dvh,32vw)}
+.side p{margin:0}
+}
