@@ -1,7 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
 const APP_VERSION = "2.4.3";
 const CHANGELOG = [
-  { v: "2.4.3", d: "15/12/2026", t: "Mime 1 min et animateur qui joue", n: [
+  { v: "2.4.3", d: "15/12/2026", t: "Mime 1 min, roue cohérente, son constant", n: [
+    "Roue plus grande sur l'écran, avec la photo de la personne agrandie au centre",
+    "Solo / Équipes : les cases de la roue portent maintenant GAGE, QUIZ et MIME selon ce que tu as choisi, et la roue s'arrête sur la case qui correspond (fini « Souvenir » ou « Quiz » quand c'est un mime)",
+    "Musique : volume constant (plus de hauts et de bas selon les étapes), réglable avec − / + par l'animateur",
     "Le mime dure maintenant 1 minute (au lieu de 2)",
     "Quand l'animateur joue aussi : son écran de joueur passe en plein écran avec une barre de commandes en haut (🎡 Tourner, STOP, Suite, Résultat du vote, Annuler), la roue s'ouvre avec 🎡 et ⏭ passe la musique ; fini l'écran coupé en deux",
   ] },

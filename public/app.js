@@ -951,6 +951,9 @@ let lamp = null;
 let face = null, faceId = 0;
 let quizMode = false; // solo : les cases « souvenir » deviennent des quiz
 let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
+let wheelKinds = ["gage", "quiz", "mime"]; // solo / équipes : ce que montrent les cases de la roue
+const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", anec: "SOUVENIR" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", anec: "💬" };
+const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
 function buildDisc(evg) {
@@ -969,8 +972,8 @@ function buildDisc(evg) {
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
     x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
-    x.fillText(isPh ? "PHOTO" : JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : quizMode ? "QUIZ" : noAnec ? "GAGE" : "SOUVENIR", 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? "📸" : JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : quizMode ? "🧠" : noAnec ? "🎯" : "💬", 388, 0);
+    x.fillText(isPh ? "PHOTO" : JOKERS.includes(i) ? "JOKER" : CELL_LABEL[cellKind(i)], 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? "📸" : JOKERS.includes(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -988,7 +991,7 @@ function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv) return;
   const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
-  if (key + noAnec + quizMode + photoOn !== discKey) { discKey = key + noAnec + quizMode + photoOn; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  if (key + noAnec + quizMode + photoOn + wheelKinds !== discKey) { discKey = key + noAnec + quizMode + photoOn + wheelKinds; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
   const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
   x.save(); x.translate(500, 500);
@@ -1014,8 +1017,8 @@ function drawWheel(now) {
   x.beginPath(); x.arc(0, 0, 90, 0, 7); x.fillStyle = hub; x.fill();
   if (face?.complete && face.naturalWidth) {
     // moyeu agrandi pour la photo
-    metal(x, 152, 126, evg);
-    x.save(); x.beginPath(); x.arc(0, 0, 128, 0, Math.PI * 2); x.clip(); x.drawImage(face, -128, -128, 256, 256); x.restore();
+    metal(x, 176, 148, evg);
+    x.save(); x.beginPath(); x.arc(0, 0, 150, 0, Math.PI * 2); x.clip(); x.drawImage(face, -150, -150, 300, 300); x.restore();
   } else { x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
   x.restore();
   // languette qui claque à chaque case
@@ -1062,8 +1065,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     speechSynthesis.speak(u);
   };
   const mix = () => {
-    const base = { lobby: 0.6, idle: 0.3, spinning: 0.9, vote: 0.45, bonus: 0.7, guess: 0.15, reveal: 0.7, duel: 0.12, mime: 0.12, quiz: 0.12, end: 0.9 }[S?.stage] ?? 0.5;
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (music.special ? 1 : base) * (S.vol ?? 1) * (speaking ? 0.25 : 1));
+    // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1));
   };
   let settled = true;
 
@@ -1074,7 +1077,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (["mime", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; tick(); }
@@ -1242,12 +1245,13 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
     quizMode = !!m.bankOnly;
+    if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz")) {
-      const kind = m.cur?.kind || "quiz";
+      const kind = m.cur?.kind || (m.stage === "mime" ? "mime" : "quiz");
       if (kind === "anec") noAnec = false;
-      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : kind === "photo" ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && n % 2 === (kind === "gage" ? 1 : 0)));
-      const i = cells[Math.floor(Math.random() * cells.length)];
+      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : kind === "photo" ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
+      const i = (cells.length ? cells : [...Array(N).keys()].filter((n) => !JOKERS.includes(n)))[Math.floor(Math.random() * Math.max(1, cells.length || N - JOKERS.length))];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
