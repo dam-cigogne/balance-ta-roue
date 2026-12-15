@@ -6,6 +6,7 @@ const CHANGELOG = [
     "Nouveau jeu du Mime : un joueur mime un mot secret (affiché sur son téléphone), le premier qui trouve buzze et marque des points",
     "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",
     "Bouton « Lancer un mime maintenant » pour l'animateur",
+    "Invités : en rouvrant le lien sur un autre téléphone avec le même prénom et nom, on retrouve sa place (plus de doublon)",
     "Le lien de l'appli Android (APK) est sur l'accueil, avec l'adresse à taper dans Downloader",
     "Écran en attente (Fire Stick, rétro, PC) : la télé affiche un code à 4 chiffres, tu le tapes sur ton téléphone animateur (ou tu scannes le QR) et la télé se connecte, sans rien taper à la télécommande" ] },
   { v: "2.3", d: "15/12/2026", t: "Logo géant avant le départ", n: [

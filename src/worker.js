@@ -344,6 +344,11 @@ export class Room extends DurableObject {
       if (!pid) {
         const first = clean(m.first, 20), last = clean(m.last, 20);
         if (!first || !last) return ws.send(JSON.stringify({ t: "needName", name: g.name, mode: g.mode, teams: g.mode === "teams" ? TEAMS.slice(0, g.nt) : null }));
+        // même prénom et nom déjà inscrits (autre téléphone, navigateur vidé) : on propose de retrouver sa place
+        const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+        const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`));
+        if (twin && !m.reclaim) return ws.send(JSON.stringify({ t: "exists", who: g.players[twin].name }));
+        if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
         if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
         pid = rid().slice(0, 8);
         let team = 0;

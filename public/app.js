@@ -384,7 +384,7 @@ function guest(code) {
     on("[data-v]", (b) => send({ t: "vote", ok: b.dataset.v === "1" }));
     bindDuel();
   };
-  let pickedTeam = null;
+  let pickedTeam = null, nn = [];
   const form = (name, mode, teams) => {
     if (asked) return; asked = true;
     app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><p class="sub">${mode === "teams" || mode === "solo" ? "Personne ne saura que c'est toi… sauf s'il est démasqué." : `${esc(name)} ne saura pas que c'est toi… sauf s'il devine.`}</p>
@@ -400,7 +400,13 @@ function guest(code) {
     });
   };
   connect(code, () => ({ t: "hello", role: "p", token, ...(joined ? who : {}) }), (m) => {
-    if (m.t === "needName") return form(m.name, m.mode, m.teams);
+    if (m.t === "needName") { nn = [m.name, m.mode, m.teams]; return form(...nn); }
+    if (m.t === "exists") {
+      app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><div class="card"><h2>${esc(m.who)} est déjà inscrit(e)</h2><p class="sub">C'est toi ? Tu retrouves ta place, tes envois et tes points sur ce téléphone.</p><button id="me">✅ Oui, c'est moi</button><button class="alt" id="notme">Non, une autre personne</button></div></div>`;
+      on("#me", () => send({ t: "hello", role: "p", token, ...who, reclaim: true }));
+      on("#notme", () => { asked = false; who.last = ""; form(...nn); });
+      return;
+    }
     if (m.t === "added") { draft = ""; flash = "✅ C'est dans la roue !"; return render(); }
     if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; if (m.duel?.step === "buzz") navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
   });
