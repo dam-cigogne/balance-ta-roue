@@ -421,23 +421,38 @@ function duelPhone(d, side, oppName) {
   else h += `<h2>${d.win === side ? "🏆 Gagné !" : d.win ? "Perdu…" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
   return h + `</div>`;
 }
+let mtext = "", seeWord = false;
 function mimePhone(m, boss) {
-  const seeWord = m.me || boss;
+  const sees = m.me || (boss && (!m.auto || seeWord));
   let h = `<div class="card"><h2>🎭 Mime · ${esc(m.cat)}</h2>`;
-  if (seeWord && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
-  if (m.step === "done") h += `<h2>${m.win ? "🏆 " + esc(m.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>`;
+  if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
+  else if (boss && m.auto && !m.me && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
+  if (m.step === "done") h += `<h2>${m.win ? "🏆 " + esc(m.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b>${m.said && m.win ? ` · réponse : « ${esc(m.said)} »` : ""}</p>`;
   else if (m.step === "judge") {
     h += `<h2>${esc(m.who)} a buzzé !</h2>`;
-    h += seeWord ? `<p class="sub">Il dit sa réponse à voix haute. Bonne réponse ?</p><div class="row"><button id="mok">✅ Oui</button><button class="hot" id="mko">❌ Non</button></div>` : `<p class="sub">${m.mimer} décide si c'est bon…</p>`;
+    if (!m.auto) h += (m.me || boss) ? `<p class="sub">Il dit sa réponse à voix haute. Bonne réponse ?</p><div class="row"><button id="mok">✅ Oui</button><button class="hot" id="mko">❌ Non</button></div>` : `<p class="sub">${esc(m.mimer)} décide si c'est bon…</p>`;
+    else if (m.iBuzzed) h += `<p class="sub">Écris ta réponse : l'appli vérifie toute seule.</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
+    else h += `<p class="sub">${esc(m.who)} écrit sa réponse sur son téléphone… l'appli juge toute seule.</p>`;
+    if (m.auto && m.me) h += `<p class="sub">Au besoin, tu peux trancher toi-même :</p><div class="row"><button class="alt" id="mok">✅ C'est bon</button><button class="alt" id="mko">❌ Faux</button></div>`;
   } else {
-    if (seeWord) h += `<p class="sub">${m.me ? "Mime sans parler !" : esc(m.mimer) + " mime"} · le premier qui trouve buzze sur son téléphone.</p>`;
-    else h += `<p class="sub">${esc(m.mimer)} mime : devine et buzze le premier !</p>` + (m.canBuzz ? `<button class="buzz" id="buzz">JE SAIS !</button>` : `<p class="sub">Tu as déjà essayé, laisse les autres.</p>`);
+    if (sees) h += `<p class="sub">${m.me ? "Mime sans parler !" : esc(m.mimer) + " mime"} · le premier qui trouve buzze sur son téléphone.</p>`;
+    else if (!boss) h += `<p class="sub">${esc(m.mimer)} mime : devine et buzze le premier !</p>` + (m.canBuzz ? `<button class="buzz" id="buzz">JE SAIS !</button>` : `<p class="sub">Tu as déjà essayé, laisse les autres.</p>`);
+    if (m.said) h += `<p class="sub">❌ ${esc(m.saidBy)} a répondu « ${esc(m.said)} » : faux.</p>`;
     if (m.tried?.length) h += `<p class="sub">Déjà essayé : ${m.tried.map(esc).join(", ")}</p>`;
   }
-  if (seeWord && m.step !== "done") h += `<button class="alt" id="mnone">🤷 Personne ne trouve</button>`;
+  if ((m.me || (boss && (!m.auto || seeWord))) && m.step !== "done") h += `<button class="alt" id="mnone">🤷 Personne ne trouve</button>`;
   return h + `</div>`;
 }
 function bindDuel() {
+  on("#seeword", () => { seeWord = true; window.__render?.(); });
+  const mt = app.querySelector("#mtext");
+  if (mt) {
+    mt.value = mtext; mt.oninput = () => (mtext = mt.value);
+    const go = () => { if (mtext.trim()) { send({ t: "mimeanswer", text: mtext }); mtext = ""; } };
+    mt.onkeydown = (e) => e.key === "Enter" && go();
+    on("#manswer", go);
+    mt.focus();
+  }
   on("#mok", () => send({ t: "mimejudge", ok: true }));
   on("#mko", () => send({ t: "mimejudge", ok: false }));
   on("#mnone", () => send({ t: "mimenone" }));
@@ -462,6 +477,7 @@ function remote(code, role, key) {
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
   let aw = null; // roue en direct sur l'écran de l'animateur
   const render = () => {
+    window.__render = render;
     const s = S, c = s.cur, boss = role === "a";
     if (boss) { // la roue en direct, aussi quand il y a une télé : on la voit toujours depuis le téléphone animateur
       if (!aw) { aw = document.createElement("div"); aw.id = "awheel"; aw.innerHTML = `<iframe src="/?w=${code}&a=${key}" title="La roue"></iframe>`; document.body.append(aw); }
@@ -479,7 +495,7 @@ function remote(code, role, key) {
     };
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
-    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
+    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div><p class="sub">Si tu joues aussi (donc tu ne peux pas juger), active :</p><div class="pills"><button class="alt ${s.content?.auto ? "on" : ""}" data-ct="auto">🤖 Mime : l'appli juge les réponses écrites</button></div></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub"></p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
@@ -1042,7 +1058,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     } else if (s.stage === "mime") {
       const d = s.mime;
       h = `<span class="tag">🎭 Mime · ${esc(d.cat)}</span><h2>${esc(d.mimer)} mime !</h2>`;
-      if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Le premier qui trouve buzze sur son téléphone</p>${d.tried.length ? `<p class="sub">Déjà essayé : ${d.tried.map(esc).join(", ")}</p>` : ""}`;
+      if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Le premier qui trouve buzze sur son téléphone</p>${d.said ? `<p>❌ ${esc(d.saidBy)} : « ${esc(d.said)} » (faux)</p>` : ""}${d.tried.length ? `<p class="sub">Déjà essayé : ${d.tried.map(esc).join(", ")}</p>` : ""}`;
       else if (d.step === "judge") h += `<div class="author">${esc(d.who)}</div><p>a buzzé en premier !</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : "Personne !"}</div><div class="quote">${esc(d.word)}</div>`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
