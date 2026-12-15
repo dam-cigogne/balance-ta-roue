@@ -1052,13 +1052,25 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
-  app.querySelector("#show").onclick = async () => {
+  let started = false;
+  const startShow = async () => { // débloque le son (un appui suffit) ; sans appui, le jeu s'affiche quand même
+    if (started) return; started = true;
+    document.querySelector(".soundbtn")?.remove();
     audio = new AudioContext();
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
-    app.querySelector(".curtain").remove();
+    app.querySelector(".curtain")?.remove();
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
   };
+  app.querySelector("#show").onclick = startShow;
+  window.__curtainCheck = (stage) => { // la partie démarre alors que le rideau est encore là : on l'enlève, le son s'active au premier appui
+    const cur = app.querySelector(".curtain");
+    if (cur && stage !== "lobby" && !started) {
+      cur.remove();
+      if (!document.querySelector(".soundbtn")) { const b = Object.assign(document.createElement("button"), { className: "soundbtn", autofocus: true, textContent: "🔊 Appuie ici pour activer le son" }); b.onclick = startShow; document.body.append(b); b.focus(); }
+    }
+  };
+  if (window.AndroidTTS) setTimeout(() => app.querySelector("#show")?.click(), 600); // appli Android : le son est autorisé d'office
   if (viewer) { app.querySelector(".curtain").remove(); document.body.classList.add("viewer"); }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
@@ -1256,6 +1268,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (viewer) { /* pas de musique sur les téléphones */ }
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
+    window.__curtainCheck?.(m.stage);
     quizMode = !!m.bankOnly;
     if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }

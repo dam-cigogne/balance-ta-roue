@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.5";
+const APP_VERSION = "2.4.6";
 const CHANGELOG = [
+  { v: "2.4.6", d: "15/12/2026", t: "Le jeu s'affiche même sans appui sur la télé", n: [
+    "Quand la partie démarre, le rideau « Démarrer le jeu » de la télé disparaît tout seul (les règles et la roue ne restent plus cachées) ; un bouton « 🔊 Appuie ici pour activer le son » apparaît, à presser une fois",
+    "Appli Android : le son et le rideau se débloquent tout seuls",
+  ] },
   { v: "2.4.5", d: "15/12/2026", t: "Écran sans retour vers l'appli", n: [
     "Écran en attente : plus de bouton « Accueil », et le bouton 🏠 de l'écran ramène à « Écran prêt » (jamais à l'appli entière)",
   ] },

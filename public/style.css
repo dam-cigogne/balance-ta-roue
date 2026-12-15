@@ -397,3 +397,5 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
   #pwheel iframe{height:100%}
   #playov #pplay{grid-column:2;grid-row:2;height:100%}
 }
+
+.soundbtn{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:80;width:auto;padding:1.6vh 3vw;border-radius:99px;font-size:2.6vh;box-shadow:0 8px 30px #000a}
