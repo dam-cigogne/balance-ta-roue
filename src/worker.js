@@ -87,12 +87,12 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get("g"); });
   }
 
-  async create({ mode, name, target, style, teams }) {
+  async create({ mode, name, target, style, teams, noscreen }) {
     if (this.g) return null;
     this.g = {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || ({ teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
-      nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
+      noscreen: !!noscreen, nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
       tvKey: rid(), xKey: rid(), xToken: null, aKey: rid(), aToken: null,
       style: clean(style, 20) || "fete", music: true,
@@ -100,7 +100,7 @@ export class Room extends DurableObject {
       players: {}, entries: {}, cur: null, duel: null, usedQ: [], spins: 0,
     };
     await this.save();
-    return { tvKey: this.g.tvKey };
+    return { tvKey: this.g.tvKey, aKey: this.g.aKey };
   }
 
   // relier un rétro ou un PC à une partie avec le code affiché chez l'animateur
@@ -611,7 +611,16 @@ export class Room extends DurableObject {
       const mine = all.filter((e) => e.by === pid);
       const inDuel = g.duel?.opp === pid;
       return {
-        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0,
+        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen,
+        // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
+        live: g.noscreen && g.cur && g.stage !== "lobby" ? {
+          kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
+          result: g.stage === "reveal" ? g.cur.result : null,
+          author: g.stage === "reveal" && g.cur.result?.ok ? g.players[g.entries[g.cur.id]?.by]?.name || null : null,
+        } : null,
+        board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], active: g.turn?.team === i }))
+          : g.mode === "solo" ? Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
+        score: this.best(), target: g.target,
         team: tm ? { i: g.players[pid].team, ...tm[g.players[pid].team], score: g.ts[g.players[pid].team] } : null,
         pic: Object.values(g.album || {}).some((a) => a.by === pid),
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,

@@ -205,3 +205,5 @@ button.alt[style*="--c"]{border-color:var(--c)}button.alt.on[style*="--c"]{backg
 .side .qr.small{width:min(14dvh,32vw)}
 .side p{margin:0}
 }
+button[hidden]{display:none}
+.card.live .quote{font-size:1.15rem}

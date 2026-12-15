@@ -145,7 +145,8 @@ function home() {
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
-      <button id="go">Lancer sur cet écran</button></div>
+      <button id="go">Lancer sur cet écran</button>
+      <button class="alt" id="gom" hidden>📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
   on("[data-m]", (b) => {
@@ -154,6 +155,7 @@ function home() {
     const grp = mode === "teams" || mode === "solo";
     app.querySelector("#nt").hidden = mode !== "teams";
     app.querySelector("#photolbl").hidden = grp;
+    app.querySelector("#gom").hidden = mode === "anniv";
     app.querySelector("#name").placeholder = grp ? "Nom de la soirée (facultatif)" : "Prénom de la personne fêtée";
     app.querySelector("#name").value = "";
   });
@@ -170,17 +172,17 @@ function home() {
     } catch { btn.textContent = "Erreur, réessayer"; }
   });
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
-  on("#go", async (btn) => {
+  on("#go,#gom", async (btn) => {
     const name = app.querySelector("#name").value.trim();
     if (!name && mode !== "teams" && mode !== "solo") return app.querySelector("#name").focus();
     btn.disabled = true;
     try {
-      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mode, name, teams: app.querySelector("#nt").value, target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
+      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mode, name, teams: app.querySelector("#nt").value, noscreen: btn.id === "gom", target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
       if (!r.code) throw 0;
       store.set("btr-tv-" + r.code, r.tvKey);
       const file = (mode === "teams" || mode === "solo" ? null : app.querySelector("#photo").files[0]);
       if (file) await sendPhoto(r.code, r.tvKey, file);
-      location.href = `/?tv=${r.code}`;
+      location.href = btn.id === "gom" ? `/?r=${r.code}&a=${r.aKey}` : `/?tv=${r.code}`;
     } catch { btn.disabled = false; btn.textContent = "Erreur, réessayer"; }
   });
 }
@@ -215,13 +217,14 @@ function guest(code) {
     }
     if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
     let top = "";
+    const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = GROUP(s) && s.stage !== "end" && !s.duel ? `<div class="card"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
     if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
-    body = top + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body;
+    body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body;
     body += `<button class="alt" id="seetv">📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
@@ -315,7 +318,7 @@ function remote(code, role, key) {
     let b = "";
     if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
+      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
@@ -698,7 +701,7 @@ function tv(code) {
     }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
-    if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p>`;
+    if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
       <p>${s.count} invité(s) · ${s.total} surprise(s)</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
     else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
@@ -724,6 +727,8 @@ function tv(code) {
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
+    const mb = side.querySelector("#meboss");
+    if (mb) mb.onclick = () => (location.href = `${link}&a=${S.aKey}`);
     const phase = s.stage + settled;
     if (phase !== shown) { shown = phase; side.classList.remove("in"); void side.offsetWidth; side.classList.add("in"); }
   }
