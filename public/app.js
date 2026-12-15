@@ -308,8 +308,13 @@ function remote(code, role, key) {
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
+  let aw = null; // roue en direct sur l'écran de l'animateur quand il n'y a pas de télé
   const render = () => {
     const s = S, c = s.cur, boss = role === "a";
+    if (boss && s.noscreen) {
+      if (!aw) { aw = document.createElement("div"); aw.id = "awheel"; aw.innerHTML = `<iframe src="/?w=${code}&a=${key}" title="La roue"></iframe>`; document.body.append(aw); }
+      document.body.classList.toggle("awheel-on", !["lobby", "idle", "end"].includes(s.stage) || aw.dataset.keep === "1");
+    }
     const wait = Date.now() - stoppedAt < 6500;
     const info = (h, t = "") => `<div class="card"><h2>${h}</h2>${t ? `<p class="sub">${t}</p>` : ""}</div>`;
     const chooser = () => `<div class="card"><h2>Qui est défié ?</h2><p class="sub">🟢 téléphone prêt · ⚪ à réveiller</p><div class="pills">${Object.entries(CATS).map(([k, v]) => `<button class="alt ${cat === k ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div><button class="hot" data-d="">🎲 Adversaire au hasard</button><input id="search" placeholder="Chercher un nom" value="${esc(filter)}"><div class="names">${s.players.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase())).map((p) => `<button class="alt" data-d="${p.id}">${p.on ? "🟢" : "⚪"} ${esc(p.name)}</button>`).join("")}</div><button class="alt" id="back">Retour</button></div>`;
@@ -666,9 +671,9 @@ function drawWheel(now) {
   x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fillStyle = "#fff6cf"; x.fill(); x.restore();
 }
 
-function tv(code, host = document.getElementById("app")) {
+function tv(code, host = document.getElementById("app"), akey = "") {
   const app = host; // peut s'afficher dans la moitié haute de l'écran joueur
-  const viewer = Q.get("v") || (host !== document.getElementById("app") && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
+  const viewer = Q.get("v") || ((host !== document.getElementById("app") || akey) && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
@@ -853,7 +858,7 @@ function tv(code, host = document.getElementById("app")) {
     document.body.append(el); setTimeout(() => el.remove(), 3300);
   };
 
-  connect(code, () => ({ t: "hello", role: "tv", key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer }), (m) => {
+  connect(code, () => ({ t: "hello", role: "tv", key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey }), (m) => {
     if (m.t === "react") return void float(m.e);
     if (m.t !== "state") return;
     const old = S; S = m;
@@ -926,9 +931,10 @@ function printPage(code) {
   render();
 }
 
-const code = (Q.get("tv") || Q.get("r") || Q.get("p") || "").toUpperCase();
+const code = (Q.get("tv") || Q.get("r") || Q.get("p") || Q.get("w") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
 else if (Q.get("p")) player(code);
+else if (Q.get("w")) tv(code, app, Q.get("a"));
 else if (Q.get("r") && Q.get("a")) remote(code, "a", Q.get("a"));
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);

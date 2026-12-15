@@ -266,7 +266,7 @@ export class Room extends DurableObject {
     const deny = (why) => ws.send(JSON.stringify({ t: "denied", why }));
     let att;
     if (m.role === "tv") {
-      const viewer = m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40));
+      const viewer = (m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40))) || (m.akey && m.akey === g.aKey);
       if (m.key !== g.tvKey && !viewer) return deny("Écran non autorisé");
       att = { role: "tv", ro: m.key !== g.tvKey }; // écran sur téléphone d'invité : lecture seule
     } else if (m.role === "a") {
@@ -676,7 +676,7 @@ export class Room extends DurableObject {
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
-    base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode;
+    base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
     let duel = null;
     if (g.duel) {
       const d = g.duel;

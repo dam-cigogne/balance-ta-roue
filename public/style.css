@@ -237,3 +237,14 @@ body.embed .phone{padding-top:8px}
 #playov iframe{width:100%;height:100%;border:0}
 #playback{position:fixed;top:8px;left:8px;z-index:101;width:auto;padding:8px 14px;border-radius:99px;margin:0;font-size:.9rem}
 body.embed #playback{display:none}
+/* roue en direct sur l'écran animateur (parties sans télé) */
+#awheel{display:none}
+body.awheel-on #awheel{display:block;position:fixed;top:0;left:0;right:0;height:46dvh;z-index:60;background:var(--bg2,#06101a);border-bottom:2px solid var(--line);overflow:hidden}
+body.awheel-on #awheel .tv{height:46dvh;padding:.8vh 3vw;gap:.6vh}
+body.awheel-on #awheel #wheel{width:min(24dvh,62vw);height:min(24dvh,62vw)}
+body.awheel-on #awheel .tv header h1.sign{font-size:min(2.1vh,4.4vw);border-width:.3vh}
+body.awheel-on #awheel .side{font-size:min(2.1vh,4vw);gap:.5vh}
+body.awheel-on #awheel .side>h2,body.awheel-on #awheel .side .quote{font-size:min(2.6vh,5vw)}
+body.awheel-on #awheel .exit{display:none}
+body.awheel-on .phone{padding-top:calc(46dvh + 10px)}
+body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
