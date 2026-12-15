@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "1.9";
+const APP_VERSION = "2.0";
 const CHANGELOG = [
+  { v: "2.0", d: "15/12/2026", t: "Bouteille centrée", n: [
+    "Nouvelle carte de score sur le téléphone animateur : anneau doré, barre de progression et compte à rebours",
+    "La bouteille de champagne est recentrée sur l'écran",
+    "Roue plus grande et centrée dans l'écran animateur" ] },
   { v: "1.9", d: "15/12/2026", t: "Liste des gages et quiz", n: [
     "Liste complète des gages et des quiz (avec réponses) pour l'animateur, avec recherche",
     "Réservée à l'animateur : les invités n'y ont pas accès" ] },

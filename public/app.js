@@ -76,7 +76,7 @@ function bottle(s) {
   const bubbles = Array.from({ length: 16 }, (_, i) => `<circle class="bub" cx="${18 + ((i * 53) % 330)}" cy="${i % 2 ? 48 : 58}" r="${1.5 + (i % 3)}" style="animation-delay:-${(i * 0.37) % 2}s"/>`).join("");
   const spray = win ? Array.from({ length: 14 }, (_, i) => `<circle class="spray" cx="362" cy="40" r="${2 + (i % 3) * 1.5}" style="--x:${18 + (i % 5) * 9}px;--y:${((i * 29) % 70) - 35}px;animation-delay:${(i * 0.11).toFixed(2)}s"/>`).join("") : "";
   return `<div class="bottle ${win ? "win" : ""}" style="--from:${pct(fresh ? gFrom : s.score)};--to:${pct(s.score)};--late:-${fresh ? age.toFixed(2) : 9}s">
-    <svg viewBox="0 0 420 80" aria-hidden="true"><defs><clipPath id="glass"><path d="${shape}"/></clipPath>
+    <svg viewBox="3 0 378 80" aria-hidden="true"><defs><clipPath id="glass"><path d="${shape}"/></clipPath>
       <linearGradient id="champ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b97d10"/></linearGradient></defs>
       <path d="${shape}" fill="#06281c"/>
       <g clip-path="url(#glass)"><g class="liquid"><rect x="8" y="0" width="346" height="80" fill="url(#champ)"/>${bubbles}</g></g>
@@ -86,6 +86,19 @@ function bottle(s) {
       <g class="cork"><path d="M352 30H368Q378 30 378 40T368 50H352Z" fill="#c8945a" stroke="#6b4423" stroke-width="2"/></g>${spray}
     </svg>${d ? `<b class="delta ${d < 0 ? "neg" : ""}">${d > 0 ? "+" + d : "−" + -d}</b>` : ""}
     <span class="cheer">${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : ""}</span></div>`;
+}
+let scPrev = null, scFrom = 0, scAt = 0;
+function scoreCard(s) { // score de la personne fêtée : anneau + barre dorée, version téléphone
+  const pct = (n) => Math.round(Math.max(0, Math.min(1, n / s.target)) * 100);
+  if (scPrev === null) scPrev = s.score;
+  else if (scPrev !== s.score) { scFrom = scPrev; scPrev = s.score; scAt = Date.now(); }
+  const fresh = Date.now() - scAt < 2500, from = fresh ? pct(scFrom) : pct(s.score), to = pct(s.score);
+  const left = s.target - s.score, win = left <= 0, up = fresh && s.score > scFrom;
+  const ticks = [25, 50, 75].map((n) => `<u style="left:${n}%"></u>`).join("");
+  return `<div class="sc ${win ? "win" : ""} ${up ? "up" : ""}" style="--f:${from};--p:${to}">
+    <div class="ring"><div><b>${s.score}</b><small>/ ${s.target}</small></div></div>
+    <div class="sctx"><h3>🍾 Objectif champagne</h3><div class="bar"><i></i>${ticks}</div>
+    <p>${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : `Encore ${left} points`}</p></div></div>`;
 }
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
@@ -401,7 +414,7 @@ function remote(code, role, key) {
     const typing = document.activeElement?.id === "search";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${gauge(s)}<p class="sub">${GROUP(s) ? "Objectif" : `${s.score} /`} ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     const song = app.querySelector("#song");
@@ -1037,7 +1050,7 @@ function versionStart() { // à l'ouverture : nouveautés une fois par version, 
 const code = (Q.get("tv") || Q.get("r") || Q.get("p") || Q.get("w") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
 else if (Q.get("p")) player(code);
-else if (Q.get("w")) tv(code, app, Q.get("a"));
+else if (Q.get("w")) { document.body.classList.add("wonly"); tv(code, app, Q.get("a")); }
 else if (Q.get("r") && Q.get("a")) { remote(code, "a", Q.get("a")); versionStart(); }
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);
