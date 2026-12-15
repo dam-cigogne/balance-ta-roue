@@ -686,7 +686,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le spectacle</button></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
