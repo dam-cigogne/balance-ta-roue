@@ -268,6 +268,7 @@ function home() {
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
+    <div class="card"><h2>🤖 Appli Android (Fire Stick, télé, tablette)</h2><p class="sub">Télécharge le fichier d'installation (APK). Sur Fire Stick : appli « Downloader », puis tape l'adresse ci-dessous.</p><a class="apple" href="/apk">⬇️ Télécharger l'APK</a><p class="sub">Adresse à taper dans Downloader :<br><b>${location.host}/apk</b></p></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div>${verHtml()}</div>`;
   bindVer();
   app.querySelector("#modeinfo").textContent = MODE_INFO.anniv;
