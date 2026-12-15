@@ -1,4 +1,6 @@
 :root{--bg1:#0b2341;--bg2:#030b18;--a:#f2c14e;--b:#ff6b5e;--ink:#fff8ea;--card:rgba(255,255,255,.07);--line:rgba(242,193,78,.35);--onA:#231600}
+body[data-theme=teams]{--bg1:#0b1d3a;--bg2:#050a14;--a:#ff4d5e;--b:#3aa0ff;--line:rgba(58,160,255,.5);--onA:#1a0508}
+body[data-theme=solo]{--bg1:#0a2a1f;--bg2:#030d09;--a:#e5b84b;--b:#2fd68f;--line:rgba(229,184,75,.45);--onA:#1a1200}
 body[data-theme=evg]{--bg1:#2a1206;--bg2:#050505;--a:#ff7a00;--b:#b6ff1a;--line:rgba(255,122,0,.45);--onA:#160800}
 *{box-sizing:border-box;margin:0;padding:0}
 body{min-height:100dvh;font-family:"Avenir Next","Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:radial-gradient(120% 90% at 50% 0,var(--bg1),var(--bg2) 75%) fixed;overflow-x:hidden}
@@ -173,3 +175,12 @@ a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;paddi
 @keyframes floaty{0%{opacity:0;transform:translateY(0) scale(.5)}12%{opacity:1}100%{opacity:0;transform:translateY(-95vh) scale(1.3) rotate(12deg)}}
 .react{position:sticky;bottom:8px;display:flex;gap:6px;justify-content:center;z-index:5}.react button{flex:1;font-size:1.7rem;padding:10px 0;margin:0}
 .phone:has(.albfab){padding-bottom:96px}
+.board{display:flex;flex-direction:column;gap:6px;width:100%}
+.board .tm{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;border:2px solid var(--c,var(--line));background:var(--card);overflow:hidden;font-weight:800}
+.board .tm i{position:absolute;left:0;bottom:0;height:5px;background:var(--c,var(--a));transition:width 1s}
+.board .tm span{font-family:Titre;font-weight:400;font-size:1.5em}
+.board .tm.on{box-shadow:0 0 14px var(--c,var(--a));transform:scale(1.03)}
+.tv header .board{flex-direction:row;flex-wrap:wrap;gap:1vh}.tv header .board .tm{padding:.8vh 1.4vw;font-size:2.4vh;min-width:12vw}
+.tv header .board .tm.on{animation:glow 1.4s ease-in-out infinite}
+button.alt[style*="--c"]{border-color:var(--c)}button.alt.on[style*="--c"]{background:var(--c);color:#0b0b0b}
+.side h2 small{font-size:.55em;opacity:.9}
