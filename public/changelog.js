@@ -1,6 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.1";
+const APP_VERSION = "2.2";
 const CHANGELOG = [
+  { v: "2.2", d: "15/12/2026", t: "Consigne IA toute prête", n: [
+    "La consigne pour l'IA est complète dans l'appli : un bouton la copie, ou tu la lis et la sélectionnes toi-même" ] },
   { v: "2.1", d: "15/12/2026", t: "Tes gages et tes quiz", n: [
     "Liste des gages et quiz modifiable : masquer, remettre, modifier, supprimer, ajouter",
     "Importer des listes faites par une IA (texte ou fichier) avec une consigne toute prête, et exporter ta liste",

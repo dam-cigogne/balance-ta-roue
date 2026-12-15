@@ -100,15 +100,32 @@ function scoreCard(s) { // score de la personne fêtée : anneau + barre dorée,
     <div class="sctx"><h3>🍾 Objectif champagne</h3><div class="bar"><i></i>${ticks}</div>
     <p>${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : `Encore ${left} points`}</p></div></div>`;
 }
-const AI_PROMPT = `Tu m'aides à préparer des contenus pour un jeu de soirée français (une roue avec des gages et un quiz). Réponds UNIQUEMENT avec ce format, sans commentaire :
+const AI_PROMPT = `Tu es animateur de soirée. Prépare des contenus en français pour un jeu de soirée (une roue avec des gages et un quiz).
+
+Réponds UNIQUEMENT avec le format ci-dessous, sans introduction, sans commentaire, sans mise en forme (pas de gras, pas de tableau, pas de numéros).
 
 [GAGES]
-un gage par ligne (faisable pendant une soirée, drôle mais correct, sans humiliation ni danger)
+un gage par ligne
 
 [QUIZ general]
 Question | Bonne réponse | Mauvaise réponse 1 | Mauvaise réponse 2 | Mauvaise réponse 3
 
-Catégories de quiz possibles : general, sport, cuisine, cine, musique, monde (ou un nom de ton choix). Écris une section [QUIZ ...] par catégorie. Fais 30 gages et 10 questions par catégorie. Thème de la soirée : ______`;
+[QUIZ sport]
+...
+
+[QUIZ cuisine]
+...
+
+[QUIZ cine]
+...
+
+Règles pour les gages : faisables sur place pendant une soirée, courts (une phrase), drôles mais corrects, sans humiliation, sans danger, sans alcool obligatoire, sans contact gênant.
+
+Règles pour le quiz : exactement 4 réponses par question (la bonne en premier), mauvaises réponses plausibles, faits vérifiables et non ambigus, difficulté facile à moyenne, séparateur " | " uniquement.
+
+Quantité : 30 gages et 10 questions par catégorie.
+
+Thème / public de la soirée : anniversaire entre amis, ambiance bonne humeur`;
 const AI_PACK = `[GAGES]
 Mime un film célèbre en 30 secondes, les autres devinent
 Parle avec un accent étranger au choix jusqu'au prochain tour de roue
@@ -484,7 +501,7 @@ function remote(code, role, key) {
       return `<div class="card catlist"><h2>📚 Gages et quiz de l'appli</h2><p class="sub">Réservé à l'animateur · ${nG} gages · ${nQ} questions<br>${gH.length + qH.length} masqués · ${gM.length + qM.length} à toi</p>
         <div class="row"><button class="alt ${catTab === "g" ? "on" : ""}" data-ct="g">🎯 Gages</button><button class="alt ${catTab === "q" ? "on" : ""}" data-ct="q">🧠 Quiz</button></div>
         <div class="row"><button class="alt" id="catadd">➕ Ajouter</button><button class="alt" id="catimp">📥 Importer</button><button class="alt" id="catexp">📤 Exporter</button></div>
-        ${catImp ? `<div class="impbox"><p class="sub">Colle une liste (faite par une IA, ou ton export), ou choisis un fichier .txt / .json.</p><textarea id="impt" rows="6" placeholder="[GAGES]\nMime un film en 30 secondes\n[QUIZ cuisine]\nDe quel pays vient le sushi ? | Le Japon | La Chine | La Corée | La Thaïlande"></textarea><label class="file">📄 Choisir un fichier<input id="impf" type="file" accept=".txt,.json,.csv,text/plain,application/json"></label><div class="row"><button id="impgo">Importer</button><button class="alt" id="impai">📋 Copier la consigne pour l'IA</button></div><button class="alt" id="imppack">📦 Ajouter le pack IA n°1 (15 gages, 16 questions)</button>${catMsg ? `<p class="sub">${esc(catMsg)}</p>` : ""}</div>` : (catMsg ? `<p class="sub">${esc(catMsg)}</p>` : "")}
+        ${catImp ? `<div class="impbox"><p class="sub">Colle une liste (faite par une IA, ou ton export), ou choisis un fichier .txt / .json.</p><textarea id="impt" rows="6" placeholder="[GAGES]\nMime un film en 30 secondes\n[QUIZ cuisine]\nDe quel pays vient le sushi ? | Le Japon | La Chine | La Corée | La Thaïlande"></textarea><label class="file">📄 Choisir un fichier<input id="impf" type="file" accept=".txt,.json,.csv,text/plain,application/json"></label><div class="row"><button id="impgo">Importer</button><button class="alt" id="impai">📋 Copier la consigne pour l'IA</button></div><details><summary>👀 Voir la consigne pour l'IA</summary><textarea readonly rows="8" onclick="this.select()">${esc(AI_PROMPT)}</textarea></details><button class="alt" id="imppack">📦 Ajouter le pack IA n°1 (15 gages, 16 questions)</button>${catMsg ? `<p class="sub">${esc(catMsg)}</p>` : ""}</div>` : (catMsg ? `<p class="sub">${esc(catMsg)}</p>` : "")}
         <input id="catq" placeholder="🔎 Chercher" value="${esc(catQ)}">
         ${groups.filter(([, l]) => l.length).map(([k, l]) => `<h3>${esc(k)} <small>(${l.length})</small></h3><ol>${l.join("")}</ol>`).join("") || `<p class="sub">Rien trouvé</p>`}
         <button class="alt" id="closecat">Retour au jeu</button></div>`;
