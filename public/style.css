@@ -229,7 +229,7 @@ body.combo #ctop .side>h2,body.combo #ctop .side .quote{font-size:min(2.8vh,5.2v
 body.combo #ctop .side .card{padding:.8vh 2vw}
 body.combo #cbot{flex:1;min-height:0;width:100%;border:0;border-top:2px solid var(--line)}
 body.combo .exit{display:none}
-body.embed .live,body.embed #seetv,body.embed .facecard,body.embed h1.small{display:none}
+body.embed .live,body.embed #seetv,body.embed h1.small{display:none}
 body.embed .phone{padding-top:8px}
 .playfab{position:fixed;left:12px;bottom:14px;width:auto;padding:12px 16px;border-radius:99px;z-index:20;margin:0}
 #playov{position:fixed;inset:0;z-index:100;background:var(--bg2,#06101a)}
