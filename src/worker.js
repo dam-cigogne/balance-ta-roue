@@ -501,7 +501,7 @@ export class Room extends DurableObject {
     return true;
   }
 
-  // mime : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse pendant 2 minutes
+  // mime : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse pendant 1 minute
   mimeWin(pid) {
     const g = this.g, d = g.mime;
     if (d.found.includes(pid)) return false;
@@ -815,8 +815,8 @@ export class Room extends DurableObject {
         const word = free[rnd(free.length)];
         g.usedM.push(word);
         g.cur = null; g.duel = null;
-        g.mime = { pid: g.turn.pid, cat, word, at: Date.now(), end: Date.now() + 120e3, step: "play", found: [], answers: [], pts: {} };
-        this.ctx.storage.setAlarm(g.mime.end); // fin du chrono : 2 minutes
+        g.mime = { pid: g.turn.pid, cat, word, at: Date.now(), end: Date.now() + 60e3, step: "play", found: [], answers: [], pts: {} };
+        this.ctx.storage.setAlarm(g.mime.end); // fin du chrono : 1 minute
         g.stage = "mime"; return true;
       }
       case "quiz": { // question de culture G ouverte à tous : le plus rapide à buzzer répond
@@ -986,7 +986,7 @@ export class Room extends DurableObject {
     let mime = null;
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";
-      mime = { cat: d.cat, step: d.step, at: d.at, el: Date.now() - d.at, tot: 120, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
+      mime = { cat: d.cat, step: d.step, at: d.at, el: Date.now() - d.at, tot: 60, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
         word: d.step === "done" || role === "a" ? d.word : null };
       if (role === "a" || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }

@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.2";
+const APP_VERSION = "2.4.3";
 const CHANGELOG = [
+  { v: "2.4.3", d: "15/12/2026", t: "Mime 1 min et animateur qui joue", n: [
+    "Le mime dure maintenant 1 minute (au lieu de 2)",
+    "Quand l'animateur joue aussi : son écran de joueur passe en plein écran avec une barre de commandes en haut (🎡 Tourner, STOP, Suite, Résultat du vote, Annuler), la roue s'ouvre avec 🎡 et ⏭ passe la musique ; fini l'écran coupé en deux",
+  ] },
   { v: "2.4.2", d: "15/12/2026", t: "Son avant le départ et mode test", n: [
     "Salon d'attente : carte « 🔊 Son de l'écran » (musique d'ambiance en option, volume, bouton 🔔 Tester le son qui joue une fanfare sur l'écran)",
     "Mode test : le faux joueur dont c'est le tour arrête la roue tout seul (plus de blocage sur STOP)",
@@ -19,7 +23,7 @@ const CHANGELOG = [
     "Au départ d'une partie Solo ou Équipes, les règles s'affichent sur la télé (points gagnés et perdus) ; bouton « 📜 Règles » pour les réafficher",
     "Mime : tic-tac sur la télé pendant les 10 dernières secondes (de plus en plus aigu) et buzzer de fin",
     "Anti-triche mime : le mimeur gagne 1 point seulement si au moins une personne trouve",
-    "Mime chronométré (2 min) : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse, l'appli juge toute seule ; le plus rapide marque le plus (3, 2 puis 1 pt), le mimeur gagne 1 pt si au moins un joueur trouve",
+    "Mime chronométré (1 min) : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse, l'appli juge toute seule ; le plus rapide marque le plus (3, 2 puis 1 pt), le mimeur gagne 1 pt si au moins un joueur trouve",
     "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",
     "Bouton « Lancer un mime maintenant » pour l'animateur",
     "Invités : en rouvrant le lien sur un autre téléphone avec le même prénom et nom, on retrouve sa place (plus de doublon)",

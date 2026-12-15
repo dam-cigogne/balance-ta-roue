@@ -517,6 +517,17 @@ function remote(code, role, key) {
   const render = () => {
     window.__render = render;
     const s = S, c = s.cur, boss = role === "a";
+    window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
+      const ov = document.getElementById("playov"); if (!ov) return;
+      const done = (d) => d?.step === "done";
+      const A = s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
+        : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
+        : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"])
+        : s.stage === "duel" ? (done(s.duel) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "guess" || s.stage === "bonus" ? ["🎤 À toi de choisir", "back"] : null;
+      const b = ov.querySelector("#pact"); b.hidden = !A; if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
+      const w = ov.querySelector("#pwheel"); if (s.stage === "spinning" && w.hidden) w.hidden = false; else if (s.stage !== "spinning" && w.dataset.user !== "1" && !w.hidden) w.hidden = true;
+    };
+    window.__strip();
     if (boss) { // la roue en direct, aussi quand il y a une télé : on la voit toujours depuis le téléphone animateur
       if (!aw) { aw = document.createElement("div"); aw.id = "awheel"; aw.innerHTML = `<iframe src="/?w=${code}&a=${key}" title="La roue"></iframe>`; document.body.append(aw); }
       document.body.classList.toggle("awheel-on", !["lobby", "idle", "end"].includes(s.stage) || aw.dataset.keep === "1");
@@ -661,15 +672,19 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
       try { await navigator.clipboard.writeText(u); b.textContent = "✅ Lien copié"; } catch { prompt("Copie ce lien :", u); }
     });
     on("#shuffle", () => send({ t: "shuffle" }));
-    on("#playme", () => { // l'animateur joue aussi : son écran joueur s'ouvre par-dessus, sans quitter la partie
+    on("#playme", () => { // l'animateur joue aussi : son écran joueur s'ouvre en plein écran, avec une barre de commandes animateur
       let ov = document.getElementById("playov");
       if (!ov) {
         ov = document.createElement("div"); ov.id = "playov";
-        ov.innerHTML = `<button id="playback">← Animateur</button><iframe src="/?r=${code}" title="Mon écran joueur"></iframe>`;
+        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="pwheelb" class="alt">🎡</button><button id="pskip" class="alt">⏭</button></div><div id="pwheel" hidden><iframe src="/?w=${code}&a=${key}" title="La roue"></iframe></div><iframe id="pplay" src="/?r=${code}&embed=1" title="Mon écran joueur"></iframe>`;
         document.body.append(ov);
         ov.querySelector("#playback").onclick = () => (ov.hidden = true);
+        ov.querySelector("#pwheelb").onclick = () => { const w = ov.querySelector("#pwheel"); w.hidden = !w.hidden; w.dataset.user = w.hidden ? "0" : "1"; };
+        ov.querySelector("#pskip").onclick = () => send({ t: "skip" });
+        ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "back") ov.hidden = true; else if (t) send({ t }); };
       }
       ov.hidden = false;
+      window.__strip?.();
     });
     on("#opencat", async () => {
       catView = true; render(); scrollTo(0, 0);
@@ -1247,7 +1262,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
       if (m.stage === "quiz") { flash("Quiz !", ["❓", "🧠"]); fanfare(); say("Quiz pour tous ! Buzzez le plus vite possible !"); }
-      if (m.stage === "mime") { flash("Mime !", ["🎭", "✨"]); fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez deux minutes. Écrivez vos réponses sur vos téléphones !`); }
+      if (m.stage === "mime") { flash("Mime !", ["🎭", "✨"]); fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez une minute. Écrivez vos réponses sur vos téléphones !`); }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Buzzez !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
@@ -1417,7 +1432,7 @@ function showRules(m) {
   const c = m.content || {}, teams = m.mode === "teams";
   const rows = [`<p class="rgoal">🏁 Objectif : <b>${m.target} points</b>${teams ? " pour ton équipe" : ""}</p>`];
   if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · mauvaise réponse <b class="neg">−1</b> · 2 jokers : 🔤 indice, ✂️ 50/50</span></div>`);
-  if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (2 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
+  if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
   rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
   const d = document.createElement("div");
