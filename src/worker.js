@@ -34,6 +34,7 @@ const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, m
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/ecran" || url.pathname === "/tv") return Response.redirect(url.origin + "/?wait=1", 302); // adresse courte : ouvre directement l'écran en attente
     if (url.pathname === "/apk") return Response.redirect("https://github.com/dam-cigogne/balance-ta-roue/releases/download/apk/balance-ta-roue.apk", 302);
     if (url.pathname === "/api/apple") {
       const term = clean(url.searchParams.get("q"), 120);

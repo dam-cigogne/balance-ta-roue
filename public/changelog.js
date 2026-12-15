@@ -2,6 +2,9 @@
 const APP_VERSION = "2.4.4";
 const CHANGELOG = [
   { v: "2.4.4", d: "15/12/2026", t: "Écran, roue et mise à jour automatique", n: [
+    "Correctif important : on peut de nouveau TAPER dans la recherche de musique et dans les réponses écrites (quiz et mime) sur iPhone ; le champ ne se vide plus quand l'écran se met à jour",
+    "Apple Music : le bouton est maintenant un vrai lien direct vers le titre (préparé à l'avance), le titre est aussi copié",
+    "Adresse courte pour la télé / le rétroprojecteur : balance-ta-roue.dam-cigogne.workers.dev/ecran ouvre directement « Écran prêt »",
     "Mise à jour automatique : quand la partie est au calme (attente, entre deux tours), l'appli se recharge toute seule si une nouvelle version est publiée (écran, animateur, joueurs)",
     "Roue géante sur l'écran (elle prend toute la hauteur), photo de la personne agrandie au centre",
     "La roue s'arrête sur la même case sur tous les écrans (télé et téléphones) : celle qui correspond à ce qui est annoncé",

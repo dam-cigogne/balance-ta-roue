@@ -266,7 +266,7 @@ function home() {
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button>
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
-    <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button></div>
+    <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button><p class="sub">Adresse courte pour la télé : <b>balance-ta-roue.dam-cigogne.workers.dev/ecran</b></p></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>🤖 Appli Android (Fire Stick, télé, tablette)</h2><p class="sub">Télécharge le fichier d'installation (APK). Sur Fire Stick : appli « Downloader », puis tape l'adresse ci-dessous.</p><a class="apple" href="/apk">⬇️ Télécharger l'APK</a><p class="sub">Adresse à taper dans Downloader :<br><b>${location.host}/apk</b></p></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div>${verHtml()}</div>`;
@@ -479,7 +479,7 @@ function bindDuel() {
   if (dt) {
     dt.value = dtext; dt.oninput = () => (dtext = dt.value);
     const go = () => { if (dtext.trim()) { send({ t: "type", text: dtext }); dtext = ""; } };
-    dt.onkeydown = (e) => e.key === "Enter" && go();
+    dt.onkeydown = (e) => { if (e.key === "Enter") go(); };
     on("#dgo", go);
     dt.focus();
   }
@@ -488,7 +488,7 @@ function bindDuel() {
   if (mt) {
     mt.value = mtext; mt.oninput = () => (mtext = mt.value);
     const go = () => { if (mtext.trim()) { send({ t: "mimeanswer", text: mtext }); mtext = ""; } };
-    mt.onkeydown = (e) => e.key === "Enter" && go();
+    mt.onkeydown = (e) => { if (e.key === "Enter") go(); };
     on("#manswer", go);
     mt.focus();
   }
@@ -514,7 +514,10 @@ function remote(code, role, key) {
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
   let aw = null; // roue en direct sur l'écran de l'animateur
+  let pendingR = false;
   const render = () => {
+    if (document.activeElement?.id === "song") { pendingR = true; return; } // iPhone : ne jamais remplacer le champ pendant la saisie (le clavier se fermerait)
+    pendingR = false;
     window.__render = render;
     const s = S, c = s.cur, boss = role === "a";
     const bossAct = () => {
@@ -626,28 +629,29 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     }
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
-    app.querySelectorAll("[data-ap]").forEach((a) => (a.onclick = async (e) => {
-      e.preventDefault();
-      try { navigator.clipboard?.writeText(a.dataset.ap); } catch {}
-      const w = window.open("about:blank", "_blank");
-      let u = "";
-      try { u = (await (await fetch("/api/apple?q=" + encodeURIComponent(a.dataset.ap))).json()).url; } catch {}
-      const dest = u || a.href;
-      if (!u) { a.textContent = "📋 Titre copié : colle-le dans la recherche Apple"; }
-      if (w) w.location.href = dest; else location.href = dest;
-    }));
+    app.querySelectorAll("[data-ap]").forEach((a) => { // lien direct vers le titre exact, préparé à l'avance : un vrai lien s'ouvre sans blocage sur iPhone
+      const term = a.dataset.ap;
+      if (appleUrls[term]) a.href = appleUrls[term];
+      else if (appleUrls[term] === undefined) {
+        appleUrls[term] = "";
+        fetch("/api/apple?q=" + encodeURIComponent(term)).then((r) => r.json()).then((r) => { if (r.url) { appleUrls[term] = r.url; document.querySelectorAll("[data-ap]").forEach((x) => x.dataset.ap === term && (x.href = r.url)); } }).catch(() => {});
+      }
+      a.onclick = () => { try { navigator.clipboard?.writeText(term); } catch {} }; // le titre est copié, au cas où l'appli Apple Music ouvre sa recherche
+    });
     const song = app.querySelector("#song");
     if (song) {
       song.oninput = () => (search = song.value);
+      song.onblur = () => { if (pendingR) setTimeout(() => render(), 80); };
       if (typingSong) { song.focus(); song.setSelectionRange(search.length, search.length); }
       const go = async () => {
         if (!search.trim()) return;
+        song.blur();
         try { found = (await (await fetch("/api/music?q=" + encodeURIComponent(search))).json()).tracks; } catch { found = []; }
         render();
       };
       on("#find", go);
       app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { search = IDEAS[+b.dataset.i]; go(); }));
-      song.onkeydown = (e) => e.key === "Enter" && go();
+      song.onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
     const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
     app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
@@ -1363,6 +1367,7 @@ async function checkUpdate(manual) {
   } catch { if (manual && msg) msg.textContent = "Impossible de vérifier (pas de connexion ?)."; }
 }
 let autoTried = false;
+const appleUrls = {};
 async function autoUpdate() { // mise à jour automatique quand la partie est au calme (écran, animateur, joueurs)
   try {
     const calm = !S || ["lobby", "idle", "end"].includes(S.stage);
