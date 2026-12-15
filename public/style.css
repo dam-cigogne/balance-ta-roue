@@ -28,10 +28,10 @@ button.on{outline:3px solid var(--ink)}
 .toast{text-align:center;color:var(--a);font-weight:800;min-height:1.2em}
 /* Télé */
 .tv{height:100dvh;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:1vh 2vw;padding:1.6vh 2vw}
-.tv>header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:3vw}
+.tv>header{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:space-between;gap:3vw}
 .tv header h1{font-size:4.2vh}
 .tv header .scorebox{flex:1;max-width:45vw;font-size:2.6vh;font-weight:800}
-.stage{display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+.stage{grid-column:1;grid-row:1/3;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
 #wheel{height:min(100%,66vw);aspect-ratio:1;max-width:100%;filter:drop-shadow(0 3vh 4vh rgba(0,0,0,.6))}
 .side{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2.4vh;text-align:center;min-height:0;font-size:2.8vh}
 .side .card{width:100%;padding:3vh 2vw;gap:2vh}
@@ -372,3 +372,28 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 @keyframes fadein{from{opacity:0}to{opacity:1}}
 
 .phone:has(.playfab){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+
+/* barre d'action fixe de l'animateur */
+#abar{position:fixed;left:12px;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;display:flex}
+#abar button{flex:1;margin:0;padding:16px;font-size:1.15rem;border-radius:99px;box-shadow:0 8px 28px #000a}
+#abar .buzz2{background:radial-gradient(circle at 35% 30%,#ff9a8f,#e3261a 55%,#8c0d05);color:#fff}
+.phone:has(~ #abar), body:has(#abar) .phone{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+/* téléphone en paysage : roue à gauche, commandes à droite */
+@media (orientation:landscape) and (max-height:620px){
+  body.awheel-on #awheel{top:0;left:0;bottom:0;right:auto;width:46vw;height:auto;border-bottom:0;border-right:2px solid var(--line)}
+  body.awheel-on #awheel .tv{height:100dvh;padding:1vh 1vw}
+  body.awheel-on #awheel #wheel{width:min(42vw,88dvh);height:min(42vw,88dvh)}
+  body.awheel-on .phone{margin:0 0 0 46vw;max-width:none;width:54vw;padding-top:14px}
+  body.awheel-on #abar,#abar{left:calc(46vw + 12px);right:84px;bottom:10px}
+  #abar button{padding:11px;font-size:1rem}
+  body.combo #app{flex-direction:row}
+  body.combo #ctop{flex:0 0 46vw;height:100dvh}
+  body.combo #ctop .tv{height:100dvh}
+  body.combo #ctop #wheel{width:min(42vw,86dvh);height:min(42vw,86dvh)}
+  body.combo #cbot{height:100dvh;border-top:0;border-left:2px solid var(--line)}
+  #playov{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr)}
+  #pstrip{grid-column:1/-1}
+  #pwheel{grid-column:1;grid-row:2;flex:none;width:46vw;height:100%;border-bottom:0;border-right:2px solid var(--line)}
+  #pwheel iframe{height:100%}
+  #playov #pplay{grid-column:2;grid-row:2;height:100%}
+}

@@ -122,7 +122,9 @@ export default {
       if (req.headers.get("Upgrade") !== "websocket" || !/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
     }
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req); // les fichiers de l'appli se revérifient à chaque ouverture : une mise à jour arrive tout de suite
+    if (/\.(js|css|html|webmanifest)$/.test(url.pathname) || url.pathname === "/") { const r = new Response(res.body, res); r.headers.set("cache-control", "no-cache"); return r; }
+    return res;
   },
 };
 
@@ -600,6 +602,7 @@ export class Room extends DurableObject {
         g.stage = "spinning"; return true;
       case "stop": {
         if (g.stage !== "spinning") return false;
+        g.land = rnd(10000); // même case d'arrêt sur tous les écrans (télé, téléphones)
         const l = left();
         // case joker : 2 fois maximum par partie
         if ((g.bonus || 0) < 2 && g.spins > 0 && rnd(8) === 0 && (!g.bankOnly || this.cont().gage)) {
@@ -982,7 +985,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.target = g.target;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.land = g.land || 0; base.target = g.target;
     let mime = null;
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";

@@ -517,13 +517,16 @@ function remote(code, role, key) {
   const render = () => {
     window.__render = render;
     const s = S, c = s.cur, boss = role === "a";
-    window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
-      const ov = document.getElementById("playov"); if (!ov) return;
+    const bossAct = () => {
       const done = (d) => d?.step === "done";
-      const A = s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
+      return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
         : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
         : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"])
         : s.stage === "duel" ? (done(s.duel) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "guess" || s.stage === "bonus" ? ["🎤 À toi de choisir", "back"] : null;
+    };
+    window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
+      const ov = document.getElementById("playov"); if (!ov) return;
+      const A = bossAct();
       const b = ov.querySelector("#pact"); b.hidden = !A; if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
       const w = ov.querySelector("#pwheel"); if (s.stage === "spinning" && w.hidden) w.hidden = false; else if (s.stage !== "spinning" && w.dataset.user !== "1" && !w.hidden) w.hidden = true;
     };
@@ -616,6 +619,11 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? soundCard() + pairCard() : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    document.getElementById("abar")?.remove();
+    if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
+      const A = bossAct();
+      if (A) { const bar = Object.assign(document.createElement("div"), { id: "abar" }); bar.innerHTML = `<button class="${A[1] === "stop" ? "buzz2" : "hot"}" id="abtn">${A[0]}</button>`; document.body.append(bar); bar.querySelector("#abtn").onclick = () => { if (A[1] === "back") scrollTo(0, 0); else send({ t: A[1] }); }; }
+    }
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     app.querySelectorAll("[data-ap]").forEach((a) => (a.onclick = async (e) => {
@@ -971,7 +979,7 @@ function buildDisc(evg) {
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
-    x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
+    x.fillStyle = ink; x.textAlign = "right"; x.font = `${!isPh && !JOKERS.includes(i) && CELL_LABEL[cellKind(i)].length > 6 ? 33 : 40}px "Titre", sans-serif`;
     x.fillText(isPh ? "PHOTO" : JOKERS.includes(i) ? "JOKER" : CELL_LABEL[cellKind(i)], 345, 2);
     x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? "📸" : JOKERS.includes(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
     x.restore();
@@ -1017,8 +1025,8 @@ function drawWheel(now) {
   x.beginPath(); x.arc(0, 0, 90, 0, 7); x.fillStyle = hub; x.fill();
   if (face?.complete && face.naturalWidth) {
     // moyeu agrandi pour la photo
-    metal(x, 176, 148, evg);
-    x.save(); x.beginPath(); x.arc(0, 0, 150, 0, Math.PI * 2); x.clip(); x.drawImage(face, -150, -150, 300, 300); x.restore();
+    metal(x, 192, 164, evg);
+    x.save(); x.beginPath(); x.arc(0, 0, 166, 0, Math.PI * 2); x.clip(); x.drawImage(face, -166, -166, 332, 332); x.restore();
   } else { x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
   x.restore();
   // languette qui claque à chaque case
@@ -1251,7 +1259,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       const kind = m.cur?.kind || (m.stage === "mime" ? "mime" : "quiz");
       if (kind === "anec") noAnec = false;
       const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : kind === "photo" ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
-      const i = (cells.length ? cells : [...Array(N).keys()].filter((n) => !JOKERS.includes(n)))[Math.floor(Math.random() * Math.max(1, cells.length || N - JOKERS.length))];
+      const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOKERS.includes(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
@@ -1354,6 +1362,16 @@ async function checkUpdate(manual) {
     } else if (manual && msg) msg.textContent = `✅ Tu as la dernière version (v${APP_VERSION}).`;
   } catch { if (manual && msg) msg.textContent = "Impossible de vérifier (pas de connexion ?)."; }
 }
+let autoTried = false;
+async function autoUpdate() { // mise à jour automatique quand la partie est au calme (écran, animateur, joueurs)
+  try {
+    const calm = !S || ["lobby", "idle", "end"].includes(S.stage);
+    if (!calm || autoTried) return;
+    const v = await latestVersion();
+    if (v && v !== APP_VERSION && sessionStorage.getItem("btr-auto") !== v) { autoTried = true; sessionStorage.setItem("btr-auto", v); await reloadFresh(); }
+  } catch {}
+}
+setTimeout(autoUpdate, 4000); setInterval(autoUpdate, 90000);
 function bindVer() {
   on("#news", newsModal);
   on("#upd", async () => { await checkUpdate(true); });
