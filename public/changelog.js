@@ -5,7 +5,8 @@ const CHANGELOG = [
     "Solo et Équipes : tu choisis ce qu'on joue (🎯 gages, ❓ quiz, 🎭 mime), avant le départ et pendant la partie",
     "Nouveau jeu du Mime : un joueur mime un mot secret (affiché sur son téléphone), le premier qui trouve buzze et marque des points",
     "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",
-    "Bouton « Lancer un mime maintenant » pour l'animateur" ] },
+    "Bouton « Lancer un mime maintenant » pour l'animateur",
+    "Écran en attente (Fire Stick, rétro, PC) : la télé affiche un code à 4 chiffres, tu le tapes sur ton téléphone animateur (ou tu scannes le QR) et la télé se connecte, sans rien taper à la télécommande" ] },
   { v: "2.3", d: "15/12/2026", t: "Logo géant avant le départ", n: [
     "Avant le démarrage, le logo s'affiche en très grand sur la télé et pulse doucement : la roue reste une surprise",
     "Fondu enchaîné de 2 secondes entre les morceaux, comme un DJ",

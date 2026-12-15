@@ -79,6 +79,28 @@ export default {
       const res = await env.ROOMS.get(env.ROOMS.idFromName(c)).screen(String(pin || ""));
       return json(res, res.tvKey ? 200 : 403);
     }
+    // jumelage inversé : la télé affiche un code à 4 chiffres, le téléphone animateur le saisit (ou scanne le QR)
+    if (url.pathname === "/api/pairopen" && req.method === "POST") {
+      for (let i = 0; i < 8; i++) {
+        const c = String(1000 + rnd(9000));
+        if (await env.ROOMS.get(env.ROOMS.idFromName("pair-" + c)).pairOpen()) return json({ c });
+      }
+      return json({ error: "réessayez" }, 500);
+    }
+    if (url.pathname === "/api/pairget") {
+      const c = (url.searchParams.get("c") || "").replace(/\D/g, "").slice(0, 4);
+      if (c.length !== 4) return json({ error: "bad" }, 400);
+      return json(await env.ROOMS.get(env.ROOMS.idFromName("pair-" + c)).pairGet());
+    }
+    if (url.pathname === "/api/pairlink" && req.method === "POST") {
+      const { pair, code, a } = await req.json().catch(() => ({}));
+      const c = String(code || "").toUpperCase(), pc = String(pair || "").replace(/\D/g, "").slice(0, 4);
+      if (!/^[A-Z0-9]{5}$/.test(c) || pc.length !== 4) return json({ error: "Code incorrect" }, 400);
+      const tvKey = await env.ROOMS.get(env.ROOMS.idFromName(c)).tvFor(String(a || ""));
+      if (!tvKey) return json({ error: "Partie introuvable" }, 403);
+      const ok = await env.ROOMS.get(env.ROOMS.idFromName("pair-" + pc)).pairSet(c, tvKey);
+      return ok ? json({ ok: true }) : json({ error: "Aucun écran avec ce code" }, 404);
+    }
     if (url.pathname === "/ws") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (req.headers.get("Upgrade") !== "websocket" || !/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
@@ -110,6 +132,32 @@ export class Room extends DurableObject {
     };
     await this.save();
     return { tvKey: this.g.tvKey, aKey: this.g.aKey };
+  }
+
+  async pairOpen() { // salle de jumelage : un écran attend qu'un animateur le relie à sa partie
+    if (this.g || await this.ctx.storage.get("pair")) return false;
+    await this.ctx.storage.put("pair", { t: Date.now() });
+    await this.ctx.storage.setAlarm(Date.now() + 3600e3);
+    return true;
+  }
+
+  async pairGet() {
+    const p = await this.ctx.storage.get("pair");
+    if (!p) return { gone: true };
+    if (!p.tv) return { wait: true };
+    await this.ctx.storage.delete("pair"); // la clé n'est remise qu'une fois
+    return { code: p.code, tvKey: p.tv };
+  }
+
+  async pairSet(code, tvKey) {
+    const p = await this.ctx.storage.get("pair");
+    if (!p || p.tv) return false;
+    await this.ctx.storage.put("pair", { ...p, code, tv: tvKey });
+    return true;
+  }
+
+  tvFor(key) { // la clé écran d'une partie, seulement contre la clé animateur
+    return this.g && key && key === this.g.aKey ? this.g.tvKey : null;
   }
 
   // relier un rétro ou un PC à une partie avec le code affiché chez l'animateur

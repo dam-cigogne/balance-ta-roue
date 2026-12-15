@@ -266,6 +266,7 @@ function home() {
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button>
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
+    <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div>${verHtml()}</div>`;
   bindVer();
@@ -292,6 +293,7 @@ function home() {
       location.href = `/?tv=${c}`;
     } catch { btn.textContent = "Erreur, réessayer"; }
   });
+  on("#waitscreen", () => (location.href = "/?wait=1"));
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
   on("#go,#gom", async (btn) => {
     const name = app.querySelector("#name").value.trim();
@@ -471,6 +473,7 @@ function remote(code, role, key) {
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
+    const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub"></p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
@@ -538,7 +541,7 @@ function remote(code, role, key) {
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? pairCard() : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     app.querySelectorAll("[data-ap]").forEach((a) => (a.onclick = async (e) => {
@@ -654,6 +657,12 @@ function remote(code, role, key) {
     on("#impai", async () => {
       try { await navigator.clipboard.writeText(AI_PROMPT); catMsg = "📋 Consigne copiée : colle-la dans ChatGPT, Claude ou autre, puis colle ici sa réponse."; } catch { prompt("Copie cette consigne :", AI_PROMPT); }
       render();
+    });
+    on("#pairgo", async () => {
+      const c = app.querySelector("#paircode").value.replace(/\D/g, "");
+      if (c.length !== 4) return;
+      const err = await pairSend(c, { url: `/?r=${code}&a=${key}` });
+      app.querySelector("#pairmsg").textContent = err ? "❌ " + err : "✅ Écran connecté !";
     });
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
@@ -1262,7 +1271,10 @@ else if (Q.get("w")) { document.body.classList.add("wonly"); tv(code, app, Q.get
 else if (Q.get("r") && Q.get("a")) { remote(code, "a", Q.get("a")); versionStart(); }
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);
+else if (Q.get("wait")) waitPage();
+else if (Q.get("pair")) pairPage(Q.get("pair"));
 else if (Q.get("print")) printPage(Q.get("print").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5));
+else if (/\bAFT[A-Z0-9]+\b|Android TV|SMART-TV|BRAVIA|TV Build/i.test(navigator.userAgent) && !Q.get("home")) waitPage();
 else { home(); versionStart(); }
 
 // compte à rebours du mime (60 s, indicatif) sur la télé
@@ -1272,3 +1284,38 @@ setInterval(() => {
   const l = Math.max(0, 60 - Math.floor((performance.now() - mimeT0) / 1000));
   e.textContent = l ? `⏱ ${l} s` : "⏰ Temps écoulé !";
 }, 400);
+
+/* ---------- Écran en attente (Fire Stick, rétro, PC) ---------- */
+async function waitPage() {
+  document.body.classList.add("waitpage");
+  let c = "";
+  try { c = (await (await fetch("/api/pairopen", { method: "POST" })).json()).c || ""; } catch {}
+  if (!c) { app.innerHTML = `<div class="waitscr"><h1>Pas de connexion</h1><button id="again">Réessayer</button></div>`; app.querySelector("#again").onclick = () => location.reload(); return; }
+  app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p><button class="alt" onclick="location.href='/?home=1'">Accueil</button></div>`;
+  const poll = async () => {
+    try {
+      const r = await (await fetch("/api/pairget?c=" + c)).json();
+      if (r.gone) return location.reload();
+      if (r.tvKey) { store.set("btr-tv-" + r.code, r.tvKey); return (location.href = `/?tv=${r.code}`); }
+    } catch {}
+    setTimeout(poll, 2000);
+  };
+  poll();
+}
+async function pairSend(pair, g) {
+  const m = g.url.match(/[?&]r=([A-Za-z0-9]{5})/), k = g.url.match(/[?&]a=([^&]+)/);
+  if (!m || !k) return "Partie illisible";
+  try {
+    const r = await (await fetch("/api/pairlink", { method: "POST", body: JSON.stringify({ pair, code: m[1].toUpperCase(), a: decodeURIComponent(k[1]) }) })).json();
+    return r.ok ? "" : r.error || "Erreur";
+  } catch { return "Erreur réseau"; }
+}
+function pairPage(pair) {
+  const mine = games().filter((g) => g.role === "a" && /[?&]a=/.test(g.url));
+  app.innerHTML = `<div class="home"><div class="card"><h2>📺 Connecter l'écran ${esc(pair)}</h2>${mine.length ? `<p class="sub">Choisis ta partie :</p>${mine.map((g, i) => `<button data-pg="${i}">${esc(g.title)} · ${esc(g.date || "")}</button>`).join("")}` : `<p class="sub">Aucune partie d'animateur sur ce téléphone. Ouvre ta partie, puis « Connecter l'écran ».</p>`}<p id="pmsg" class="sub"></p><button class="alt" onclick="location.href='/'">Accueil</button></div></div>`;
+  on("[data-pg]", async (el) => {
+    const err = await pairSend(pair, mine[+el.dataset.pg]);
+    if (!err) { app.querySelector("#pmsg").textContent = "✅ Écran connecté !"; setTimeout(() => (location.href = mine[+el.dataset.pg].url), 800); }
+    else app.querySelector("#pmsg").textContent = "❌ " + err;
+  });
+}
