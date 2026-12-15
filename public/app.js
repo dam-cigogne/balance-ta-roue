@@ -1092,7 +1092,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
     music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1));
   };
-  let settled = true;
+  let settled = true, afterLand = null;
 
   let prev = performance.now();
   (function loop(now) {
@@ -1101,7 +1101,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (["mime", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (["mime", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; tick(); }
@@ -1290,8 +1290,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
-      if (m.stage === "quiz") { flash("Quiz !", ["❓", "🧠"]); fanfare(); say("Quiz pour tous ! Buzzez le plus vite possible !"); }
-      if (m.stage === "mime") { flash("Mime !", ["🎭", "✨"]); fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez une minute. Écrivez vos réponses sur vos téléphones !`); }
+      if (m.stage === "quiz") { const f = () => { fanfare(); say("Quiz pour tous ! Buzzez le plus vite possible !"); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
+      if (m.stage === "mime") { const f = () => { fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez une minute. Écrivez vos réponses sur vos téléphones !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Mime !", ["🎭", "✨"]); f(); } }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Buzzez !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
@@ -1419,7 +1419,7 @@ setInterval(() => {
   document.querySelectorAll("#mt").forEach((e) => {
     const m = S?.mime;
     if (!m || m.step !== "play") return;
-    const l = Math.max(0, (m.tot || 120) - Math.floor((performance.now() - mimeT0) / 1000));
+    const l = Math.max(0, Math.min(m.tot || 120, (m.tot || 120) - Math.floor((performance.now() - mimeT0) / 1000)));
     e.textContent = l ? `⏱ ${mmss(l)}` : "⏰ Temps écoulé !";
     e.classList.toggle("hot", l <= 15);
     if (l !== lastTick && l <= 10 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) { // tic-tac des 10 dernières secondes, sur la télé seulement
@@ -1484,3 +1484,20 @@ function showRules(m) {
   setTimeout(() => d.remove(), 30000);
   try { say("Voici les règles. Les points gagnés et perdus sont affichés à l'écran. Bonne partie !"); } catch {}
 }
+
+/* la roue en direct (cadre) : si elle décroche de la partie, on la recharge toute seule */
+(() => {
+  const bad = new WeakMap();
+  setInterval(() => {
+    if (!S || document.hidden) return;
+    document.querySelectorAll('iframe[src*="?w="]').forEach((f) => {
+      try {
+        const cw = f.contentWindow, n = (bad.get(f) || 0);
+        const [stg, pid, rs] = cw.eval("[S && S.stage, S && S.turn && S.turn.pid, ws && ws.readyState]"); // S et ws sont des variables globales du cadre
+        const off = !stg || stg !== S.stage || (pid || "") !== (S.turn?.pid || "") || rs !== 1;
+        if (!off) return bad.set(f, 0);
+        if (n >= 1) { bad.set(f, -3); cw.location.reload(); } else bad.set(f, n + 1);
+      } catch {}
+    });
+  }, 2500);
+})();

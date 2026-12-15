@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.6";
+const APP_VERSION = "2.4.7";
 const CHANGELOG = [
+  { v: "2.4.7", d: "15/12/2026", t: "Roue et annonce bien synchronisées", n: [
+    "Après STOP, « Mime ! » / « Quiz ! », la voix et le chrono ne démarrent qu'une fois la roue vraiment arrêtée sur la case (buzz et réponses bloqués pendant le freinage)",
+    "La roue en direct de l'écran animateur se recharge toute seule si elle décroche de la partie",
+  ] },
   { v: "2.4.6", d: "15/12/2026", t: "Le jeu s'affiche même sans appui sur la télé", n: [
     "Quand la partie démarre, le rideau « Démarrer le jeu » de la télé disparaît tout seul (les règles et la roue ne restent plus cachées) ; un bouton « 🔊 Appuie ici pour activer le son » apparaît, à presser une fois",
     "Appli Android : le son et le rideau se débloquent tout seuls",

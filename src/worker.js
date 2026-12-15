@@ -476,7 +476,7 @@ export class Room extends DurableObject {
   quizAction(pid, m) {
     const g = this.g, d = g.quiz, p = g.players[pid];
     if (g.stage !== "quiz" || !d || !p) return false;
-    if (m.t === "buzz" && d.step === "buzz" && !d.tried.includes(pid)) { d.who = pid; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null; return true; }
+    if (m.t === "buzz" && d.step === "buzz" && !d.tried.includes(pid) && Date.now() >= d.at) { d.who = pid; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null; return true; }
     if (d.step !== "answer" || d.who !== pid) return false;
     if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; return true; }
     if (m.t === "joker" && (p.jk ?? 2) > 0) {
@@ -520,7 +520,7 @@ export class Room extends DurableObject {
   mimeAnswer(pid, text) {
     const g = this.g, d = g.mime;
     if (g.stage !== "mime" || !d || d.step !== "play" || pid === d.pid || !g.players[pid] || d.found.includes(pid) || !String(text).trim()) return false;
-    if (Date.now() > d.end + 1500) return false;
+    if (Date.now() > d.end + 1500 || Date.now() < d.at) return false;
     if (mimeMatch(text, d.word)) { d.answers.push({ pid, text: clean(text, 60), ok: true }); return this.mimeWin(pid); }
     if (d.answers.filter((x) => x.pid === pid).length >= 12) return false;
     d.answers.push({ pid, text: clean(text, 60), ok: false }); return true;
@@ -625,7 +625,13 @@ export class Room extends DurableObject {
           const k = kinds[rnd(kinds.length)] || "gage";
           if (k === "quiz" || k === "mime") {
             g.stage = "idle";
-            if (this.command({ t: k === "quiz" ? "quiz" : "mime" })) { g.spins++; return true; }
+            if (this.command({ t: k === "quiz" ? "quiz" : "mime" })) {
+              g.spins++;
+              const lag = 7000; // la roue freine pendant ~6 s : le chrono et les buzz ne démarrent qu'une fois la case annoncée
+              if (g.mime && g.mime.step === "play") { g.mime.at += lag; g.mime.end += lag; this.ctx.storage.setAlarm(g.mime.end); }
+              if (g.quiz) g.quiz.at += lag;
+              return true;
+            }
             g.stage = "spinning";
           }
         }
