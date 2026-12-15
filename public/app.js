@@ -370,8 +370,8 @@ function remote(code, role, key) {
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const albView = () => `<div class="card"><h2>📸 Photos (${s.album.length})</h2><button id="addpics">➕ Ajouter des photos</button>
-      <p class="sub">Touche une photo pour l'afficher sur la télé.</p>
-      <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
+      <p class="sub">Touche une photo pour l'afficher sur la télé. Celles déjà montrées passent en grisé (✓).</p>
+      <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""} ${p.seen ? "seen" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${p.seen ? "✓ " : ""}${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
       <div class="row"><button class="alt ${s.slide ? "on" : ""}" id="slide" ${s.album.length ? "" : "disabled"}>${s.slide ? "⏹ Stop diaporama" : "▶ Diaporama"}</button><button class="alt" id="hide" ${s.show || s.slide ? "" : "disabled"}>Masquer</button></div>
       <button class="alt" id="closealb">Retour au jeu</button></div>`;
     if (s.pause) b = boss

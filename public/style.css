@@ -261,3 +261,6 @@ body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
 .board .tm.bump span{animation:scorebump .9s ease-out}
 @keyframes scorebump{0%{transform:scale(1)}30%{transform:scale(1.5);background:var(--gold,#ffd35c);color:#1a1200}100%{transform:scale(1)}}
 .tv header .board .tm b small{font-size:.55em}
+
+.thumbs figure.seen img{filter:grayscale(1);opacity:.35}
+.thumbs figure.seen figcaption{opacity:.7}
