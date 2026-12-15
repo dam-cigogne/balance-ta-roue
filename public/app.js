@@ -146,7 +146,7 @@ function home() {
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button>
-      <button class="alt" id="gom" hidden>📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
+      <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
     <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
   on("[data-m]", (b) => {
@@ -155,7 +155,6 @@ function home() {
     const grp = mode === "teams" || mode === "solo";
     app.querySelector("#nt").hidden = mode !== "teams";
     app.querySelector("#photolbl").hidden = grp;
-    app.querySelector("#gom").hidden = mode === "anniv";
     app.querySelector("#name").placeholder = grp ? "Nom de la soirée (facultatif)" : "Prénom de la personne fêtée";
     app.querySelector("#name").value = "";
   });
@@ -318,7 +317,7 @@ function remote(code, role, key) {
     let b = "";
     if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
+      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
@@ -375,6 +374,10 @@ function remote(code, role, key) {
     on("[data-min]", (el) => confirm(`Pause de ${el.dataset.min} minutes ?`) && send({ t: "pause", min: +el.dataset.min }));
     on("#more", () => send({ t: "more" }));
     on("#resume", () => send({ t: "resume" }));
+    on("#shareg", async () => {
+      const u = `${location.origin}/?r=${code}`;
+      try { await navigator.share({ title: "Balance ta Roue", text: "Rejoins la partie !", url: u }); } catch { try { await navigator.clipboard.writeText(u); } catch {} }
+    });
     on("#shuffle", () => send({ t: "shuffle" }));
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; render(); });
