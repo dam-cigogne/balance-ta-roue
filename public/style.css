@@ -184,3 +184,5 @@ a.apple{display:block;text-align:center;text-decoration:none;margin:10px 0;paddi
 .tv header .board .tm.on{animation:glow 1.4s ease-in-out infinite}
 button.alt[style*="--c"]{border-color:var(--c)}button.alt.on[style*="--c"]{background:var(--c);color:#0b0b0b}
 .side h2 small{font-size:.55em;opacity:.9}
+.logo{display:block;width:min(52vw,210px);margin:0 auto 6px;border-radius:22%;box-shadow:0 8px 30px #0008}
+.logo.big{width:auto;height:46vh;max-width:70vw;object-fit:contain}

@@ -135,7 +135,7 @@ const pauseClock = (p) => `<p class="big-code" data-end="${Date.now() + p.left}"
 function home() {
   let mode = "anniv";
   app.innerHTML = `<div class="phone">
-    <h1>Balance<br>ta Roue</h1><p class="sub">La soirée où tes potes balancent… sans signer.</p>
+    <img class="logo" src="/logo.png" alt="Balance ta Roue"><p class="sub">La soirée où tes potes balancent… sans signer.</p>
     ${games().length ? `<div class="card"><h2>💾 Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">▶ ${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
     <div class="card"><h2>Créer une partie sur la télé</h2>
       <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
@@ -630,7 +630,7 @@ function tv(code) {
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><h1>Balance<br>ta Roue</h1><button class="big" id="show" autofocus>▶ Démarrer le spectacle</button></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le spectacle</button></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
