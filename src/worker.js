@@ -92,7 +92,8 @@ export class Room extends DurableObject {
     this.g = {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || ({ teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
-      noscreen: !!noscreen, nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
+      noscreen: !!noscreen, bankOnly: mode === "solo", // solo : uniquement gages et quiz de l'appli
+       nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
       tvKey: rid(), xKey: rid(), xToken: null, aKey: rid(), aToken: null,
       style: clean(style, 20) || "fete", music: true,
@@ -403,7 +404,7 @@ export class Room extends DurableObject {
         if (!g.pause) return false;
         g.pause = null; g.show = null; g.slide = false; return true;
       case "start":
-        if (g.stage !== "lobby" || !left().length) return false;
+        if (g.stage !== "lobby" || (!left().length && !(g.bankOnly && Object.keys(g.players).length >= 2))) return false;
         g.stage = "idle"; this.nextTurn(); return true;
       case "spin":
         if (g.stage !== "idle") return false; // roue des invités vide : la réserve prend le relais
@@ -417,6 +418,11 @@ export class Room extends DurableObject {
           g.cur = { kind: "bonus", votes: {} };
           g.stage = "bonus";
           return true;
+        }
+        if (g.bankOnly && rnd(2) === 0) { // solo : une fois sur deux, c'est un quiz de culture G
+          g.stage = "idle";
+          if (this.command({ t: "duel" })) { g.spins++; return true; }
+          g.stage = "spinning";
         }
         if (!l.length) { // toutes les idées des invités sont passées
           const ban = new Set(g.ban || []), mine = g.mine || [];
@@ -597,7 +603,7 @@ export class Room extends DurableObject {
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
-    base.teams = tm;
+    base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode;
     let duel = null;
     if (g.duel) {
       const d = g.duel;
@@ -611,7 +617,7 @@ export class Room extends DurableObject {
       const mine = all.filter((e) => e.by === pid);
       const inDuel = g.duel?.opp === pid;
       return {
-        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen,
+        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,

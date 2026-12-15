@@ -207,3 +207,14 @@ button.alt[style*="--c"]{border-color:var(--c)}button.alt.on[style*="--c"]{backg
 }
 button[hidden]{display:none}
 .card.live .quote{font-size:1.15rem}
+/* écran télé affiché sur un téléphone : roue grande, rien d'inutile */
+body.viewer .exit{display:none}
+@media (orientation:portrait){
+body.viewer .tv{padding:1vh 3vw;gap:.8vh}
+body.viewer #wheel{width:min(46dvh,94vw);height:min(46dvh,94vw)}
+body.viewer .tv header h1.sign{font-size:min(2.6vh,5.4vw);border-width:.4vh}
+body.viewer .tv header .scorebox span{font-size:min(2.4vh,4.4vw)}
+body.viewer .tv header .board .tm{padding:.4vh 2vw;font-size:min(1.9vh,3.6vw);min-width:0}
+body.viewer .side .quote{font-size:min(3.4vh,6vw)}
+body.viewer .side{font-size:min(2.6vh,4.4vw)}
+}

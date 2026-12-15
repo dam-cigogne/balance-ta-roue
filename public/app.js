@@ -207,7 +207,8 @@ function guest(code) {
       if (kind === "anec" ? s.anec : s.gage) kind = s.anec ? "gage" : "anec";
       const tile = (k, ico, label, ok) => `<button class="tile ${kind === k ? "on" : ""}" data-k="${k}" ${ok ? "disabled" : ""}><span>${ok ? "✅" : ico}</span>${label}<small>${ok ? "envoyé" : "à écrire"}</small></button>`;
       const grp = GROUP(s);
-      body = `<div class="row">${tile("anec", "💬", "Souvenir", s.anec)}${tile("gage", "🎯", "Gage", s.gage)}</div>
+      if (s.bankOnly) body = `<div class="card"><h2>🎉 Tu es dans la partie !</h2><p class="sub">Ici, ce sont les gages et les quiz de l'appli : rien à écrire. Garde ton téléphone, attends ton tour et vote pour les gages des autres.</p></div>`;
+      else body = `<div class="row">${tile("anec", "💬", "Souvenir", s.anec)}${tile("gage", "🎯", "Gage", s.gage)}</div>
       <div class="card"><h2>${kind === "anec" ? (grp ? "Une anecdote ou un secret sur un invité" : `Ta rencontre avec ${esc(s.name)}, ou un souvenir`) : (grp ? "Donne un gage à un invité" : `Donne un gage à ${esc(s.name)}`)}</h2>
         <p class="sub">${kind === "anec" ? (grp ? "Une histoire drôle, un souvenir de groupe, un truc sur toi ou sur un autre. Sans te nommer !" : "Comment vous vous êtes connus, ou une anecdote vécue avec cette personne. Sans te nommer !") : "Malin et faisable ici, maintenant."}</p>
         ${kind === "gage" ? `<select id="idea"><option value="">💡 Besoin d'une idée ?</option>${IDEAS.map((i) => `<option>${esc(i)}</option>`).join("")}</select>` : ""}
@@ -317,7 +318,7 @@ function remote(code, role, key) {
     let b = "";
     if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total ? "" : "disabled"}>Commencer le jeu</button>`
+      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
@@ -563,6 +564,7 @@ function dot(color) {
 }
 let lamp = null;
 let face = null, faceId = 0;
+let quizMode = false; // solo : les cases « souvenir » deviennent des quiz
 let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
@@ -581,8 +583,8 @@ function buildDisc(evg) {
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
     x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
-    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 || noAnec ? "GAGE" : "SOUVENIR", 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 || noAnec ? "🎯" : "💬", 388, 0);
+    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : quizMode ? "QUIZ" : noAnec ? "GAGE" : "SOUVENIR", 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : quizMode ? "🧠" : noAnec ? "🎯" : "💬", 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -600,7 +602,7 @@ function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv) return;
   const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
-  if (key + noAnec !== discKey) { discKey = key + noAnec; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  if (key + noAnec + quizMode !== discKey) { discKey = key + noAnec + quizMode; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
   const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
   x.save(); x.translate(500, 500);
@@ -655,7 +657,7 @@ function tv(code) {
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
   };
-  if (viewer) app.querySelector(".curtain").remove();
+  if (viewer) { app.querySelector(".curtain").remove(); document.body.classList.add("viewer"); }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
   const quiet = (on) => { speaking = on; mix(); };
@@ -704,11 +706,12 @@ function tv(code) {
     }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
-    if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
+    if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
+    else if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
       <p>${s.count} invité(s) · ${s.total} surprise(s)</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
     else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
-    else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`;
+    else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? "Gage ou quiz : la roue décide !" : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`}`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span><div class="card"><div class="quote">${esc(c.text)}</div></div><p>Votez sur vos téléphones : ${c.votes} vote(s)</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
@@ -836,17 +839,19 @@ function tv(code) {
     if (viewer) { /* pas de musique sur les téléphones */ }
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
+    quizMode = m.mode === "solo";
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
-    else if (old?.stage === "spinning" && m.cur) {
-      if (m.cur.kind === "anec") noAnec = false;
-      const cells = [...Array(N).keys()].filter((n) => (m.cur.kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (m.cur.kind === "gage" ? 1 : 0)));
+    else if (old?.stage === "spinning" && (m.cur || m.stage === "duel")) {
+      const kind = m.cur?.kind || "quiz";
+      if (kind === "anec") noAnec = false;
+      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (kind === "gage" ? 1 : 0)));
       const i = cells[Math.floor(Math.random() * cells.length)];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
     }
     mix();
-    if (m.stage === "idle" || m.stage === "lobby") noAnec = m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
+    if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
       if (m.stage === "vote" && old.stage !== "spinning") { flash("Gage !", ["🎯", "😈"]); fanfare(); announce(); }
