@@ -322,7 +322,7 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let photos = false;
+  let photos = false, linkOpen = false;
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
@@ -355,7 +355,7 @@ function remote(code, role, key) {
     let b = "";
     if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button><div class="row"><button class="alt" id="seeg">👀 Voir la page invité</button><button class="alt" id="copyg">📋 Copier le lien</button></div></div><div class="card"><h2>🧪 Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
+      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button><button class="alt" id="seeg">🔗 Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">👀 Ouvrir la page invité</button><button class="alt" id="copyg">📋 Copier</button></div></div></div><div class="card"><h2>🧪 Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
@@ -420,7 +420,11 @@ function remote(code, role, key) {
       const u = `${location.origin}/?r=${code}`;
       try { await navigator.share({ title: "Balance ta Roue", text: "Rejoins la partie !", url: u }); } catch { try { await navigator.clipboard.writeText(u); } catch {} }
     });
-    on("#seeg", () => window.open(`${location.origin}/?r=${code}`, "_blank"));
+    on("#seeg", () => {
+      linkOpen = !linkOpen;
+      document.getElementById("linkbox").hidden = !linkOpen;
+    });
+    on("#openg", () => window.open(`${location.origin}/?r=${code}`, "_blank"));
     on("#copyg", async (b) => {
       const u = `${location.origin}/?r=${code}`;
       try { await navigator.clipboard.writeText(u); b.textContent = "✅ Lien copié"; } catch { prompt("Copie ce lien :", u); }
