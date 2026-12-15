@@ -520,10 +520,12 @@ function remote(code, role, key) {
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
     app.querySelectorAll("[data-ap]").forEach((a) => (a.onclick = async (e) => {
       e.preventDefault();
+      try { navigator.clipboard?.writeText(a.dataset.ap); } catch {}
       const w = window.open("about:blank", "_blank");
       let u = "";
       try { u = (await (await fetch("/api/apple?q=" + encodeURIComponent(a.dataset.ap))).json()).url; } catch {}
       const dest = u || a.href;
+      if (!u) { a.textContent = "📋 Titre copié : colle-le dans la recherche Apple"; }
       if (w) w.location.href = dest; else location.href = dest;
     }));
     const song = app.querySelector("#song");
