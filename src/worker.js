@@ -403,8 +403,10 @@ export class Room extends DurableObject {
     if (g.pause && ["spin", "gage", "duel"].includes(m.t)) return false; // le jeu attend la fin de la pause
     switch (m.t) {
       case "reserve": // gages ajoutés ou retirés par l'animateur
-        g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 150).map((t) => clean(t, 240));
-        g.mine = (Array.isArray(m.mine) ? m.mine : []).slice(0, 60).map((x) => ({ text: clean(x.text, 240), q: typeof x.q === "string" ? clean(x.q, 120) : undefined })).filter((x) => x.text);
+        g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 400).map((t) => clean(t, 240));
+        g.qban = (Array.isArray(m.qban) ? m.qban : []).slice(0, 400).map((t) => clean(t, 300));
+        g.qmine = (Array.isArray(m.qmine) ? m.qmine : []).slice(0, 300).filter((x) => x && Array.isArray(x.i) && x.i.length >= 4).map((x) => ({ c: clean(x.c || "general", 30).toLowerCase(), i: x.i.slice(0, 5).map((t) => clean(t, 200)) })).filter((x) => x.i.every(Boolean));
+        g.mine = (Array.isArray(m.mine) ? m.mine : []).slice(0, 300).map((x) => ({ text: clean(x.text, 240), q: typeof x.q === "string" ? clean(x.q, 120) : undefined })).filter((x) => x.text);
         return true;
       case "extra": // objectif atteint mais il reste des idées d'invités à montrer
         if (g.stage !== "end" || !left().length) return false;
@@ -603,13 +605,18 @@ export class Room extends DurableObject {
         if (m.pid && g.players[m.pid] && !allowed(m.pid)) return false;
         const opp = m.pid && g.players[m.pid] ? m.pid : pool[rnd(pool.length || 1)];
         if (!opp) return false;
-        const cats = Object.keys(BANK);
+        const qban = new Set(g.qban || []), bank = {}; // questions de l'appli moins celles masquées, plus celles de l'animateur
+        for (const [k, a] of Object.entries(BANK)) bank[k] = a.filter((r) => !qban.has(r[0]));
+        for (const x of g.qmine || []) (bank[x.c] ||= []).push(x.i);
+        for (const k of Object.keys(bank)) if (!bank[k].length) delete bank[k];
+        const cats = Object.keys(bank);
+        if (!cats.length) return false;
         const cat = cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
-        let free = BANK[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + i));
-        if (!free.length) free = BANK[cat].map((_, i) => i);
+        let free = bank[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + bank[cat][i][0]));
+        if (!free.length) free = bank[cat].map((_, i) => i);
         const i = free[rnd(free.length)];
-        g.usedQ.push(cat + i);
-        const item = BANK[cat][i];
+        g.usedQ.push(cat + bank[cat][i][0]);
+        const item = bank[cat][i];
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null;

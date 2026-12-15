@@ -100,6 +100,77 @@ function scoreCard(s) { // score de la personne fêtée : anneau + barre dorée,
     <div class="sctx"><h3>🍾 Objectif champagne</h3><div class="bar"><i></i>${ticks}</div>
     <p>${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : `Encore ${left} points`}</p></div></div>`;
 }
+const AI_PROMPT = `Tu m'aides à préparer des contenus pour un jeu de soirée français (une roue avec des gages et un quiz). Réponds UNIQUEMENT avec ce format, sans commentaire :
+
+[GAGES]
+un gage par ligne (faisable pendant une soirée, drôle mais correct, sans humiliation ni danger)
+
+[QUIZ general]
+Question | Bonne réponse | Mauvaise réponse 1 | Mauvaise réponse 2 | Mauvaise réponse 3
+
+Catégories de quiz possibles : general, sport, cuisine, cine, musique, monde (ou un nom de ton choix). Écris une section [QUIZ ...] par catégorie. Fais 30 gages et 10 questions par catégorie. Thème de la soirée : ______`;
+const AI_PACK = `[GAGES]
+Mime un film célèbre en 30 secondes, les autres devinent
+Parle avec un accent étranger au choix jusqu'au prochain tour de roue
+Fais deviner le titre d'une chanson en la fredonnant, sans les paroles
+Fais le tour de la pièce en imitant un animal choisi par l'assistance
+Raconte une blague nulle en gardant ton sérieux : si quelqu'un rit, tu gagnes
+Lance un toast original en l'honneur de la personne fêtée
+Prononce trois fois de suite sans te tromper : Les chaussettes de l'archiduchesse sont-elles sèches ?
+Fais un compliment sincère et précis à chaque personne de ta table
+Danse 20 secondes sur la musique du moment comme si personne ne te regardait
+Invente un slogan publicitaire pour le plat ou la boisson devant toi
+Place tout le monde dans une pose ridicule pour une photo de groupe
+Imite la voix d'un présentateur télé pour annoncer le prochain invité
+Parle uniquement en questions pendant une minute
+Raconte ton pire souvenir de vacances en le rendant le plus dramatique possible
+Échange un accessoire (écharpe, lunettes, montre...) avec ton voisin jusqu'à la fin de la soirée
+[QUIZ general]
+Combien de jours compte une année bissextile ? | 366 | 365 | 364 | 367
+Quel est le plus grand océan du monde ? | Le Pacifique | L'Atlantique | L'océan Indien | L'Arctique
+Quelle est la capitale du Canada ? | Ottawa | Toronto | Montréal | Vancouver
+Quel gaz les plantes absorbent-elles pour la photosynthèse ? | Le dioxyde de carbone | L'oxygène | L'azote | L'hélium
+[QUIZ sport]
+Combien de joueurs d'une équipe de basket sont sur le terrain en même temps ? | 5 | 6 | 7 | 4
+Dans quel sport utilise-t-on un volant ? | Le badminton | Le tennis | Le squash | Le ping-pong
+Quelle distance mesure un marathon ? | 42,195 km | 40 km | 21,097 km | 50 km
+Quel pays a organisé la Coupe du monde de football de 1998 ? | La France | L'Italie | Le Brésil | L'Allemagne
+[QUIZ cuisine]
+Quel fromage utilise-t-on traditionnellement sur une pizza Margherita ? | La mozzarella | Le cheddar | Le gruyère | Le camembert
+De quel pays vient le sushi ? | Le Japon | La Chine | La Corée | La Thaïlande
+Quel est l'ingrédient principal du guacamole ? | L'avocat | La tomate | Le concombre | Le poivron
+Quelle épice donne sa couleur jaune au curry ? | Le curcuma | Le paprika | Le safran | Le piment
+[QUIZ cine]
+Qui a réalisé le film Titanic ? | James Cameron | Steven Spielberg | Ridley Scott | Christopher Nolan
+Quel acteur joue Jack Sparrow dans Pirates des Caraïbes ? | Johnny Depp | Brad Pitt | Orlando Bloom | Tom Cruise
+Dans quel film d'animation chante-t-on Hakuna Matata ? | Le Roi lion | Aladdin | Le Livre de la jungle | Pocahontas
+Quel groupe a chanté Bohemian Rhapsody ? | Queen | Les Beatles | Abba | Pink Floyd`;
+function parseList(text) { // texte à sections [GAGES] / [QUIZ cat], ou JSON (export de l'appli ou liste simple)
+  const out = { gages: [], quiz: [], hiddenG: [], hiddenQ: [], skipped: 0 };
+  const cl = (t, n) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const addG = (t) => { t = cl(t, 240); if (t.length >= 4) out.gages.push(t); else out.skipped++; };
+  const addQ = (c, a) => { const p = (Array.isArray(a) ? a : []).map((x) => cl(x, 200)).filter(Boolean); if (p.length >= 4 && p.length <= 5) out.quiz.push({ c: cl(c || "general", 30).toLowerCase(), i: p }); else out.skipped++; };
+  let j = null; try { j = JSON.parse(text); } catch {}
+  if (j && typeof j === "object") {
+    const gs = j.myGages || j.gages || (Array.isArray(j) ? j : []);
+    (Array.isArray(gs) ? gs : Object.values(gs).flat()).forEach((x) => addG(typeof x === "string" ? x : x?.text));
+    const qs = j.myQuiz || j.quiz || [];
+    if (Array.isArray(qs)) qs.forEach((x) => (x && x.i ? addQ(x.c, x.i) : Array.isArray(x) ? addQ("general", x) : x && x.q ? addQ(x.c, [x.q, x.good ?? x.a, ...(x.wrong || x.w || [])]) : out.skipped++));
+    else Object.entries(qs).forEach(([c, a]) => (a || []).forEach((x) => addQ(c, x)));
+    out.hiddenG = (j.hiddenGages || []).map((x) => cl(x, 240)); out.hiddenQ = (j.hiddenQuiz || []).map((x) => cl(x, 300));
+    return out;
+  }
+  let mode = "g", cat = "general";
+  for (let line of String(text).split(/\r?\n/)) {
+    line = line.trim(); if (!line) continue;
+    const h = /^[\[#*\s]*(gages?|quiz|questions?)\b\s*([\wéèêàç-]*)\s*[\]*:]*\s*$/i.exec(line);
+    if (h) { mode = /^g/i.test(h[1]) ? "g" : "q"; cat = (h[2] || "general").toLowerCase(); continue; }
+    line = line.replace(/^(?:[-*•]|\d+[.)])\s+/, "");
+    if (line.includes("|")) { const p = line.split("|").map((x) => x.trim()).filter(Boolean); if (p.length >= 4 && p.length <= 5) addQ(cat, p); else out.skipped++; }
+    else if (mode === "g") addG(line); else out.skipped++;
+  }
+  return out;
+}
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
 /* photo recadrée en carré et réduite avant l'envoi */
@@ -336,9 +407,9 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "";
+  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "";
   let synced = false;
-  const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
+  const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
@@ -396,15 +467,26 @@ function remote(code, role, key) {
     else if (boss && s.mode === "anniv" && ["idle", "reveal"].includes(s.stage) && !choosing && !bank) b += `<div class="card"><h2>⏸ Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>`;
     const catHtml = () => {
       if (!catData) return `<div class="card"><h2>📚 Gages et quiz</h2><p class="sub">Chargement…</p><button class="alt" id="closecat">Retour</button></div>`;
+      const gH = saved("btr-hidden"), gM = saved("btr-mine"), qH = saved("btr-qhidden"), qM = saved("btr-qmine");
       const q = catQ.trim().toLowerCase(), has = (t) => !q || t.toLowerCase().includes(q);
-      const nG = Object.values(catData.gages).flat().length, nQ = Object.values(catData.quiz).flat().length;
-      const list = catTab === "g"
-        ? Object.entries(catData.gages).map(([k, a]) => [k, a.filter(has).map((t) => `<li>${esc(t)}</li>`)])
-        : Object.entries(catData.quiz).map(([k, a]) => [CATS[k] || k, a.filter((r) => has(r.join(" "))).map((r) => `<li>${esc(r[0])}<br><b>✅ ${esc(r[1])}</b> <small>· ${r.slice(2).map(esc).join(" · ")}</small></li>`)]);
-      return `<div class="card catlist"><h2>📚 Gages et quiz de l'appli</h2><p class="sub">Réservé à l'animateur · ${nG} gages · ${nQ} questions</p>
+      catItems = [];
+      const add = (o) => { catItems.push(o); return catItems.length - 1; };
+      const btns = (n, hidden, custom) => hidden ? `<button class="alt sm" data-ca="restore" data-n="${n}">↩ Remettre</button>` : `<button class="alt sm" data-ca="edit" data-n="${n}">✏️</button><button class="alt sm" data-ca="del" data-n="${n}">${custom ? "🗑 Supprimer" : "🚫 Masquer"}</button>`;
+      let groups;
+      if (catTab === "g") {
+        groups = Object.entries(catData.gages).map(([k, a]) => [k, a.filter(has).map((t) => { const h = gH.includes(t); return `<li class="${h ? "off" : ""}">${esc(t)}<div class="ca">${btns(add({ k: "g", t, base: true }), h, false)}</div></li>`; })]);
+        groups.push(["✍️ Mes gages", gM.filter(has).map((t) => `<li>${esc(t)}<div class="ca">${btns(add({ k: "g", t, base: false }), false, true)}</div></li>`)]);
+      } else {
+        groups = Object.entries(catData.quiz).map(([k, a]) => [CATS[k] || k, a.filter((r) => has(r.join(" "))).map((r) => { const h = qH.includes(r[0]); return `<li class="${h ? "off" : ""}">${esc(r[0])}<br><b>✅ ${esc(r[1])}</b> <small>· ${r.slice(2).map(esc).join(" · ")}</small><div class="ca">${btns(add({ k: "q", r, c: k, base: true }), h, false)}</div></li>`; })]);
+        groups.push(["✍️ Mes questions", qM.filter((x) => has(x.i.join(" "))).map((x) => `<li>${esc(x.i[0])}<br><b>✅ ${esc(x.i[1])}</b> <small>· ${x.i.slice(2).map(esc).join(" · ")}</small> <small>[${esc(CATS[x.c] || x.c)}]</small><div class="ca">${btns(add({ k: "q", r: x.i, c: x.c, base: false }), false, true)}</div></li>`)]);
+      }
+      const nG = Object.values(catData.gages).flat().length - gH.length + gM.length, nQ = Object.values(catData.quiz).flat().length - qH.length + qM.length;
+      return `<div class="card catlist"><h2>📚 Gages et quiz de l'appli</h2><p class="sub">Réservé à l'animateur · ${nG} gages · ${nQ} questions<br>${gH.length + qH.length} masqués · ${gM.length + qM.length} à toi</p>
         <div class="row"><button class="alt ${catTab === "g" ? "on" : ""}" data-ct="g">🎯 Gages</button><button class="alt ${catTab === "q" ? "on" : ""}" data-ct="q">🧠 Quiz</button></div>
+        <div class="row"><button class="alt" id="catadd">➕ Ajouter</button><button class="alt" id="catimp">📥 Importer</button><button class="alt" id="catexp">📤 Exporter</button></div>
+        ${catImp ? `<div class="impbox"><p class="sub">Colle une liste (faite par une IA, ou ton export), ou choisis un fichier .txt / .json.</p><textarea id="impt" rows="6" placeholder="[GAGES]\nMime un film en 30 secondes\n[QUIZ cuisine]\nDe quel pays vient le sushi ? | Le Japon | La Chine | La Corée | La Thaïlande"></textarea><label class="file">📄 Choisir un fichier<input id="impf" type="file" accept=".txt,.json,.csv,text/plain,application/json"></label><div class="row"><button id="impgo">Importer</button><button class="alt" id="impai">📋 Copier la consigne pour l'IA</button></div><button class="alt" id="imppack">📦 Ajouter le pack IA n°1 (15 gages, 16 questions)</button>${catMsg ? `<p class="sub">${esc(catMsg)}</p>` : ""}</div>` : (catMsg ? `<p class="sub">${esc(catMsg)}</p>` : "")}
         <input id="catq" placeholder="🔎 Chercher" value="${esc(catQ)}">
-        ${list.filter(([, l]) => l.length).map(([k, l]) => `<h3>${esc(k)} <small>(${l.length})</small></h3><ol>${l.join("")}</ol>`).join("") || `<p class="sub">Rien trouvé</p>`}
+        ${groups.filter(([, l]) => l.length).map(([k, l]) => `<h3>${esc(k)} <small>(${l.length})</small></h3><ol>${l.join("")}</ol>`).join("") || `<p class="sub">Rien trouvé</p>`}
         <button class="alt" id="closecat">Retour au jeu</button></div>`;
     };
     if (boss && catView) b = catHtml();
@@ -474,6 +556,51 @@ function remote(code, role, key) {
       if (!catData) { try { catData = await (await fetch(`/api/catalog?r=${code}&key=${key}`)).json(); if (catData.error) { catData = null; catView = false; alert("Réservé à l'animateur."); } } catch { catView = false; } render(); }
     });
     on("#closecat", () => { catView = false; render(); });
+    const setS = (k, v) => store.set(k, JSON.stringify(v));
+    const quizLine = (r) => r.join(" | "), parseQ = (t) => { const p = t.split("|").map((x) => x.trim()).filter(Boolean); return p.length >= 4 && p.length <= 5 ? p : null; };
+    on("[data-ca]", (b) => {
+      const it = catItems[+b.dataset.n], act = b.dataset.ca; if (!it) return;
+      const isG = it.k === "g", H = isG ? "btr-hidden" : "btr-qhidden", M = isG ? "btr-mine" : "btr-qmine", key = isG ? it.t : it.r[0];
+      if (act === "restore") setS(H, saved(H).filter((x) => x !== key));
+      else if (act === "del") {
+        if (it.base) setS(H, [...saved(H), key]);
+        else setS(M, saved(M).filter((x) => (isG ? x !== it.t : x.i[0] !== it.r[0])));
+      } else if (act === "edit") {
+        const nv = isG ? prompt("Modifier le gage :", it.t) : prompt("Question | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3", quizLine(it.r));
+        if (nv === null) return;
+        if (isG) { const t = nv.trim().slice(0, 240); if (t.length < 4) return; if (it.base) setS(H, [...saved(H), key]); else setS(M, saved(M).filter((x) => x !== it.t)); setS(M, [...saved(M).filter((x) => x !== t), t]); }
+        else { const p = parseQ(nv); if (!p) { alert("Format : Question | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3"); return; } if (it.base) setS(H, [...saved(H), key]); else setS(M, saved(M).filter((x) => x.i[0] !== it.r[0])); setS(M, [...saved(M), { c: it.c, i: p }]); }
+      }
+      syncReserve(); render();
+    });
+    on("#catadd", () => {
+      if (catTab === "g") { const t = (prompt("Nouveau gage :") || "").trim().slice(0, 240); if (t.length < 4) return; setS("btr-mine", [...saved("btr-mine").filter((x) => x !== t), t]); }
+      else { const nv = prompt("Question | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3"); if (nv === null) return; const p = parseQ(nv); if (!p) { alert("Format : Question | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3"); return; } const c = (prompt("Catégorie (general, sport, cuisine, cine, musique, monde ou un nom à toi)", "general") || "general").trim().toLowerCase(); setS("btr-qmine", [...saved("btr-qmine"), { c, i: p }]); }
+      syncReserve(); render();
+    });
+    on("#catimp", () => { catImp = !catImp; catMsg = ""; render(); });
+    on("#catexp", () => {
+      const blob = new Blob([JSON.stringify({ app: "balance-ta-roue", hiddenGages: saved("btr-hidden"), myGages: saved("btr-mine"), hiddenQuiz: saved("btr-qhidden"), myQuiz: saved("btr-qmine") }, null, 1)], { type: "application/json" });
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "balance-ta-roue-ma-liste.json" });
+      document.body.append(a); a.click(); a.remove();
+    });
+    const doImport = (text) => {
+      const r = parseList(text), g0 = saved("btr-mine"), q0 = saved("btr-qmine");
+      const g1 = [...new Set([...g0, ...r.gages])].slice(-280), seen = new Set(q0.map((x) => x.i[0]));
+      const q1 = [...q0, ...r.quiz.filter((x) => !seen.has(x.i[0]) && seen.add(x.i[0]))].slice(-280);
+      if (r.hiddenG?.length) setS("btr-hidden", [...new Set([...saved("btr-hidden"), ...r.hiddenG])]);
+      if (r.hiddenQ?.length) setS("btr-qhidden", [...new Set([...saved("btr-qhidden"), ...r.hiddenQ])]);
+      setS("btr-mine", g1); setS("btr-qmine", q1);
+      catMsg = `✅ ${g1.length - g0.length} gage(s) et ${q1.length - q0.length} question(s) ajoutés` + (r.skipped ? ` · ${r.skipped} ligne(s) ignorée(s)` : "");
+      syncReserve(); render();
+    };
+    on("#impgo", () => { const t = document.getElementById("impt").value; if (t.trim().length < 4) { catMsg = "Colle d'abord une liste."; render(); return; } doImport(t); });
+    { const f = document.getElementById("impf"); if (f) f.onchange = async () => { const file = f.files[0]; if (file) doImport(await file.text()); }; }
+    on("#imppack", () => doImport(AI_PACK));
+    on("#impai", async () => {
+      try { await navigator.clipboard.writeText(AI_PROMPT); catMsg = "📋 Consigne copiée : colle-la dans ChatGPT, Claude ou autre, puis colle ici sa réponse."; } catch { prompt("Copie cette consigne :", AI_PROMPT); }
+      render();
+    });
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });

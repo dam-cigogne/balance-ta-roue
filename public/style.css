@@ -323,3 +323,8 @@ body.wonly #wheel{width:min(66dvh,88vw);height:min(66dvh,88vw)}
 @property --pp{syntax:"<length-percentage>";inherits:false;initial-value:0%}
 @keyframes barfill{from{width:calc(var(--f)*1%)}}
 @keyframes ringfill{from{opacity:.9}}
+
+.catlist li.off{opacity:.4;text-decoration:line-through}.catlist li.off .ca{text-decoration:none}
+.catlist li{list-style-position:outside}.catlist .ca{display:flex;gap:6px;margin-top:4px}.catlist .alt.sm{padding:4px 10px;font-size:.8rem;margin:0}
+.impbox{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px;border:1px dashed var(--gold,#ffd35c);border-radius:14px}.impbox textarea{width:100%}
+.impbox .file input{display:none}

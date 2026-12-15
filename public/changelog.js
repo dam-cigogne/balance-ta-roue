@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.0";
+const APP_VERSION = "2.1";
 const CHANGELOG = [
+  { v: "2.1", d: "15/12/2026", t: "Tes gages et tes quiz", n: [
+    "Liste des gages et quiz modifiable : masquer, remettre, modifier, supprimer, ajouter",
+    "Importer des listes faites par une IA (texte ou fichier) avec une consigne toute prête, et exporter ta liste",
+    "Pack IA n°1 : 15 gages et 16 questions à ajouter en un clic",
+    "Tes choix sont gardés sur ton téléphone et appliqués à chaque partie" ] },
   { v: "2.0", d: "15/12/2026", t: "Bouteille centrée", n: [
     "Nouvelle carte de score sur le téléphone animateur : anneau doré, barre de progression et compte à rebours",
     "La bouteille de champagne est recentrée sur l'écran",
