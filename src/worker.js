@@ -204,9 +204,8 @@ export class Room extends DurableObject {
       if (bytes.length > 400000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
       g.album ||= {};
       const by = boss ? null : pid;
-      const old = by && Object.keys(g.album).find((id) => g.album[id].by === by); // une photo par invité
-      if (!old && Object.keys(g.album).length >= 300) return json({ error: "album plein" }, 409);
-      if (old) await this.dropPhoto(old);
+      if (by && Object.values(g.album).filter((a) => a.by === by).length >= 3) return json({ error: "3 photos maximum" }, 409); // 3 photos par invité
+      if (Object.keys(g.album).length >= 300) return json({ error: "album plein" }, 409);
       const id = rid().slice(0, 8);
       await this.ctx.storage.put("al:" + id, bytes);
       g.album[id] = { by };
@@ -257,7 +256,7 @@ export class Room extends DurableObject {
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = (this.group() && me.pid === g.turn?.pid && ["spin", "stop"].includes(m.t) && this.command(m)) || this.guest(ws, me.pid, m);
-    if (g.stage !== stage) { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
+    if (g.stage !== stage && g.stage !== "photo") { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
     if (changed) { await this.save(); this.broadcast(); this.botTick(); }
   }
 
@@ -433,6 +432,14 @@ export class Room extends DurableObject {
           g.stage = "bonus";
           return true;
         }
+        // case PHOTO : une photo de l'album pas encore montrée, dévoilée toute seule sur la télé
+        const unseen = Object.keys(g.album || {}).filter((id) => !g.album[id].seen);
+        if (!g.bankOnly && unseen.length && g.spins > 0 && rnd(7) === 0) {
+          g.spins++;
+          g.cur = { kind: "photo", photo: unseen[rnd(unseen.length)], votes: {} };
+          g.stage = "photo";
+          return true;
+        }
         if (g.bankOnly && rnd(2) === 0) { // solo : une fois sur deux, c'est un quiz de culture G
           g.stage = "idle";
           if (this.command({ t: "duel" })) { g.spins++; return true; }
@@ -574,7 +581,7 @@ export class Room extends DurableObject {
       case "music":
         g.music = !g.music; return true;
       case "next":
-        if (g.stage !== "reveal" && !(g.stage === "duel" && g.duel.step === "done")) return false;
+        if (g.stage !== "reveal" && g.stage !== "photo" && !(g.stage === "duel" && g.duel.step === "done")) return false;
         g.cur = null; g.duel = null; g.dj = null;
         g.stage = (g.free ? !left().length : this.best() >= g.target) ? "end" : "idle";
         if (g.stage === "idle") this.nextTurn();
@@ -712,7 +719,7 @@ export class Room extends DurableObject {
           : g.mode === "solo" ? Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
         score: this.best(), target: g.target,
         team: tm ? { i: g.players[pid].team, ...tm[g.players[pid].team], score: g.ts[g.players[pid].team] } : null,
-        pic: Object.values(g.album || {}).some((a) => a.by === pid),
+        pic: Object.values(g.album || {}).some((a) => a.by === pid), pics: Object.values(g.album || {}).filter((a) => a.by === pid).length,
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
         voted: g.cur?.votes[pid] ?? null,
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
@@ -721,7 +728,7 @@ export class Room extends DurableObject {
     }
     // le nom de l'auteur ne part jamais avant la révélation
     const cur = g.cur && {
-      id: g.cur.id || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null,
+      id: g.cur.id || null, photo: g.cur.photo || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null,
       result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length,
     };
     const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));

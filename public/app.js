@@ -229,6 +229,7 @@ function guest(code) {
     if (s.duel) body = duelPhone(s.duel, s.duel.side || "opp", s.duel.oppName);
     else if (s.stage === "vote" && s.myTurn) body = `<div class="card"><h2>🎯 À toi de faire le gage !</h2><p class="sub">${esc(s.text)}</p><p class="sub">Les autres votent.</p></div>`;
     else if (s.stage === "vote") body = `<div class="card"><h2>${esc(turnName(s))} fait le gage</h2><p class="sub">${esc(s.text)}</p><div class="row"><button class="${s.voted === true ? "on" : ""}" data-v="1">👍 Réussi</button><button class="hot ${s.voted === false ? "on" : ""}" data-v="0">👎 Raté</button></div></div>`;
+    else if (s.stage === "photo") body = `<div class="card"><h2>📸 Photo mystère !</h2><p class="sub">Regarde l'écran 👀</p></div>`;
     else if (s.stage === "end") body = `<div class="card"><h2>Partie terminée 🎉</h2><p class="sub">Regarde l'écran !</p></div>`;
     else if (s.anec && s.gage) body = `<div class="card done"><div class="bigico">🎉</div><h2>Tu as tout balancé !</h2><p class="sub">Ton souvenir et ton gage sont dans la roue.<br>Garde ton téléphone : tu voteras pour les gages.</p></div>`;
     else {
@@ -243,7 +244,7 @@ function guest(code) {
         <textarea id="txt" maxlength="240" placeholder="Écris ici…">${esc(draft)}</textarea>
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
-    if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pic ? "Photo envoyée ✅" : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic">${s.pic ? "Changer ma photo" : "Envoyer ma photo"}</button></div>`;
+    if (s.stage !== "end" && !s.duel) body += `<div class="card"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">Elle pourra passer en grand pendant la soirée.</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
     if (!embed && s.noscreen && s.stage !== "lobby" && s.me) return void location.replace(`/?p=${code}`);
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
@@ -363,6 +364,7 @@ function remote(code, role, key) {
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
       : duelPhone(s.duel, "x", s.duel.oppName) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : "");
     else if (wait) b = info("La roue s'arrête… 👀");
+    else if (s.stage === "photo") b = info("📸 Photo mystère !", "Regarde l'écran 👀") + (boss && c?.photo ? `<img class="phcard" src="${picUrl(code, key, c.photo)}" alt="">` : "") + (boss ? `<button id="next">Suite</button>` : "");
     else if (s.stage === "bonus") b = !boss ? info("🃏 JOKER !", "L'animateur choisit la suite.") : choosing ? chooser() : bank ? bankView() : `<div class="card"><h2>🃏 JOKER : à toi de choisir</h2><button data-b="gift">🎁 Cadeau : +2 points</button><button data-b="all">🙌 Gage collectif</button><button class="hot" id="chal">⚡ Duel buzzer</button><button class="alt" id="bank">✍️ Carte blanche / banque de gages</button></div>`;
     else if (!boss) b = info(s.stage === "vote" ? "🎯 À toi de faire le gage !" : s.stage === "guess" ? "Qui a écrit ça ? Dis-le à voix haute !" : "Regarde l'écran 👀", esc(c?.text));
     else if (s.stage === "vote") b = info("🎯 Gage de " + esc(s.author), esc(c.text)) + `<p class="sub">${c.votes} vote(s)</p><button id="close">Gage fini : résultat du vote</button><button class="alt" id="joker" ${s.joker ? "" : "disabled"}>🃏 ${s.joker ? "Joker (une seule fois)" : "Joker déjà utilisé"}</button>`;
@@ -602,7 +604,8 @@ function confetti() {
   })();
 }
 
-const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11];
+const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11], PHOTOS = [7, 15];
+let photoOn = false; // des photos à dévoiler : deux cases PHOTO sur la roue
 let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, kick = 0, disc = null, discKey = "", initial = "★";
 
 function dot(color) {
@@ -626,14 +629,15 @@ function buildDisc(evg) {
     [["#fffdf4", "#f1dfb5"], "#3a1d00"], [evg ? ["#d8ff6b", "#6fb300"] : ["#2f8fd8", "#08346b"], evg ? "#142400" : "#fff"],
   ];
   for (let i = 0; i < N; i++) {
-    const [[c1, c2], ink] = JOKERS.includes(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
+    const isPh = photoOn && PHOTOS.includes(i);
+    const [[c1, c2], ink] = isPh ? [["#ff9ec7", "#c2185b"], "#fff"] : JOKERS.includes(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
     const g = x.createRadialGradient(0, 0, 90, 0, 0, 432); g.addColorStop(0, c1); g.addColorStop(1, c2);
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
     x.fillStyle = ink; x.textAlign = "right"; x.font = '40px "Titre", sans-serif';
-    x.fillText(JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : quizMode ? "QUIZ" : noAnec ? "GAGE" : "SOUVENIR", 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : quizMode ? "🧠" : noAnec ? "🎯" : "💬", 388, 0);
+    x.fillText(isPh ? "PHOTO" : JOKERS.includes(i) ? "JOKER" : i % 2 ? "GAGE" : quizMode ? "QUIZ" : noAnec ? "GAGE" : "SOUVENIR", 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? "📸" : JOKERS.includes(i) ? "🃏" : i % 2 ? "🎯" : quizMode ? "🧠" : noAnec ? "🎯" : "💬", 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -651,7 +655,7 @@ function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv) return;
   const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
-  if (key + noAnec + quizMode !== discKey) { discKey = key + noAnec + quizMode; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  if (key + noAnec + quizMode + photoOn !== discKey) { discKey = key + noAnec + quizMode + photoOn; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
   const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
   x.save(); x.translate(500, 500);
@@ -737,7 +741,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]] }[S.cur?.kind] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; tick(); }
@@ -762,6 +766,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       <p>${s.count} invité(s) · ${s.total} surprise(s)</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
     else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? "Gage ou quiz : la roue décide !" : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?</p>`}`;
+    else if (s.stage === "photo") h = `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span><div class="card"><div class="quote">${esc(c.text)}</div></div><p>Votez sur vos téléphones : ${c.votes} vote(s)</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
@@ -799,7 +804,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     const id = p?.id || null;
     if (id === shownPic) return;
     shownPic = id; big.hidden = !p;
-    big.innerHTML = p ? `<img src="${picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}` : "";
+    if (p) { if (!S.slide) { fanfare(); confetti(); } big.classList.remove("rev"); void big.offsetWidth; big.classList.add("rev"); }
+    big.innerHTML = p ? `<img src="${picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}<span class="shutter">📸</span>` : "";
   };
   const photosTv = (m) => {
     const list = m.album || [], last = list[list.length - 1], sig = list.map((p) => p.id + !!p.seen).join();
@@ -867,7 +873,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   const announce = () => {
     const c = S?.cur;
     if (!c) return;
-    if (c.kind === "bonus") say("Joker ! L'animateur choisit la suite.");
+    if (c.kind === "photo") say("Une photo mystère !");
+    else if (c.kind === "bonus") say("Joker ! L'animateur choisit la suite.");
     else if (c.kind === "gage") say(`Gage ! ${c.text}`);
     else say(`Un souvenir ! ${c.text} . Mais qui a écrit ça ?`);
   };
@@ -894,13 +901,14 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel")) {
       const kind = m.cur?.kind || "quiz";
       if (kind === "anec") noAnec = false;
-      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : !JOKERS.includes(n) && n % 2 === (kind === "gage" ? 1 : 0)));
+      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : kind === "photo" ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && n % 2 === (kind === "gage" ? 1 : 0)));
       const i = cells[Math.floor(Math.random() * cells.length)];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
     }
     mix();
+    if (m.stage === "idle" || m.stage === "lobby") photoOn = !m.bankOnly && (m.album || []).some((p) => !p.seen);
     if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
