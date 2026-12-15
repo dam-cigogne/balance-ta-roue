@@ -329,10 +329,10 @@ function remote(code, role, key) {
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
   const xLink = () => `${location.origin}/?r=${code}&x=${S.xKey}`;
-  let aw = null; // roue en direct sur l'écran de l'animateur quand il n'y a pas de télé
+  let aw = null; // roue en direct sur l'écran de l'animateur
   const render = () => {
     const s = S, c = s.cur, boss = role === "a";
-    if (boss && s.noscreen) {
+    if (boss) { // la roue en direct, aussi quand il y a une télé : on la voit toujours depuis le téléphone animateur
       if (!aw) { aw = document.createElement("div"); aw.id = "awheel"; aw.innerHTML = `<iframe src="/?w=${code}&a=${key}" title="La roue"></iframe>`; document.body.append(aw); }
       document.body.classList.toggle("awheel-on", !["lobby", "idle", "end"].includes(s.stage) || aw.dataset.keep === "1");
     }

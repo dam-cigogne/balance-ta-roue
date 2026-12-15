@@ -1,6 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "1.6";
+const APP_VERSION = "1.7";
 const CHANGELOG = [
+  { v: "1.7", d: "15/12/2026", t: "Roue toujours visible chez l'animateur", n: [
+    "La roue en direct s'affiche sur le téléphone de l'animateur, avec ou sans télé" ] },
   { v: "1.6", d: "15/12/2026", t: "Consignes plus claires pour les invités", n: [
     "Souvenir : une anecdote croustillante sur la rencontre ou un souvenir commun, sans trop en dire et sans se nommer",
     "Gage : faisable dès aujourd'hui pendant la soirée, drôle mais correct",
