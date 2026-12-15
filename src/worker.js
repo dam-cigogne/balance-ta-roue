@@ -59,7 +59,7 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face") {
+    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -140,6 +140,11 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/photo") return this.photo(req, url);
     if (url.pathname === "/api/face") return this.face(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
+    if (url.pathname === "/api/catalog") { // liste complète des gages et quiz (réponses comprises) : animateur uniquement
+      const g = this.g, key = url.searchParams.get("key");
+      if (!g || !key || key !== g.aKey) return json({ error: "refusé" }, 403);
+      return json({ gages: globalThis.GAGES, quiz: BANK });
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({});

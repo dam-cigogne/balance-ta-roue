@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "1.8";
+const APP_VERSION = "1.9";
 const CHANGELOG = [
+  { v: "1.9", d: "15/12/2026", t: "Liste des gages et quiz", n: [
+    "Liste complète des gages et des quiz (avec réponses) pour l'animateur, avec recherche",
+    "Réservée à l'animateur : les invités n'y ont pas accès" ] },
   { v: "1.8", d: "15/12/2026", t: "Écran plus lisible", n: [
     "Le bouton photo ne cache plus le texte sur les téléphones et les écrans en portrait" ] },
   { v: "1.7", d: "15/12/2026", t: "Roue toujours visible chez l'animateur", n: [

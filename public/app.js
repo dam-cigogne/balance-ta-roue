@@ -323,7 +323,7 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let photos = false, linkOpen = false;
+  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "";
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
@@ -381,12 +381,26 @@ function remote(code, role, key) {
       ? `<div class="card"><h2>⏸ Pause</h2>${pauseClock(s.pause)}<p class="sub">Le décompte est sur l'écran. Les photos et la musique restent disponibles.</p><button id="resume">▶ Reprendre le jeu</button><button class="alt" id="more">+ 5 minutes</button></div>`
       : `<div class="card"><h2>⏸ Pause</h2>${pauseClock(s.pause)}</div>`;
     else if (boss && s.mode === "anniv" && ["idle", "reveal"].includes(s.stage) && !choosing && !bank) b += `<div class="card"><h2>⏸ Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>`;
-    if (boss && photos) b = albView();
+    const catHtml = () => {
+      if (!catData) return `<div class="card"><h2>📚 Gages et quiz</h2><p class="sub">Chargement…</p><button class="alt" id="closecat">Retour</button></div>`;
+      const q = catQ.trim().toLowerCase(), has = (t) => !q || t.toLowerCase().includes(q);
+      const nG = Object.values(catData.gages).flat().length, nQ = Object.values(catData.quiz).flat().length;
+      const list = catTab === "g"
+        ? Object.entries(catData.gages).map(([k, a]) => [k, a.filter(has).map((t) => `<li>${esc(t)}</li>`)])
+        : Object.entries(catData.quiz).map(([k, a]) => [CATS[k] || k, a.filter((r) => has(r.join(" "))).map((r) => `<li>${esc(r[0])}<br><b>✅ ${esc(r[1])}</b> <small>· ${r.slice(2).map(esc).join(" · ")}</small></li>`)]);
+      return `<div class="card catlist"><h2>📚 Gages et quiz de l'appli</h2><p class="sub">Réservé à l'animateur · ${nG} gages · ${nQ} questions</p>
+        <div class="row"><button class="alt ${catTab === "g" ? "on" : ""}" data-ct="g">🎯 Gages</button><button class="alt ${catTab === "q" ? "on" : ""}" data-ct="q">🧠 Quiz</button></div>
+        <input id="catq" placeholder="🔎 Chercher" value="${esc(catQ)}">
+        ${list.filter(([, l]) => l.length).map(([k, l]) => `<h3>${esc(k)} <small>(${l.length})</small></h3><ol>${l.join("")}</ol>`).join("") || `<p class="sub">Rien trouvé</p>`}
+        <button class="alt" id="closecat">Retour au jeu</button></div>`;
+    };
+    if (boss && catView) b = catHtml();
+    else if (boss && photos) b = albView();
     else if (boss && dj) b = djView();
     else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
     const typing = document.activeElement?.id === "search";
-    const menu = boss && !photos && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
-      ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
+    const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
+      ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${gauge(s)}<p class="sub">${GROUP(s) ? "Objectif" : `${s.score} /`} ${s.target} points</p>${b}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
@@ -442,6 +456,13 @@ function remote(code, role, key) {
       }
       ov.hidden = false;
     });
+    on("#opencat", async () => {
+      catView = true; render(); scrollTo(0, 0);
+      if (!catData) { try { catData = await (await fetch(`/api/catalog?r=${code}&key=${key}`)).json(); if (catData.error) { catData = null; catView = false; alert("Réservé à l'animateur."); } } catch { catView = false; } render(); }
+    });
+    on("#closecat", () => { catView = false; render(); });
+    on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
+    { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; render(); });
     on("#addpics", () => pick.click());

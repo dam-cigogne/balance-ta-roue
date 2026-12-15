@@ -296,3 +296,5 @@ body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
 /* le bouton photo ne cache plus le texte : absent sur les téléphones spectateurs, petit et en haut en portrait */
 body.viewer .tvfab{display:none}
 @media (orientation:portrait){.tvfab{top:10px;bottom:auto;right:10px;width:9vw;height:9vw;min-width:44px;min-height:44px;font-size:3.4vw;border-radius:12px;opacity:.85}.tvfab b{font-size:1.6vh;top:-8px;left:-8px}}
+
+.catlist{text-align:left}.catlist h3{margin:14px 0 4px}.catlist ol{margin:0;padding-left:22px;font-size:.92em}.catlist li{margin:6px 0}.catlist small{opacity:.7}
