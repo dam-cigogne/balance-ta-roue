@@ -341,3 +341,7 @@ body.lobbyon .lobbylogo{display:block;width:100%;max-width:100%;max-height:80vh;
 body.lobbyon .lobbylogo{max-height:92vh;transform-origin:center}
 .curtain .logo.big{width:min(94vw,64vh);height:auto;border-radius:22%;object-fit:cover}
 body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;border-radius:22%;object-fit:cover}
+@media (orientation:portrait){
+  body.lobbyon .lobbylogo{width:auto;height:auto;max-height:30vh;max-width:62vw;aspect-ratio:1}
+  body.lobbyon .stage{min-height:0;height:auto}
+}
