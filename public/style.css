@@ -356,3 +356,11 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .hintbox{font-family:'Lilita One',system-ui,sans-serif;font-size:1.8rem;letter-spacing:.12em;text-align:center;margin:10px 0;padding:12px;border-radius:14px;background:#ffffff14;color:#ffd35a}
 .mimetimer.sm{font-size:2rem;text-align:center;margin:4px 0}
 .mimetimer.hot{color:#ff6b5a;animation:logopulse 1s ease-in-out infinite}
+.rules{position:fixed;inset:0;z-index:60;background:#000c;display:flex;align-items:center;justify-content:center;padding:3vh 3vw;animation:fadein .4s}
+.rbox{max-width:1100px;width:100%;background:linear-gradient(#0d2347,#06122b);border:3px solid #f5c542;border-radius:28px;padding:3vh 3vw;box-shadow:0 0 60px #f5c54255}
+.rbox h1{margin:0 0 1.5vh;font-size:clamp(1.8rem,5vh,3.4rem)}
+.rgoal{font-size:clamp(1.1rem,3vh,1.9rem);margin:0 0 1.5vh}
+.rrow{display:flex;flex-direction:column;gap:.4vh;margin:1.4vh 0;font-size:clamp(1rem,2.6vh,1.7rem)}
+.rrow>b{color:#ffd35a;font-size:1.1em}
+.pos{color:#5ee08a}.neg{color:#ff7b6b}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
