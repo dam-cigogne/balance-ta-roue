@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.7";
+const APP_VERSION = "2.4.8";
 const CHANGELOG = [
+  { v: "2.4.8", d: "15/12/2026", t: "Le son de l'écran, enfin visible", n: [
+    "Le téléphone animateur indique si le son de la télé est activé (✅) ou pas encore (🔇)",
+    "Sur la télé, n'importe quelle touche de la télécommande débloque le son ; si le navigateur l'autorise déjà, il s'active tout seul",
+  ] },
   { v: "2.4.7", d: "15/12/2026", t: "Roue et annonce bien synchronisées", n: [
     "Après STOP, « Mime ! » / « Quiz ! », la voix et le chrono ne démarrent qu'une fois la roue vraiment arrêtée sur la case (buzz et réponses bloqués pendant le freinage)",
     "La roue en direct de l'écran animateur se recharge toute seule si elle décroche de la partie",

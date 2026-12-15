@@ -551,7 +551,7 @@ function remote(code, role, key) {
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
-const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p><div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
+const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
@@ -1048,7 +1048,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/logo.png" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/logo.png" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button><p class="sub" style="margin-top:2vh;font-size:2.4vh">Appuie sur OK (télécommande) ou touche l'écran pour activer le son</p></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
@@ -1061,8 +1061,17 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     app.querySelector(".curtain")?.remove();
     document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
+    if (!viewer) send({ t: "audio", on: true });
   };
   app.querySelector("#show").onclick = startShow;
+  if (!viewer) {
+    const report = () => send({ t: "audio", on: started });
+    setInterval(report, 8000); setTimeout(report, 1500);
+    document.addEventListener("keydown", () => startShow(), { once: true }); // n'importe quelle touche de la télécommande
+    window.__autoSound = () => { // si le navigateur autorise déjà le son (appli Android, site déjà utilisé), pas besoin d'appui
+      try { const t = new AudioContext(); t.resume().then(() => { if (t.state === "running" && !started) startShow().then(report); t.close?.(); }).catch(() => {}); } catch {}
+    };
+  }
   window.__curtainCheck = (stage) => { // la partie démarre alors que le rideau est encore là : on l'enlève, le son s'active au premier appui
     const cur = app.querySelector(".curtain");
     if (cur && stage !== "lobby" && !started) {
@@ -1269,6 +1278,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
     window.__curtainCheck?.(m.stage);
+    if (!old) window.__autoSound?.();
     quizMode = !!m.bankOnly;
     if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
