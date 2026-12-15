@@ -142,7 +142,7 @@ function home() {
       <div class="row"><button class="alt" data-m="teams">👥 Équipes</button><button class="alt" data-m="solo">🙋 Solo (chacun pour soi)</button></div>
       <select id="nt" hidden><option value="2">2 équipes : rouge et bleue</option><option value="3">3 équipes</option><option value="4">4 équipes</option></select>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
-      <label class="file">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
+      <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button></div>
@@ -153,6 +153,7 @@ function home() {
     app.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b));
     const grp = mode === "teams" || mode === "solo";
     app.querySelector("#nt").hidden = mode !== "teams";
+    app.querySelector("#photolbl").hidden = grp;
     app.querySelector("#name").placeholder = grp ? "Nom de la soirée (facultatif)" : "Prénom de la personne fêtée";
     app.querySelector("#name").value = "";
   });
@@ -177,7 +178,7 @@ function home() {
       const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mode, name, teams: app.querySelector("#nt").value, target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
       if (!r.code) throw 0;
       store.set("btr-tv-" + r.code, r.tvKey);
-      const file = app.querySelector("#photo").files[0];
+      const file = (mode === "teams" || mode === "solo" ? null : app.querySelector("#photo").files[0]);
       if (file) await sendPhoto(r.code, r.tvKey, file);
       location.href = `/?tv=${r.code}`;
     } catch { btn.disabled = false; btn.textContent = "Erreur, réessayer"; }
