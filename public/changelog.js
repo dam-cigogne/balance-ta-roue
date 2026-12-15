@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4";
+const APP_VERSION = "2.4.1";
 const CHANGELOG = [
+  { v: "2.4.1", d: "15/12/2026", t: "Écran en attente plus fiable", n: [
+    "L'appli Android (APK) s'ouvre directement sur « Écran prêt » : plus besoin de passer par l'accueil sur la télé",
+    "Connecter l'écran : le message (⏳ / ✅ / ❌) reste affiché et la télé vérifie la connexion sans cache",
+  ] },
   { v: "2.4", d: "15/12/2026", t: "Salon entre amis : mime et programme au choix", n: [
     "Solo et Équipes : tu choisis ce qu'on joue (🎯 gages, ❓ quiz, 🎭 mime), avant le départ et pendant la partie",
     "Quiz solo / équipes ouvert à tous : tout le monde buzze, le plus rapide répond, s'il se trompe (−1 pt) le buzz se rouvre pour les autres",

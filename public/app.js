@@ -507,7 +507,7 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
 function remote(code, role, key) {
-  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "";
+  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
@@ -534,7 +534,7 @@ function remote(code, role, key) {
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
-    const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub"></p></div>`;
+    const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
@@ -722,9 +722,11 @@ function remote(code, role, key) {
     });
     on("#pairgo", async () => {
       const c = app.querySelector("#paircode").value.replace(/\D/g, "");
-      if (c.length !== 4) return;
+      const say = (t) => { pairMsg = t; const m = app.querySelector("#pairmsg"); if (m) m.textContent = t; };
+      if (c.length !== 4) return say("❌ Tape les 4 chiffres affichés sur l'écran");
+      say("⏳ Connexion…");
       const err = await pairSend(c, { url: `/?r=${code}&a=${key}` });
-      app.querySelector("#pairmsg").textContent = err ? "❌ " + err : "✅ Écran connecté !";
+      say(err ? "❌ " + err : "✅ Écran connecté ! La télé va s'allumer.");
     });
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
@@ -1349,6 +1351,7 @@ else if (Q.get("r")) guest(code);
 else if (Q.get("wait")) waitPage();
 else if (Q.get("pair")) pairPage(Q.get("pair"));
 else if (Q.get("print")) printPage(Q.get("print").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5));
+else if (window.AndroidTTS && !Q.get("home")) waitPage();
 else if (/\bAFT[A-Z0-9]+\b|Android TV|SMART-TV|BRAVIA|TV Build/i.test(navigator.userAgent) && !Q.get("home")) waitPage();
 else { home(); versionStart(); }
 
@@ -1378,9 +1381,9 @@ async function waitPage() {
   app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p><button class="alt" onclick="location.href='/?home=1'">Accueil</button></div>`;
   const poll = async () => {
     try {
-      const r = await (await fetch("/api/pairget?c=" + c)).json();
+      const r = await (await fetch("/api/pairget?c=" + c + "&t=" + Date.now(), { cache: "no-store" })).json();
       if (r.gone) return location.reload();
-      if (r.tvKey) { store.set("btr-tv-" + r.code, r.tvKey); return (location.href = `/?tv=${r.code}`); }
+      if (r.tvKey) { store.set("btr-tv-" + r.code, r.tvKey); const h = app.querySelector("h1"); if (h) h.textContent = "✅ Connecté !"; return (location.href = `/?tv=${r.code}`); }
     } catch {}
     setTimeout(poll, 2000);
   };
