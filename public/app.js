@@ -389,7 +389,7 @@ function guest(code) {
     if (asked) return; asked = true;
     app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><p class="sub">${mode === "teams" || mode === "solo" ? "Personne ne saura que c'est toi… sauf s'il est démasqué." : `${esc(name)} ne saura pas que c'est toi… sauf s'il devine.`}</p>
       <div class="card"><input id="f" maxlength="20" placeholder="Prénom" value="${esc(who.first)}"><input id="l" maxlength="20" placeholder="Nom" value="${esc(who.last)}">
-      ${teams ? `<p class="sub">Choisis ton équipe</p><div class="row">${teams.map((t, i) => `<button class="alt" style="--c:${t.color}" data-pt="${i}">${t.ico} ${t.name}</button>`).join("")}</div>` : ""}<button id="in">J'entre dans la partie</button></div></div>`;
+      ${teams ? `<p class="sub">Choisis ton équipe</p><div class="row">${teams.map((t, i) => `<button class="alt" style="--c:${t.color}" data-pt="${i}">${t.ico} ${t.name}</button>`).join("")}</div>` : ""}<button id="in">J'entre dans la partie</button><p class="sub">📌 Retiens bien ton prénom et ton nom : le jour J, rescanne ce QR (ou rouvre ce lien) et remets exactement les mêmes pour retrouver ta fiche.</p></div></div>`;
     on("[data-pt]", (b) => { pickedTeam = +b.dataset.pt; app.querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b)); });
     on("#in", () => {
       who.first = app.querySelector("#f").value.trim(); who.last = app.querySelector("#l").value.trim();
@@ -407,7 +407,7 @@ function guest(code) {
       on("#notme", () => { asked = false; who.last = ""; form(...nn); });
       return;
     }
-    if (m.t === "added") { draft = ""; flash = "✅ C'est dans la roue !"; return render(); }
+    if (m.t === "added") { draft = ""; flash = "✅ C'est dans la roue ! Le jour J : rescanne le QR et remets le même prénom et nom pour retrouver ta fiche."; return render(); }
     if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; if (m.duel?.step === "buzz") navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
   });
 }
@@ -695,7 +695,7 @@ function remote(code, role, key) {
     on("#del", () => confirm("Effacer la partie, les noms et les souvenirs ? Impossible de revenir en arrière.") && send({ t: "delete" }));
     on("#qrprint", () => (location.href = `/?print=${code}&n=${encodeURIComponent(titleOf(S))}`));
     on("#share", async () => {
-      const url = `${location.origin}/?r=${code}`, text = `${titleOf(S)} : écris ton souvenir et ton gage en secret !`;
+      const url = `${location.origin}/?r=${code}`, text = `${titleOf(S)} : écris ton souvenir et ton gage en secret ! Le jour J, rouvre ce lien et remets exactement le même prénom et nom pour retrouver ta fiche.`;
       try {
         if (navigator.share) await navigator.share({ text, url });
         else { await navigator.clipboard.writeText(`${text} ${url}`); alert("Lien copié"); }
