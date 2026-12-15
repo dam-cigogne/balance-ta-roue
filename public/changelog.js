@@ -1,6 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.2";
+const APP_VERSION = "2.3";
 const CHANGELOG = [
+  { v: "2.3", d: "15/12/2026", t: "Logo géant avant le départ", n: [
+    "Avant le démarrage, le logo s'affiche en très grand sur la télé et pulse doucement : la roue reste une surprise" ] },
   { v: "2.2", d: "15/12/2026", t: "Consigne IA toute prête", n: [
     "La consigne pour l'IA est complète dans l'appli : un bouton la copie, ou tu la lis et la sélectionnes toi-même" ] },
   { v: "2.1", d: "15/12/2026", t: "Tes gages et tes quiz", n: [

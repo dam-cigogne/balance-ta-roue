@@ -889,7 +889,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/logo.png" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = "/");
@@ -949,6 +949,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
+    document.body.classList.toggle("lobbyon", s.stage === "lobby"); // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
     else if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
     else if (s.stage === "lobby") h = `<h2>Scanne et balance !</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>

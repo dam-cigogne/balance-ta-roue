@@ -328,3 +328,16 @@ body.wonly #wheel{width:min(66dvh,88vw);height:min(66dvh,88vw)}
 .catlist li{list-style-position:outside}.catlist .ca{display:flex;gap:6px;margin-top:4px}.catlist .alt.sm{padding:4px 10px;font-size:.8rem;margin:0}
 .impbox{display:flex;flex-direction:column;gap:8px;margin:10px 0;padding:10px;border:1px dashed var(--gold,#ffd35c);border-radius:14px}.impbox textarea{width:100%}
 .impbox .file input{display:none}
+
+/* avant le départ : logo géant qui pulse (la roue reste une surprise) */
+.lobbylogo{display:none}
+body.lobbyon .stage #wheel{display:none}
+body.lobbyon .stage{display:flex;align-items:center;justify-content:center}
+body.lobbyon .lobbylogo{display:block;width:100%;max-width:100%;max-height:80vh;object-fit:contain;border-radius:12%;box-shadow:0 10px 50px #000a;animation:logopulse 3.2s ease-in-out infinite}
+@keyframes logopulse{0%,100%{transform:scale(.97);filter:drop-shadow(0 0 10px #ffd35c55)}50%{transform:scale(1.03);filter:drop-shadow(0 0 38px #ffd35cbb)}}
+.curtain .logo.big{height:auto;width:min(92vw,78vh);max-width:none;max-height:76vh;animation:logopulse 3.2s ease-in-out infinite}
+.curtain .logo.big,body.lobbyon .lobbylogo{box-shadow:none;border-radius:0;background:none}
+.curtain .logo.big{width:min(118vw,92vh);max-height:none}
+body.lobbyon .lobbylogo{max-height:92vh;transform-origin:center}
+.curtain .logo.big{width:min(94vw,64vh);height:auto;border-radius:22%;object-fit:cover}
+body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;border-radius:22%;object-fit:cover}
