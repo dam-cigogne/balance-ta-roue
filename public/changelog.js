@@ -1,6 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 const CHANGELOG = [
+  { v: "1.8", d: "15/12/2026", t: "Écran plus lisible", n: [
+    "Le bouton photo ne cache plus le texte sur les téléphones et les écrans en portrait" ] },
   { v: "1.7", d: "15/12/2026", t: "Roue toujours visible chez l'animateur", n: [
     "La roue en direct s'affiche sur le téléphone de l'animateur, avec ou sans télé" ] },
   { v: "1.6", d: "15/12/2026", t: "Consignes plus claires pour les invités", n: [

@@ -292,3 +292,7 @@ body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
 .newslist ul{margin:0;padding-left:18px;font-size:.92em}
 .updbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:310;background:#1d7a4a;color:#fff;border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:800;box-shadow:0 4px 18px #0009}
 .updbar button{margin:0;padding:6px 12px;font-size:.9em}.updbar .x{background:transparent;color:#fff;border:0}
+
+/* le bouton photo ne cache plus le texte : absent sur les téléphones spectateurs, petit et en haut en portrait */
+body.viewer .tvfab{display:none}
+@media (orientation:portrait){.tvfab{top:10px;bottom:auto;right:10px;width:9vw;height:9vw;min-width:44px;min-height:44px;font-size:3.4vw;border-radius:12px;opacity:.85}.tvfab b{font-size:1.6vh;top:-8px;left:-8px}}
