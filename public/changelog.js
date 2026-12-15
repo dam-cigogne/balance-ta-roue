@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.1";
+const APP_VERSION = "2.4.2";
 const CHANGELOG = [
+  { v: "2.4.2", d: "15/12/2026", t: "Son avant le départ et mode test", n: [
+    "Salon d'attente : carte « 🔊 Son de l'écran » (musique d'ambiance en option, volume, bouton 🔔 Tester le son qui joue une fanfare sur l'écran)",
+    "Mode test : le faux joueur dont c'est le tour arrête la roue tout seul (plus de blocage sur STOP)",
+    "Mode test : si tu joues aussi, les faux joueurs te laissent le temps de buzzer au quiz",
+    "Le bouton STOP n'est plus caché par le bouton « Je joue aussi »",
+  ] },
   { v: "2.4.1", d: "15/12/2026", t: "Écran en attente plus fiable", n: [
     "L'appli Android (APK) s'ouvre directement sur « Écran prêt » : plus besoin de passer par l'accueil sur la télé",
     "Connecter l'écran : le message (⏳ / ✅ / ❌) reste affiché et la télé vérifie la connexion sans cache",

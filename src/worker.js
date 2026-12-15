@@ -760,6 +760,8 @@ export class Room extends DurableObject {
         g.mute = !g.mute; return true;
       case "music":
         g.music = !g.music; return true;
+      case "soundtest": // l'écran joue une fanfare pour vérifier le son
+        g.testN = (g.testN || 0) + 1; return true;
       case "next":
         if (g.stage !== "reveal" && g.stage !== "photo" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
         g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.dj = null;
@@ -868,13 +870,18 @@ export class Room extends DurableObject {
         return true;
       });
     }
+    if (g.stage === "spinning" && g.turn && g.players[g.turn.pid]?.bot && !g.botSpin) { // le faux joueur dont c'est le tour arrête la roue
+      g.botSpin = true;
+      later(2500 + rnd(2500), () => { g.botSpin = false; return g.stage === "spinning" && this.command({ t: "stop" }); });
+    }
+    const humans = Object.values(g.players).some((p) => !p.bot); // si un vrai joueur participe, les faux lui laissent le temps de buzzer
     const qz = g.quiz;
     if (g.stage === "quiz" && qz && !qz.botBusy) {
       if (qz.step === "buzz") {
         const bots = Object.keys(g.players).filter((id) => g.players[id].bot && !qz.tried.includes(id));
         if (bots.length) {
           qz.botBusy = true;
-          later(2000 + rnd(5000), () => { qz.botBusy = false; return g.quiz === qz && qz.step === "buzz" && this.quizAction(bots[rnd(bots.length)], { t: "buzz" }); });
+          later(humans ? 9000 + rnd(9000) : 2000 + rnd(5000), () => { qz.botBusy = false; return g.quiz === qz && qz.step === "buzz" && this.quizAction(bots[rnd(bots.length)], { t: "buzz" }); });
         }
       } else if (qz.step === "answer" && g.players[qz.who]?.bot) {
         qz.botBusy = true;
@@ -975,7 +982,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.target = g.target;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.target = g.target;
     let mime = null;
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";

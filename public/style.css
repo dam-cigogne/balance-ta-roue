@@ -364,3 +364,5 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .rrow>b{color:#ffd35a;font-size:1.1em}
 .pos{color:#5ee08a}.neg{color:#ff7b6b}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
+
+.phone:has(.playfab){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
