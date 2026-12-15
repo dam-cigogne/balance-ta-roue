@@ -374,6 +374,7 @@ function remote(code, role, key) {
     }
     const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
     app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
+    if (role === "a") app.querySelector(".phone").insertAdjacentHTML("beforeend", `<button class="playfab" id="playme">🙋 Je joue aussi</button>`);
     if (menu) app.querySelector("#share").closest(".card").insertAdjacentHTML("beforebegin", `<div class="card"><h2>📺 Écran rétro ou PC</h2><p class="sub">Sur cet écran, ouvre le jeu, puis « Afficher une partie ici » :</p><p>Partie <b class="big-code">${code}</b><br>Code écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">📤 Envoyer l'adresse du jeu et de l'appli</button></div>`);
     on("#apk", async () => {
       const text = `Jeu (PC) : ${location.origin}\nAppli Android (rétro, avec Downloader) : ${location.origin}/apk`;
@@ -390,6 +391,16 @@ function remote(code, role, key) {
       try { await navigator.share({ title: "Balance ta Roue", text: "Rejoins la partie !", url: u }); } catch { try { await navigator.clipboard.writeText(u); } catch {} }
     });
     on("#shuffle", () => send({ t: "shuffle" }));
+    on("#playme", () => { // l'animateur joue aussi : son écran joueur s'ouvre par-dessus, sans quitter la partie
+      let ov = document.getElementById("playov");
+      if (!ov) {
+        ov = document.createElement("div"); ov.id = "playov";
+        ov.innerHTML = `<button id="playback">← Animateur</button><iframe src="/?r=${code}" title="Mon écran joueur"></iframe>`;
+        document.body.append(ov);
+        ov.querySelector("#playback").onclick = () => (ov.hidden = true);
+      }
+      ov.hidden = false;
+    });
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; render(); });
     on("#addpics", () => pick.click());
