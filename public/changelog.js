@@ -1,0 +1,30 @@
+/* Numéro de version et historique : à mettre à jour à chaque publication */
+const APP_VERSION = "1.5";
+const CHANGELOG = [
+  { v: "1.5", d: "15/12/2026", t: "Mises à jour visibles", n: [
+    "Numéro de version et historique des nouveautés à l'ouverture",
+    "Bouton « Mettre à jour » pour recharger la dernière version à la main",
+    "Bouton « Voir le lien » de la page invité pour l'animateur" ] },
+  { v: "1.4", d: "15/12/2026", t: "Duel, photos et scores", n: [
+    "Duel buzzer en Solo/Équipes : le plus rapide répond, une erreur coûte 1 point et l'autre peut répondre",
+    "Nouveau visuel des scores : barre de progression, couronne du leader, tour en cours",
+    "Case PHOTO sur la roue : une photo se dévoile toute seule avec une animation",
+    "3 photos par invité, photos déjà montrées grisées chez l'animateur",
+    "Bouton « Démarrer le jeu »" ] },
+  { v: "1.3", d: "15/12/2026", t: "Trois concepts de jeu", n: [
+    "Anniversaire / EVG : souvenirs et gages des invités, la personne fêtée gagne ou perd les points",
+    "Équipes : gages et quiz de l'appli, quiz équipe contre équipe",
+    "Solo : chacun pour sa peau, gages et quiz de l'appli",
+    "Roue visible en direct sur l'écran de l'animateur quand il n'y a pas de télé" ] },
+  { v: "1.2", d: "15/12/2026", t: "Sans télé et mode test", n: [
+    "Écran de la partie sur le téléphone des joueurs, animateur qui pilote depuis son téléphone",
+    "Mode test avec faux joueurs, « Je joue aussi » pour l'animateur",
+    "Affichage adapté à l'iPad ou à la télé en portrait" ] },
+  { v: "1.1", d: "15/12/2026", t: "Équipes, Solo et logo", n: [
+    "Modes Équipes (2 à 4) et Solo avec photo du joueur au centre de la roue",
+    "Nouveau logo bleu nuit, icônes de l'appli" ] },
+  { v: "1.0", d: "2026", t: "Le jeu de base", n: [
+    "Roue, souvenirs et gages des invités, joker, jauge de champagne",
+    "Quiz et duel buzzer, musique de fête, voix et sons, album photos",
+    "Cartes QR à imprimer, parties sauvegardées" ] },
+];

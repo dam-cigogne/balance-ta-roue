@@ -165,7 +165,8 @@ function home() {
       <button id="go">Lancer sur cet écran</button>
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
-    <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div></div>`;
+    <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div>${verHtml()}</div>`;
+  bindVer();
   app.querySelector("#modeinfo").textContent = MODE_INFO.anniv;
   on("[data-m]", (b) => {
     mode = b.dataset.m; document.body.dataset.theme = mode;
@@ -355,7 +356,7 @@ function remote(code, role, key) {
     let b = "";
     if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button><button class="alt" id="seeg">🔗 Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">👀 Ouvrir la page invité</button><button class="alt" id="copyg">📋 Copier</button></div></div></div><div class="card"><h2>🧪 Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
+      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button>${verHtml()}<button class="alt" id="seeg">🔗 Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">👀 Ouvrir la page invité</button><button class="alt" id="copyg">📋 Copier</button></div></div></div><div class="card"><h2>🧪 Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
       : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
@@ -420,6 +421,7 @@ function remote(code, role, key) {
       const u = `${location.origin}/?r=${code}`;
       try { await navigator.share({ title: "Balance ta Roue", text: "Rejoins la partie !", url: u }); } catch { try { await navigator.clipboard.writeText(u); } catch {} }
     });
+    bindVer();
     on("#seeg", () => {
       linkOpen = !linkOpen;
       document.getElementById("linkbox").hidden = !linkOpen;
@@ -967,12 +969,56 @@ function printPage(code) {
   render();
 }
 
+/* ---------- versions : nouveautés à l'ouverture, mise à jour manuelle ---------- */
+const verHtml = () => `<div class="ver"><button class="alt" id="news">📋 Nouveautés · v${APP_VERSION}</button><button class="alt" id="upd">🔄 Mettre à jour</button><p class="sub" id="updmsg"></p></div>`;
+function newsModal() {
+  document.getElementById("newsov")?.remove();
+  const ov = Object.assign(document.createElement("div"), { id: "newsov", className: "newsov" });
+  ov.innerHTML = `<div class="newsbox"><h2>🆕 Nouveautés</h2><p class="sub">Version ${APP_VERSION}</p><div class="newslist">${CHANGELOG.map((c, i) => `<section class="${i ? "" : "cur"}"><h3><span class="vno">v${c.v}</span> ${c.t} ${i ? "" : '<em>NOUVEAU</em>'}<small>${c.d}</small></h3><ul>${c.n.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></section>`).join("")}</div><button id="newsok">OK, c'est parti !</button></div>`;
+  document.body.append(ov);
+  ov.querySelector("#newsok").onclick = () => { try { localStorage.setItem("btr-ver", APP_VERSION); } catch {} ov.remove(); };
+}
+async function latestVersion() {
+  const t = await (await fetch(`/changelog.js?_=${Date.now()}`, { cache: "no-store" })).text();
+  return /APP_VERSION\s*=\s*"([^"]+)"/.exec(t)?.[1] || null;
+}
+async function reloadFresh() {
+  try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  try { for (const r of (await navigator.serviceWorker?.getRegistrations?.()) || []) await r.unregister(); } catch {}
+  location.reload();
+}
+async function checkUpdate(manual) {
+  const msg = document.getElementById("updmsg");
+  if (manual && msg) msg.textContent = "Recherche en cours…";
+  try {
+    const v = await latestVersion();
+    if (v && v !== APP_VERSION) {
+      document.getElementById("updbar")?.remove();
+      const b = Object.assign(document.createElement("div"), { id: "updbar", className: "updbar" });
+      b.innerHTML = `🆕 Nouvelle version ${esc(v)} disponible <button id="updgo">Mettre à jour</button><button class="x" id="updx">✕</button>`;
+      document.body.append(b);
+      b.querySelector("#updgo").onclick = reloadFresh;
+      b.querySelector("#updx").onclick = () => b.remove();
+      if (manual && msg) msg.textContent = `Version ${v} disponible (tu as la ${APP_VERSION}).`;
+    } else if (manual && msg) msg.textContent = `✅ Tu as la dernière version (v${APP_VERSION}).`;
+  } catch { if (manual && msg) msg.textContent = "Impossible de vérifier (pas de connexion ?)."; }
+}
+function bindVer() {
+  on("#news", newsModal);
+  on("#upd", async () => { await checkUpdate(true); });
+}
+function versionStart() { // à l'ouverture : nouveautés une fois par version, puis vérification discrète
+  let seen = null; try { seen = localStorage.getItem("btr-ver"); } catch {}
+  if (seen !== APP_VERSION) newsModal();
+  checkUpdate(false);
+}
+
 const code = (Q.get("tv") || Q.get("r") || Q.get("p") || Q.get("w") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
 else if (Q.get("p")) player(code);
 else if (Q.get("w")) tv(code, app, Q.get("a"));
-else if (Q.get("r") && Q.get("a")) remote(code, "a", Q.get("a"));
+else if (Q.get("r") && Q.get("a")) { remote(code, "a", Q.get("a")); versionStart(); }
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));
 else if (Q.get("r")) guest(code);
 else if (Q.get("print")) printPage(Q.get("print").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5));
-else home();
+else { home(); versionStart(); }

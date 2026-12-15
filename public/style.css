@@ -275,3 +275,20 @@ body.awheel-on #awheel iframe{width:100%;height:100%;border:0}
 @keyframes capin{from{transform:translateY(6vh);opacity:0}to{transform:none;opacity:1}}
 @keyframes shut{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}60%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
 .phcard{width:100%;max-height:50vh;object-fit:contain;border-radius:16px;animation:photoflip 1.3s cubic-bezier(.2,.9,.2,1)}
+
+/* versions : historique, mise à jour manuelle */
+.ver{display:flex;flex-direction:column;gap:8px;align-items:stretch;margin:14px 0 6px;text-align:center}
+.ver .sub{margin:0;min-height:1.2em}
+.newsov{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:14px}
+.newsbox{width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;gap:8px;background:#0b1a33;border:2px solid var(--gold,#ffd35c);border-radius:22px;padding:18px;box-shadow:0 0 40px #0008;text-align:left}
+.newsbox h2{margin:0;text-align:center}.newsbox>.sub{text-align:center;margin:0}
+.newslist{overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:4px}
+.newslist section{border-left:4px solid var(--line,#3a4d73);padding-left:10px;opacity:.8}
+.newslist section.cur{border-color:var(--gold,#ffd35c);opacity:1}
+.newslist h3{margin:0 0 4px;font-size:1.05em;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.newslist h3 small{margin-left:auto;font-weight:500;opacity:.7}
+.newslist .vno{background:var(--gold,#ffd35c);color:#1a1200;border-radius:10px;padding:1px 8px;font-family:Titre}
+.newslist em{font-style:normal;font-size:.7em;background:#2fd68f;color:#04301f;border-radius:8px;padding:2px 6px;font-weight:800}
+.newslist ul{margin:0;padding-left:18px;font-size:.92em}
+.updbar{position:fixed;left:10px;right:10px;bottom:10px;z-index:310;background:#1d7a4a;color:#fff;border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:800;box-shadow:0 4px 18px #0009}
+.updbar button{margin:0;padding:6px 12px;font-size:.9em}.updbar .x{background:transparent;color:#fff;border:0}
