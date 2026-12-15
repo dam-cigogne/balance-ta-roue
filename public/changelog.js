@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 const CHANGELOG = [
+  { v: "1.6", d: "15/12/2026", t: "Consignes plus claires pour les invités", n: [
+    "Souvenir : une anecdote croustillante sur la rencontre ou un souvenir commun, sans trop en dire et sans se nommer",
+    "Gage : faisable dès aujourd'hui pendant la soirée, drôle mais correct",
+    "Exemples dans les champs d'écriture" ] },
   { v: "1.5", d: "15/12/2026", t: "Mises à jour visibles", n: [
     "Numéro de version et historique des nouveautés à l'ouverture",
     "Bouton « Mettre à jour » pour recharger la dernière version à la main",
