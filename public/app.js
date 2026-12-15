@@ -448,9 +448,11 @@ function remote(code, role, key) {
         <input id="mine" maxlength="240" placeholder="Écrire un nouveau gage" value="${esc(mine)}"><input id="minetune" maxlength="80" placeholder="Musique : titre ou artiste (facultatif)" value="${esc(mineTune)}"><button id="addmine">Ajouter à mes gages</button>${hidden.length ? `<button class="alt" id="restore">Rétablir les gages retirés</button>` : ""}<button class="alt" id="closebank">Retour</button></div>`;
     };
     const apple = (term) => term ? `<a class="apple" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
+    const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
+      <p class="sub">💡 Idées de tubes (touche pour les trouver)</p><div class="pills">${IDEAS.map((t, i) => `<button class="alt" data-i="${i}">${esc(t)}</button>`).join("")}</div>
       <input id="song" maxlength="80" placeholder="Chercher un titre ou un artiste" value="${esc(search)}"><button id="find">🔍 Chercher</button>
       ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
       <button class="alt" id="voice">🗣 Présentateur : ${s.voice ? "activé" : "coupé"}</button><div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
@@ -526,6 +528,7 @@ function remote(code, role, key) {
         render();
       };
       on("#find", go);
+      app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { search = IDEAS[+b.dataset.i]; go(); }));
       song.onkeydown = (e) => e.key === "Enter" && go();
     }
     const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
