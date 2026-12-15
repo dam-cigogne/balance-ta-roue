@@ -354,3 +354,5 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .pincode{font-family:'Lilita One',system-ui,sans-serif;font-size:min(14vw,17vh);letter-spacing:.15em;color:#ffd35a;text-shadow:0 6px 24px #000a;line-height:1}
 .waitscr .qr{width:min(24vh,40vw)}
 .hintbox{font-family:'Lilita One',system-ui,sans-serif;font-size:1.8rem;letter-spacing:.12em;text-align:center;margin:10px 0;padding:12px;border-radius:14px;background:#ffffff14;color:#ffd35a}
+.mimetimer.sm{font-size:2rem;text-align:center;margin:4px 0}
+.mimetimer.hot{color:#ff6b5a;animation:logopulse 1s ease-in-out infinite}

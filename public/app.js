@@ -429,25 +429,29 @@ function duelPhone(d, side, oppName) {
   return h + `</div>`;
 }
 let mtext = "", seeWord = false;
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 function mimePhone(m, boss) {
-  const sees = m.me || (boss && (!m.auto || seeWord));
+  const sees = m.me || (boss && seeWord);
   let h = `<div class="card"><h2>🎭 Mime · ${esc(m.cat)}</h2>`;
+  if (m.step !== "done") h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
-  else if (boss && m.auto && !m.me && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
-  if (m.step === "done") h += `<h2>${m.win ? "🏆 " + esc(m.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b>${m.said && m.win ? ` · réponse : « ${esc(m.said)} »` : ""}</p>`;
-  else if (m.step === "judge") {
-    h += `<h2>${esc(m.who)} a buzzé !</h2>`;
-    if (!m.auto) h += (m.me || boss) ? `<p class="sub">Il dit sa réponse à voix haute. Bonne réponse ?</p><div class="row"><button id="mok">✅ Oui</button><button class="hot" id="mko">❌ Non</button></div>` : `<p class="sub">${esc(m.mimer)} décide si c'est bon…</p>`;
-    else if (m.iBuzzed) h += `<p class="sub">Écris ta réponse : l'appli vérifie toute seule.</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
-    else h += `<p class="sub">${esc(m.who)} écrit sa réponse sur son téléphone… l'appli juge toute seule.</p>`;
-    if (m.auto && m.me) h += `<p class="sub">Au besoin, tu peux trancher toi-même :</p><div class="row"><button class="alt" id="mok">✅ C'est bon</button><button class="alt" id="mko">❌ Faux</button></div>`;
+  else if (boss && !m.me && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
+  const fl = m.found || [];
+  if (m.step === "done") {
+    h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");
+  } else if (m.me || boss) {
+    h += `<p class="sub">${m.me ? "Mime sans parler !" : esc(m.mimer) + " mime"} · les autres écrivent leur réponse sur leur téléphone. Le plus rapide gagne le plus de points.</p>`;
+    if (fl.length) h += `<p class="sub">✅ Trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
+    const wrong = (m.answers || []).filter((a) => !a.ok);
+    if (wrong.length) h += `<p class="sub">Réponses non reconnues (touche ✅ si c'est bon) :</p>` + wrong.slice(-6).map((a) => `<button class="alt" data-mok="${a.i}">✅ ${esc(a.name)} : « ${esc(a.text)} »</button>`).join("");
+    h += `<button class="alt" id="mnone">⏹ Terminer le mime</button>`;
+  } else if (m.iFound) {
+    h += `<h2>✅ Trouvé ! +${m.myPts} pt${m.myPts > 1 ? "s" : ""}</h2><p class="sub">Attends la fin du mime, les autres cherchent encore.</p>`;
   } else {
-    if (sees) h += `<p class="sub">${m.me ? "Mime sans parler !" : esc(m.mimer) + " mime"} · le premier qui trouve buzze sur son téléphone.</p>`;
-    else if (!boss) h += `<p class="sub">${esc(m.mimer)} mime : devine et buzze le premier !</p>` + (m.canBuzz ? `<button class="buzz" id="buzz">JE SAIS !</button>` : `<p class="sub">Tu as déjà essayé, laisse les autres.</p>`);
-    if (m.said) h += `<p class="sub">❌ ${esc(m.saidBy)} a répondu « ${esc(m.said)} » : faux.</p>`;
-    if (m.tried?.length) h += `<p class="sub">Déjà essayé : ${m.tried.map(esc).join(", ")}</p>`;
+    h += `<p class="sub">${esc(m.mimer)} mime : écris ce que c'est, le plus vite possible !</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
+    if (m.tries) h += `<p class="sub">❌ Pas encore ça (${m.tries} essai${m.tries > 1 ? "s" : ""}), retente !</p>`;
+    if (fl.length) h += `<p class="sub">Déjà trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
   }
-  if ((m.me || (boss && (!m.auto || seeWord))) && m.step !== "done") h += `<button class="alt" id="mnone">🤷 Personne ne trouve</button>`;
   return h + `</div>`;
 }
 function bindDuel() {
@@ -470,8 +474,7 @@ function bindDuel() {
     on("#manswer", go);
     mt.focus();
   }
-  on("#mok", () => send({ t: "mimejudge", ok: true }));
-  on("#mko", () => send({ t: "mimejudge", ok: false }));
+  on("[data-mok]", (el) => send({ t: "mimeok", i: +el.dataset.mok }));
   on("#mnone", () => send({ t: "mimenone" }));
   const b = app.querySelector("#buzz");
   if (b) b.onpointerdown = () => { send({ t: "buzz" }); navigator.vibrate?.(80); };
@@ -512,7 +515,7 @@ function remote(code, role, key) {
     };
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
-    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div><p class="sub">Si tu joues aussi (donc tu ne peux pas juger), active :</p><div class="pills"><button class="alt ${s.content?.auto ? "on" : ""}" data-ct="auto">🤖 Mime : l'appli juge les réponses écrites</button></div></div>`;
+    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub"></p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
@@ -1073,11 +1076,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "mime") {
-      const d = s.mime;
+      const d = s.mime, fl = d.found || [];
       h = `<span class="tag">🎭 Mime · ${esc(d.cat)}</span><h2>${esc(d.mimer)} mime !</h2>`;
-      if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Le premier qui trouve buzze sur son téléphone</p>${d.said ? `<p>❌ ${esc(d.saidBy)} : « ${esc(d.said)} » (faux)</p>` : ""}${d.tried.length ? `<p class="sub">Déjà essayé : ${d.tried.map(esc).join(", ")}</p>` : ""}`;
-      else if (d.step === "judge") h += `<div class="author">${esc(d.who)}</div><p>a buzzé en premier !</p>`;
-      else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : "Personne !"}</div><div class="quote">${esc(d.word)}</div>`;
+      if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
+      else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
       ${s.board.map((t, i) => `<div>${["🥇", "🥈", "🥉", "4️⃣"][i]} ${t.ico || ""} ${esc(t.name)} · ${t.score ?? t.pts} pt(s)</div>`).join("")}<button onclick="location.href='/'">Nouvelle partie</button>`;
@@ -1213,7 +1215,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
-      if (m.stage === "mime") { flash("Mime !", ["🎭", "✨"]); fanfare(); say(`Mime ! ${m.mime.mimer} mime, les autres devinent. Buzzez dès que vous savez !`); }
+      if (m.stage === "mime") { flash("Mime !", ["🎭", "✨"]); fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez deux minutes. Écrivez vos réponses sur vos téléphones !`); }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Buzzez !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
@@ -1235,8 +1237,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
     if (old && m.show && m.show !== old.show) whoosh();
     if (m.mime && old?.mime) {
-      if (m.mime.step === "judge" && old.mime.step === "play") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.mime.who} a buzzé !`); }
-      if (m.mime.step === "done" && old.mime.step !== "done") { jingle(!!m.mime.win); if (m.mime.win) applause(2); else sadTrombone(); say(m.mime.win ? `${m.mime.win} a trouvé : ${m.mime.word} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
+      if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
+      if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `Le mot était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
     }
     if (m.duel && old?.duel) {
       if (m.duel.step === "answer" && old.duel.step === "buzz") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.duel.who === "x" ? m.duel.aName : m.duel.oppName} a buzzé !`); }
@@ -1319,10 +1321,13 @@ else { home(); versionStart(); }
 
 // compte à rebours du mime (60 s, indicatif) sur la télé
 setInterval(() => {
-  const e = document.querySelector("#mt");
-  if (!e) return;
-  const l = Math.max(0, 60 - Math.floor((performance.now() - mimeT0) / 1000));
-  e.textContent = l ? `⏱ ${l} s` : "⏰ Temps écoulé !";
+  document.querySelectorAll("#mt").forEach((e) => {
+    const m = S?.mime;
+    if (!m || m.step !== "play") return;
+    const l = Math.max(0, (m.tot || 120) - Math.floor((performance.now() - mimeT0) / 1000));
+    e.textContent = l ? `⏱ ${mmss(l)}` : "⏰ Temps écoulé !";
+    e.classList.toggle("hot", l <= 15);
+  });
 }, 400);
 
 /* ---------- Écran en attente (Fire Stick, rétro, PC) ---------- */

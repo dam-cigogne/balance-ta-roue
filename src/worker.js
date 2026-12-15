@@ -192,17 +192,11 @@ export class Room extends DurableObject {
     return { tvKey: g.tvKey };
   }
 
-  async alarm() {
-    for (const ws of this.ctx.getWebSockets()) ws.close(1000, "expirée");
-    await this.ctx.storage.deleteAll();
-    this.g = undefined;
-  }
-
   async save() {
     // gardée 90 jours après la dernière activité
     if (!this.g.kept || Date.now() - this.g.kept > 86400e3) {
       this.g.kept = Date.now();
-      await this.ctx.storage.setAlarm(Date.now() + 90 * 86400e3);
+      if (this.g.mime?.step !== "play") await this.ctx.storage.setAlarm(Date.now() + 90 * 86400e3);
     }
     await this.ctx.storage.put("g", this.g);
   }
@@ -406,9 +400,8 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
-    if (m.t === "buzz" && g.stage === "mime") return this.mimeBuzz(pid);
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
-    if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimejudge") return this.mimeJudge(!!m.ok);
+    if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimenone") return this.command({ t: "mimenone" });
     if (g.duel && g.duel.opp === pid) return this.duelAction("opp", m);
     if (g.duel && g.duel.a === pid) return this.duelAction("x", m);
@@ -475,26 +468,51 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
-  mimeBuzz(pid) {
+  // mime : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse pendant 2 minutes
+  mimeWin(pid) {
     const g = this.g, d = g.mime;
-    if (g.stage !== "mime" || !d || d.step !== "play" || pid === d.pid || !g.players[pid] || d.tried.includes(pid)) return false;
-    d.who = pid; d.ms = Date.now() - d.at; d.step = "judge"; return true;
+    if (d.found.includes(pid)) return false;
+    d.found.push(pid);
+    const rank = d.found.length, pts = rank === 1 ? 3 : rank === 2 ? 2 : 1; // le plus rapide gagne le plus
+    this.ptsTo(pid, pts); this.ptsTo(d.pid, 1); // le mimeur marque 1 point par joueur qui trouve
+    d.pts = { ...(d.pts || {}), [pid]: pts };
+    if (Object.keys(g.players).every((id) => id === d.pid || d.found.includes(id))) d.step = "done";
+    return true;
   }
 
-  mimeAnswer(pid, text) { // le joueur qui a buzzé écrit sa réponse : c'est l'appli qui juge
+  mimeAnswer(pid, text) {
     const g = this.g, d = g.mime;
-    if (g.stage !== "mime" || !this.cont().auto || !d || d.step !== "judge" || d.who !== pid || !String(text).trim()) return false;
-    d.said = clean(text, 60); d.saidBy = pid;
-    return this.mimeJudge(mimeMatch(text, d.word));
+    if (g.stage !== "mime" || !d || d.step !== "play" || pid === d.pid || !g.players[pid] || d.found.includes(pid) || !String(text).trim()) return false;
+    if (Date.now() > d.end + 1500) return false;
+    if (mimeMatch(text, d.word)) { d.answers.push({ pid, text: clean(text, 60), ok: true }); return this.mimeWin(pid); }
+    if (d.answers.filter((x) => x.pid === pid).length >= 12) return false;
+    d.answers.push({ pid, text: clean(text, 60), ok: false }); return true;
   }
 
-  mimeJudge(ok) {
-    const g = this.g, d = g.mime;
-    if (g.stage !== "mime" || !d || d.step !== "judge") return false;
-    if (ok) { this.ptsTo(d.who, 2); this.ptsTo(d.pid, 1); d.win = d.who; d.step = "done"; return true; }
-    this.ptsTo(d.who, -1); d.tried.push(d.who); d.who = null;
-    const left = Object.keys(g.players).filter((id) => id !== d.pid && !d.tried.includes(id));
-    d.step = left.length ? "play" : "done"; return true;
+  mimeValidate(i) { // le mimeur (ou l'animateur) valide une réponse que l'appli n'a pas reconnue
+    const g = this.g, d = g.mime, x = d?.answers[i];
+    if (g.stage !== "mime" || !d || d.step !== "play" || !x || x.ok) return false;
+    x.ok = true;
+    return this.mimeWin(x.pid);
+  }
+
+  async alarm() {
+    const g = this.g;
+    if (g) {
+      if (g.mime?.step === "play" && Date.now() >= g.mime.end - 1500) { // le temps du mime est écoulé
+        g.mime.step = "done";
+        await this.save(); this.broadcast();
+      }
+      const keep = (g.kept || 0) + 90 * 86400e3; // l'alarme sert aussi à effacer la partie 90 jours après
+      if (Date.now() < keep - 3600e3) {
+        const at = g.mime?.step === "play" ? Math.min(keep, g.mime.end) : keep;
+        await this.ctx.storage.setAlarm(at);
+        return;
+      }
+    }
+    for (const ws of this.ctx.getWebSockets()) ws.close(1000, "expirée");
+    await this.ctx.storage.deleteAll();
+    this.g = undefined;
   }
 
   best() {
@@ -740,7 +758,7 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (!g.bankOnly || !["gage", "quiz", "mime", "auto"].includes(m.k)) return false;
+        if (!g.bankOnly || !["gage", "quiz", "mime"].includes(m.k)) return false;
         const c = { ...this.cont() };
         c[m.k] = !c[m.k];
         if (!c.gage && !c.quiz && !c.mime) return false;
@@ -755,13 +773,14 @@ export class Room extends DurableObject {
         const word = free[rnd(free.length)];
         g.usedM.push(word);
         g.cur = null; g.duel = null;
-        g.mime = { pid: g.turn.pid, cat, word, at: Date.now(), step: "play", who: null, ms: 0, tried: [], win: null };
+        g.mime = { pid: g.turn.pid, cat, word, at: Date.now(), end: Date.now() + 120e3, step: "play", found: [], answers: [], pts: {} };
+        this.ctx.storage.setAlarm(g.mime.end); // fin du chrono : 2 minutes
         g.stage = "mime"; return true;
       }
-      case "mimejudge": return this.mimeJudge(!!m.ok);
+      case "mimeok": return this.mimeValidate(m.i | 0);
       case "mimenone": // personne ne trouve : on révèle le mot
         if (g.stage !== "mime" || !g.mime || g.mime.step === "done") return false;
-        g.mime.who = null; g.mime.step = "done"; return true;
+        g.mime.step = "done"; return true;
       case "cancel":
         if (g.stage === "mime") { g.mime = null; g.stage = "idle"; return true; }
         if (g.stage !== "duel") return false;
@@ -790,16 +809,13 @@ export class Room extends DurableObject {
       });
     }
     const mm = g.mime;
-    if (g.stage === "mime" && mm && !mm.botBusy) {
-      if (mm.step === "play") {
-        const bots = Object.keys(g.players).filter((id) => g.players[id].bot && id !== mm.pid && !mm.tried.includes(id));
-        if (bots.length) {
-          mm.botBusy = true;
-          later(3000 + rnd(4000), () => { mm.botBusy = false; return g.mime === mm && mm.step === "play" && this.mimeBuzz(bots[rnd(bots.length)]); });
-        }
-      } else if (mm.step === "judge" && (g.players[mm.pid]?.bot || g.players[mm.who]?.bot)) {
-        mm.botBusy = true;
-        later(1500, () => { mm.botBusy = false; return g.mime === mm && mm.step === "judge" && this.mimeJudge(rnd(100) < 60); });
+    if (g.stage === "mime" && mm && mm.step === "play") { // faux joueurs : ils trouvent (ou pas) à des moments variés
+      mm.botSched ||= [];
+      for (const id of Object.keys(g.players)) {
+        if (!g.players[id].bot || id === mm.pid || mm.botSched.includes(id)) continue;
+        mm.botSched.push(id);
+        const good = rnd(100) < 70;
+        later(5000 + rnd(30000), () => g.mime === mm && mm.step === "play" && this.mimeAnswer(id, good ? mm.word : "aucune idée"));
       }
     }
     const d = g.duel;
@@ -883,9 +899,10 @@ export class Room extends DurableObject {
     base.content = this.cont();
     let mime = null;
     if (g.mime) {
-      const d = g.mime;
-      mime = { auto: !!this.cont().auto, cat: d.cat, step: d.step, ms: d.ms, at: d.at, el: Date.now() - d.at, mimer: g.players[d.pid]?.name || "", who: d.who ? g.players[d.who]?.name : null, win: d.win ? g.players[d.win]?.name : null,
-        tried: d.tried.map((id) => g.players[id]?.name).filter(Boolean), said: d.said || null, saidBy: d.saidBy ? g.players[d.saidBy]?.name : null, word: d.step === "done" || role === "a" ? d.word : null };
+      const d = g.mime, nm = (id) => g.players[id]?.name || "";
+      mime = { cat: d.cat, step: d.step, at: d.at, el: Date.now() - d.at, tot: 120, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
+        word: d.step === "done" || role === "a" ? d.word : null };
+      if (role === "a" || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }
     let duel = null;
     if (g.duel) {
@@ -917,7 +934,7 @@ export class Room extends DurableObject {
         voted: g.cur?.votes[pid] ?? null,
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
         duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp", jk: g.players[pid].jk ?? 2 } : null,
-        mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iBuzzed: g.mime.who === pid && g.mime.step === "judge", canBuzz: g.mime.pid !== pid && !g.mime.tried.includes(pid) },
+        mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iFound: g.mime.found.includes(pid), myPts: g.mime.pts?.[pid] || 0, tries: g.mime.answers.filter((x) => x.pid === pid && !x.ok).length },
       };
     }
     // le nom de l'auteur ne part jamais avant la révélation

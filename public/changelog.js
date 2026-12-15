@@ -3,10 +3,9 @@ const APP_VERSION = "2.4";
 const CHANGELOG = [
   { v: "2.4", d: "15/12/2026", t: "Salon entre amis : mime et programme au choix", n: [
     "Solo et Équipes : tu choisis ce qu'on joue (🎯 gages, ❓ quiz, 🎭 mime), avant le départ et pendant la partie",
-    "Nouveau jeu du Mime : un joueur mime un mot secret (affiché sur son téléphone), le premier qui trouve buzze et marque des points",
     "Quiz solo / équipes : après le buzz, on choisit « choix multiple » (+2 pts) ou « j'écris la réponse » (+4 pts, jugé par l'appli)",
     "2 jokers par joueur et par partie : 🔤 indice (premières lettres de la réponse) et ✂️ 50/50 (retire 2 mauvaises réponses)",
-    "Option « l'appli juge le mime » (quand tu joues aussi) : celui qui buzze écrit sa réponse sur son téléphone, l'appli vérifie toute seule (accents, majuscules et petites fautes tolérés)",
+    "Mime chronométré (2 min) : le mimeur voit le mot sur son téléphone, tous les autres écrivent leur réponse, l'appli juge toute seule ; le plus rapide marque le plus (3, 2 puis 1 pt), le mimeur gagne 1 pt par joueur qui trouve",
     "9 catégories de mots : films, animaux, métiers, actions, sports, objets, personnages, situations, chansons",
     "Bouton « Lancer un mime maintenant » pour l'animateur",
     "Invités : en rouvrant le lien sur un autre téléphone avec le même prénom et nom, on retrouve sa place (plus de doublon)",
