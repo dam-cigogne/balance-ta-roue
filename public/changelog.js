@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.1";
+const APP_VERSION = "2.5.2";
 const CHANGELOG = [
+  { v: "2.5.2", d: "16/12/2026", t: "L'animateur-joueur ne se perd plus", n: [
+    "Quand tu joues aussi, ton écran joueur se rouvre tout seul au départ de la partie (plus besoin de recliquer sur « Je joue aussi »), et le bouton devient « Mon écran joueur »",
+    "Le bouton « Je ne joue pas » n'est plus accessible depuis ton écran joueur : plus de risque de quitter ta place par erreur",
+    "Dans la barre du haut de ton écran joueur, « Commencer le jeu » est disponible dès l'attente",
+    "Parties sans télé en paysage : la roue et l'info en colonne à gauche, plus de chevauchement avec les scores",
+  ] },
   { v: "2.5.1", d: "16/12/2026", t: "Pop-up de départ, minuteur de gage, duel « Prêt »", n: [
     "Solo et équipes : un gros pop-up « On joue à quoi ? » (Gages / Quiz / Mimes) s'affiche à chaque début de partie, il faut choisir avant de commencer",
     "Gages : l'animateur peut lancer un minuteur (30 s, 1, 2, 3 min ou durée libre), affiché sur la télé et les téléphones, avec tic-tac sur la fin",

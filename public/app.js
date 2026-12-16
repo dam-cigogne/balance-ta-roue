@@ -316,7 +316,7 @@ function home() {
 /* ---------- Écran joueur : la roue en haut, les boutons en bas (parties sans télé) ---------- */
 function player(code) {
   document.body.classList.add("combo");
-  app.innerHTML = `<div id="ctop"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1"></iframe>`;
+  app.innerHTML = `<div id="ctop"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1${Q.get("ov") ? "&ov=1" : ""}"></iframe>`;
   tv(code, app.querySelector("#ctop"));
 }
 
@@ -367,7 +367,7 @@ function guest(code) {
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
     body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
-      + (s.stage === "lobby" ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
+      + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
     body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
@@ -537,6 +537,7 @@ function remote(code, role, key) {
     const bossAct = () => {
       const done = (d) => d?.step === "done";
       if (s.hold > 0 && s.stage !== "spinning") return null; // la roue freine encore
+      if (s.stage === "lobby") return ["▶ Commencer le jeu", "start"];
       return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
         : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
         : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : s.quiz.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : s.mime.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"])
@@ -546,7 +547,7 @@ function remote(code, role, key) {
       const ov = document.getElementById("playov"); if (!ov) return;
       const A = bossAct();
       const b = ov.querySelector("#pact"); b.hidden = !A; if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
-      const want = !s.tvLive && store.get("btr-in-" + code) ? `/?p=${code}` : `/?r=${code}&embed=1`; // sans télé : la roue en haut, ses boutons en bas, comme les autres joueurs
+      const want = !s.tvLive && store.get("btr-in-" + code) && s.stage !== "lobby" ? `/?p=${code}&ov=1` : `/?r=${code}&embed=1&ov=1`; // sans télé : la roue en haut, ses boutons en bas, comme les autres joueurs
       const tb = ov.querySelector("#ptimer"); tb.hidden = s.stage !== "vote" || s.hold > 0; tb.textContent = s.gt ? "⏹ ⏱" : "⏱";
       const pf = ov.querySelector("#pplay"); if (pf.getAttribute("src") !== want) pf.src = want;
     };
@@ -649,7 +650,7 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     document.getElementById("abar")?.remove();
     if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
       const A = bossAct();
-      if (A) { const bar = Object.assign(document.createElement("div"), { id: "abar" }); bar.innerHTML = `<button class="${A[1] === "stop" ? "buzz2" : "hot"}" id="abtn">${A[0]}</button>`; document.body.append(bar); bar.querySelector("#abtn").onclick = () => { if (A[1] === "back") scrollTo(0, 0); else send({ t: A[1] }); }; }
+      if (A) { const bar = Object.assign(document.createElement("div"), { id: "abar" }); bar.innerHTML = `<button class="${A[1] === "stop" ? "buzz2" : "hot"}" id="abtn">${A[0]}</button>`; document.body.append(bar); bar.querySelector("#abtn").onclick = () => { if (A[1] === "back") scrollTo(0, 0); else if (A[1] === "start") window.__startGame?.(); else send({ t: A[1] }); }; }
     }
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
@@ -679,7 +680,7 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     }
     const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
     app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
-    if (role === "a") app.querySelector(".phone").insertAdjacentHTML("beforeend", `<button class="playfab" id="playme">🙋 Je joue aussi (facultatif)</button>`);
+    if (role === "a") app.querySelector(".phone").insertAdjacentHTML("beforeend", `<button class="playfab" id="playme">${store.get("btr-in-" + code) ? "🎮 Mon écran joueur" : "🙋 Je joue aussi (facultatif)"}</button>`);
     if (menu) app.querySelector("#share").closest(".card").insertAdjacentHTML("beforebegin", `<div class="card"><h2>📺 Écran rétro ou PC</h2><p class="sub">Sur cet écran, ouvre le jeu, puis « Afficher une partie ici » :</p><p>Partie <b class="big-code">${code}</b><br>Code écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">📤 Envoyer l'adresse du jeu et de l'appli</button></div>`);
     on("#apk", async () => {
       const text = `Jeu (PC) : ${location.origin}\nAppli Android (rétro, avec Downloader) : ${location.origin}/apk`;
@@ -712,19 +713,20 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
       let ov = document.getElementById("playov");
       if (!ov) {
         ov = document.createElement("div"); ov.id = "playov";
-        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1" title="Mon écran joueur"></iframe>`;
+        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1&ov=1" title="Mon écran joueur"></iframe>`;
         document.body.append(ov);
         ov.querySelector("#playback").onclick = () => { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; };
         ov.querySelector("#pskip").onclick = () => send({ t: "skip" });
         ov.querySelector("#ptimer").onclick = () => { if (S.gt) return send({ t: "gtimer", sec: 0 }); const v = parseInt(prompt("Minuteur du gage : combien de secondes ?", "60"), 10); if (v >= 5) send({ t: "gtimer", sec: v }); };
-        ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "back") { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; } else if (t) send({ t }); };
+        ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "start") window.__startGame?.(); else if (t === "back") { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; } else if (t) send({ t }); };
       }
       ov.hidden = false;
       window.__strip?.();
     };
     on("#playme", () => { try { sessionStorage.removeItem("btr-ovoff"); } catch {} window.__openPlay(); });
+    if (role === "a") { if (window.__lastStage === "lobby" && s.stage !== "lobby") { try { sessionStorage.removeItem("btr-ovoff"); } catch {} } window.__lastStage = s.stage; } // au départ de la partie, son écran joueur se rouvre tout seul
     let ovOff = false; try { ovOff = sessionStorage.getItem("btr-ovoff") === "1"; } catch {}
-    if (role === "a" && store.get("btr-in-" + code) && s.stage !== "lobby" && !ovOff && !document.getElementById("playov")) window.__openPlay(); // il joue : son écran joueur s'ouvre tout seul
+    if (role === "a" && store.get("btr-in-" + code) && s.stage !== "lobby" && !ovOff && (!document.getElementById("playov") || document.getElementById("playov").hidden)) window.__openPlay(); // il joue : son écran joueur s'ouvre tout seul
     on("#opencat", async () => {
       catView = true; render(); scrollTo(0, 0);
       if (!catData) { try { catData = await (await fetch(`/api/catalog?r=${code}&key=${key}`)).json(); if (catData.error) { catData = null; catView = false; alert("Réservé à l'animateur."); } } catch { catView = false; } render(); }
@@ -830,6 +832,7 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
       };
       draw(); document.body.append(d);
     };
+    window.__startGame = startGame;
     on("#start", startGame);
     on("[data-gt]", (el) => send({ t: "gtimer", sec: +el.dataset.gt }));
     on("#gtstop", () => send({ t: "gtimer", sec: 0 }));

@@ -406,3 +406,13 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 #cpop .cpills button.on{background:linear-gradient(#4be08f,#1faa62);color:#04210f}
 #cpop .cbox h1{font-size:1.7rem;margin:0 0 6px}
 @media (max-height:520px){#cpop{align-items:flex-start}#cpop .cbox{padding:12px}#cpop .cbox h1{font-size:1.3rem}#cpop .cpills{display:flex;gap:8px}#cpop .cpills button{margin:8px 0;padding:12px 6px;font-size:1.05rem}}
+
+/* parties sans télé en paysage : la roue et l'info en colonne (plus de chevauchement avec les scores) */
+@media (orientation:landscape) and (max-height:620px){
+  body.combo #ctop .tv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8dvh;padding:1dvh 1.5vw;overflow:hidden}
+  body.combo #ctop .tv>header{display:none}
+  body.combo #ctop .stage{width:auto;display:flex;justify-content:center}
+  body.combo #ctop #wheel{width:min(42vw,64dvh);height:min(42vw,64dvh)}
+  body.combo #ctop .side{width:100%;text-align:center;font-size:min(3.6dvh,2.3vw)}
+  body.combo #ctop .side>h2,body.combo #ctop .side .quote{font-size:min(4.4dvh,3vw)}
+}
