@@ -3,6 +3,7 @@ const APP_VERSION = "2.7.8";
 const CHANGELOG = [
   { v: "2.7.8", d: "16/12/2026", t: "🔊 Voix bien audible", n: [
     "Quand la voix lit une question, la musique baisse beaucoup plus (et ne remonte plus par erreur entre deux phrases)",
+    "Relecture des Vrai ou faux : 11 affirmations discutables remplacées par des certitudes (ex. les bananes)",
   ] },
   { v: "2.7.7", d: "16/12/2026", t: "📜 Règles sous le contrôle de l'animateur", n: [
     "Au départ, les règles restent affichées sur la télé et la roue est bloquée : l'animateur les explique, puis touche « Règles expliquées, on commence »",
