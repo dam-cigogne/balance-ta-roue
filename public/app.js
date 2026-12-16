@@ -609,6 +609,49 @@ async function postBg(code, key, c) { // photo de fond recadrée (1600×900) : �
     return true;
   } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
 }
+const sendDraws = () => send({ t: "reserve", dmine: saved("btr-dmine"), dban: saved("btr-dban") });
+function drawPop() { // durée du dessin et part de dessins difficiles
+  document.getElementById("cpop")?.remove();
+  const d = Object.assign(document.createElement("div"), { id: "cpop" });
+  const secs = [60, 90, 120, 150, 180], hards = [[0, "Que des faciles"], [33, "1 sur 3 difficile"], [50, "1 sur 2"], [100, "Que des difficiles"]];
+  const draw = () => {
+    const sec = S?.ds || 90, hd = S?.dh ?? 33;
+    d.innerHTML = `<div class="cbox"><h1>✏️ Réglages du dessin</h1><h3 class="sub">⏱ Durée</h3><div class="pillrow">${secs.map((x) => `<button class="alt ${x === sec ? "on" : ""}" data-sec="${x}">${durTxt(x).replace(" minutes", " min").replace(" minute", " min")}</button>`).join("")}</div><h3 class="sub">🔥 Difficulté</h3><div class="pillrow">${hards.map(([v, t]) => `<button class="alt ${v === hd ? "on" : ""}" data-hd="${v}">${t}</button>`).join("")}</div><button class="alt" id="dlist">📋 Liste des dessins (voir, ajouter, retirer)</button><button id="dok">✅ Fermer</button></div>`;
+    d.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => send({ t: "drawset", sec: +b.dataset.sec })));
+    d.querySelectorAll("[data-hd]").forEach((b) => (b.onclick = () => send({ t: "drawset", hard: +b.dataset.hd })));
+    d.querySelector("#dlist").onclick = drawList;
+    d.querySelector("#dok").onclick = () => d.remove();
+  };
+  document.body.append(d); draw();
+  const iv = setInterval(() => { if (!d.isConnected) return clearInterval(iv); const a = d.querySelector(".pillrow .on"); if (a && (+a.dataset.sec !== (S?.ds || 90) && a.dataset.sec) ) draw(); else { const h = d.querySelector("[data-hd].on"); if (h && +h.dataset.hd !== (S?.dh ?? 33)) draw(); } }, 600);
+}
+async function drawList() { // tous les dessins : on peut en retirer, en ajouter (faciles ou difficiles)
+  document.getElementById("cpop")?.remove();
+  const d = Object.assign(document.createElement("div"), { id: "cpop" });
+  document.body.append(d);
+  let data = null, tab = "e", msg = "";
+  try { data = (await (await fetch(`/api/catalog?r=${code}&key=${new URLSearchParams(location.search).get("a") || ""}`)).json()).draws; } catch {}
+  if (!data) { d.innerHTML = `<div class="cbox"><h1>📋 Dessins</h1><p class="sub">Impossible de charger la liste (ouvre-la depuis ton téléphone animateur).</p><button id="dok">Fermer</button></div>`; d.querySelector("#dok").onclick = () => d.remove(); return; }
+  const render = () => {
+    const mine = saved("btr-dmine"), ban = saved("btr-dban");
+    const items = tab === "m" ? mine.map((x) => ({ t: x.t, own: true, l: x.l })) : (tab === "e" ? data.easy : data.hard).map((t) => ({ t })).concat(mine.filter((x) => x.l === (tab === "h" ? "h" : "e")).map((x) => ({ t: x.t, own: true, l: x.l })));
+    const tb = (k, t) => `<button class="alt ${tab === k ? "on" : ""}" data-tab="${k}">${t}</button>`;
+    d.innerHTML = `<div class="cbox dlist"><h1>📋 Dessins</h1><div class="pillrow">${tb("e", `Faciles (${data.easy.length + mine.filter((x) => x.l !== "h").length})`)}${tb("h", `Difficiles (${data.hard.length + mine.filter((x) => x.l === "h").length})`)}${tb("m", `Les miens (${mine.length})`)}</div>
+      <div class="dadd"><input id="dnew" maxlength="60" placeholder="Ajouter un dessin…"><select id="dlv"><option value="e">Facile</option><option value="h" ${tab === "h" ? "selected" : ""}>Difficile</option></select><button id="dplus">+</button></div>${msg ? `<p class="sub">${esc(msg)}</p>` : ""}
+      <div class="ditems">${items.map((x, i) => `<div class="ditem ${!x.own && ban.includes(x.t) ? "off" : ""}"><span>${esc(x.t)}${x.own ? " ⭐" : ""}</span><button class="alt" data-i="${i}">${x.own ? "🗑" : ban.includes(x.t) ? "↩︎ Remettre" : "✖ Retirer"}</button></div>`).join("")}</div><button id="dok">✅ Fermer</button></div>`;
+    d.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; msg = ""; render(); }));
+    d.querySelector("#dok").onclick = () => d.remove();
+    const add = () => { const t = d.querySelector("#dnew").value.trim().slice(0, 60), l = d.querySelector("#dlv").value; if (t.length < 2) return; const all = [...data.easy, ...data.hard, ...saved("btr-dmine").map((x) => x.t)]; if (all.some((x) => x.toLowerCase() === t.toLowerCase())) { msg = "Déjà dans la liste."; return render(); } store.set("btr-dmine", JSON.stringify([...saved("btr-dmine"), { t, l }])); sendDraws(); msg = `✅ « ${t} » ajouté (${l === "h" ? "difficile" : "facile"}).`; render(); };
+    d.querySelector("#dplus").onclick = add; d.querySelector("#dnew").onkeydown = (e) => { if (e.key === "Enter") add(); };
+    d.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
+      const x = items[+b.dataset.i];
+      if (x.own) store.set("btr-dmine", JSON.stringify(saved("btr-dmine").filter((y) => y.t !== x.t)));
+      else store.set("btr-dban", JSON.stringify(ban.includes(x.t) ? ban.filter((y) => y !== x.t) : [...ban, x.t]));
+      sendDraws(); msg = ""; render();
+    }));
+  };
+  render();
+}
 function sndPop() { // curseurs de son en direct : tout se règle pendant la partie
   document.getElementById("cpop")?.remove();
   const d = Object.assign(document.createElement("div"), { id: "cpop" }), cur = () => S?.sv || { m: 1, v: 1, s: 1 };
@@ -742,6 +785,7 @@ function duelPhone(d, side, oppName) {
   else h += `<h2>${d.win === side ? "🏆 Gagné !" : d.win ? "Perdu…" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
   return h + `</div>`;
 }
+const durTxt = (sec) => (sec % 60 === 0 ? `${sec / 60} minute${sec > 60 ? "s" : ""}` : `${Math.floor(sec / 60)} min ${sec % 60} s`);
 let mtext = "", seeWord = false;
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 function mimePhone(m, boss) {
@@ -749,7 +793,7 @@ function mimePhone(m, boss) {
   const slim = m.draw && m.step !== "ready" && m.step !== "done" && !m.me && !boss && document.body.classList.contains("embed") && !S?.tvLive; // téléphone sans télé : titre et chrono sont déjà en haut
   let h = `<div class="card">${slim ? "" : `<h2>${m.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(m.cat)}</h2>`}`;
   if (m.step === "ready") {
-    if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : ${m.draw ? "2 minutes pour le faire deviner en dessinant (ni lettres, ni chiffres, sans parler) !" : "1 minute pour le faire deviner, sans parler !"}</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
+    if (m.me) return h + `${m.draw && m.lv === "h" ? `<p class="sub">🔥 Dessin difficile, courage !</p>` : ""}<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : ${m.draw ? durTxt(m.tot) + " pour le faire deviner en dessinant (ni lettres, ni chiffres, sans parler) !" : "1 minute pour le faire deviner, sans parler !"}</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
     if (boss) return h + `<p class="sub">${esc(m.mimer)} se prépare.</p>${sees && m.word ? `<div class="mimeword">${esc(m.word)}</div>` : m.secret ? "" : `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`}<button class="hot" id="mgo">▶ C'est parti (lance le chrono)</button></div>`;
     return h + `<p class="sub">${esc(m.mimer)} se prépare à mimer… Attends le top départ !</p></div>`;
   }
@@ -943,7 +987,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="sndbtn">🎚 Réglages du son</button>` : ""}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="sndbtn">🎚 Réglages du son</button>` : ""}${boss && s.content?.draw ? `<button class="alt" id="drawbtn">✏️ Réglages du dessin</button>` : ""}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     if (boss && s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") { // règles à l'écran : explique-les, puis lance la partie
       app.querySelectorAll("#spin").forEach((el) => el.remove());
       app.querySelector(".phone")?.insertAdjacentHTML("afterbegin", `<div class="card"><h2>📜 Règles affichées sur la télé</h2><p class="sub">Explique-les à tout le monde. La roue reste bloquée jusqu'à ton signal.</p><button class="hot" id="rulesok">✅ Règles expliquées, on commence</button></div>`);
@@ -1175,6 +1219,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("#updbtn", async (el) => { el.textContent = "Recherche…"; try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
     on("#bgbtn", () => bgPop(code, key));
     on("#sndbtn", sndPop);
+    on("#drawbtn", drawPop);
     on("#rulesgo", () => send({ t: "rules" }));
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -1352,7 +1397,8 @@ function confetti() {
 
 const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11], PHOTOS = [7, 15];
 let photoOn = false; // des photos à dévoiler : deux cases PHOTO sur la roue
-let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, kick = 0, disc = null, discKey = "", initial = "★";
+let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, pa = 0, pv = 0, pLast = 0, // pa/pv : la languette est un ressort que les picots repoussent
+   disc = null, discKey = "", initial = "★";
 
 function dot(color) {
   const c = document.createElement("canvas"); c.width = c.height = 64;
@@ -1435,8 +1481,10 @@ function drawWheel(now) {
   } else { x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
   x.restore();
   // languette qui claque à chaque case
-  kick *= 0.86;
-  x.save(); x.translate(500, 34); x.rotate(-kick * 0.5); x.shadowColor = "#000b"; x.shadowBlur = 18; x.shadowOffsetY = 8;
+  const dtp = Math.min(0.05, (now - (pLast || now)) / 1000); pLast = now;
+  pv += (-pa * 140 - pv * 11) * dtp; pa += pv * dtp; // rappel élastique : la languette est poussée à chaque picot puis revient
+  if (pa < -0.65) { pa = -0.65; pv = Math.max(pv, 0); } else if (pa > 0.25) { pa = 0.25; pv = Math.min(pv, 0); }
+  x.save(); x.translate(500, 34); x.rotate(pa); x.shadowColor = "#000b"; x.shadowBlur = 18; x.shadowOffsetY = 8;
   x.beginPath(); x.moveTo(-46, -8); x.quadraticCurveTo(0, -36, 46, -8); x.lineTo(0, 108); x.closePath();
   const rb = x.createLinearGradient(-46, 0, 46, 0); rb.addColorStop(0, "#ff9a8a"); rb.addColorStop(0.5, "#e0142f"); rb.addColorStop(1, "#7a0014");
   x.fillStyle = rb; x.fill(); x.lineWidth = 7; x.strokeStyle = "#ffe9a0"; x.stroke();
@@ -1525,10 +1573,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (["mime", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], draw: ["Dessin !", ["✏️", "🎨"]], mini: ["Mini-jeu !", ["🎲", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (S.stage === "mime" ? (S.mime?.draw ? "draw" : "mime") : ["mini", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
-    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; wheelClick(); }
+    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; pv = -11; wheelClick(); }
     drawWheel(now);
     requestAnimationFrame(loop);
   })(prev);
@@ -1589,7 +1637,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
       h = `<span class="tag">${d.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(d.cat)}</span><h2>${esc(d.mimer)} ${d.draw ? "dessine" : "mime"} !</h2>`;
-      if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? "2 minutes" : "1 minute"} au chrono. Les autres écrivent leur réponse sur leur téléphone !</p>`;
+      if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? durTxt(d.tot) : "1 minute"} au chrono${d.draw && d.lv === "h" ? " · 🔥 dessin difficile" : ""}. Les autres écrivent leur réponse sur leur téléphone !</p>`;
       else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
       else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
@@ -2001,7 +2049,7 @@ function showRules(m) {
   const MR = { vf: '⚡ <b>Vrai ou faux</b> : bonne réponse <b class="pos">+1</b>, la plus rapide <b class="pos">+2</b>', chaise: '🪑 <b>Chaise musicale</b> : le 1er à buzzer à l\'arrêt <b class="pos">+3</b>, trop tôt <b class="neg">−1</b>', pred: '🔮 <b>Pari</b> : bon pronostic <b class="pos">+1</b>, le joueur <b class="pos">+2</b> s\'il trouve', fight: '🥊 <b>Face à face</b> : le gagnant <b class="pos">+2</b>' };
   const mr = Object.keys(MR).filter((k) => c[k] !== false);
   if (mr.length) rows.push(`<div class="rrow"><b>🎲 Mini-jeux</b><span>${mr.map((k) => MR[k]).join(" · ")}</span></div>`);
-  if (c.draw) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (2 min)</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne plus que les devineurs : <b class="pos">+4</b> dès qu'une personne trouve, puis <b class="pos">+1</b> par autre</span></div>`);
+  if (c.draw) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (${durTxt(m.ds || 90)})</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne plus que les devineurs : <b class="pos">+4</b> dès qu'une personne trouve, puis <b class="pos">+1</b> par autre</span></div>`);
   if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
   rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);

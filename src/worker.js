@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
-import { MIMES, DRAWS } from "./mimes.js";
+import { MIMES, DRAWS, DRAWS_HARD } from "./mimes.js";
 import { VF, DEFIS } from "./minis.js";
 const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe", "noel", "nouvelan"]; // arrière-plans animés de la télé
 const MINIS = ["vf", "chaise", "pred", "fight"]; // les 4 mini-jeux, activables un par un
@@ -217,7 +217,7 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/catalog") { // liste complète des gages et quiz (réponses comprises) : animateur uniquement
       const g = this.g, key = url.searchParams.get("key");
       if (!g || !key || key !== g.aKey) return json({ error: "refusé" }, 403);
-      return json({ gages: globalThis.GAGES, quiz: BANK });
+      return json({ gages: globalThis.GAGES, quiz: BANK, draws: { easy: DRAWS, hard: DRAWS_HARD } });
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
@@ -757,10 +757,12 @@ export class Room extends DurableObject {
         if (!g.bankOnly || g.stage === "lobby") return false;
         g.showRank = !g.showRank; return true;
       case "reserve": // gages ajoutés ou retirés par l'animateur
-        g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 400).map((t) => clean(t, 240));
-        g.qban = (Array.isArray(m.qban) ? m.qban : []).slice(0, 400).map((t) => clean(t, 300));
-        g.qmine = (Array.isArray(m.qmine) ? m.qmine : []).slice(0, 300).filter((x) => x && Array.isArray(x.i) && x.i.length >= 4).map((x) => ({ c: clean(x.c || "general", 30).toLowerCase(), i: x.i.slice(0, 5).map((t) => clean(t, 200)) })).filter((x) => x.i.every(Boolean));
-        g.mine = (Array.isArray(m.mine) ? m.mine : []).slice(0, 300).map((x) => ({ text: clean(x.text, 240), q: typeof x.q === "string" ? clean(x.q, 120) : undefined })).filter((x) => x.text);
+        if (Array.isArray(m.dmine)) g.dmine = m.dmine.slice(0, 300).map((x) => ({ t: clean(x?.t, 60), l: x?.l === "h" ? "h" : "e" })).filter((x) => x.t);
+        if (Array.isArray(m.dban)) g.dban = m.dban.slice(0, 400).map((t) => clean(t, 60));
+        if (Array.isArray(m.ban)) g.ban = (m.ban).slice(0, 400).map((t) => clean(t, 240));
+        if (Array.isArray(m.qban)) g.qban = (m.qban).slice(0, 400).map((t) => clean(t, 300));
+        if (Array.isArray(m.qmine)) g.qmine = (m.qmine).slice(0, 300).filter((x) => x && Array.isArray(x.i) && x.i.length >= 4).map((x) => ({ c: clean(x.c || "general", 30).toLowerCase(), i: x.i.slice(0, 5).map((t) => clean(t, 200)) })).filter((x) => x.i.every(Boolean));
+        if (Array.isArray(m.mine)) g.mine = (m.mine).slice(0, 300).map((x) => ({ text: clean(x.text, 240), q: typeof x.q === "string" ? clean(x.q, 120) : undefined })).filter((x) => x.text);
         return true;
       case "extra": // objectif atteint mais il reste des idées d'invités à montrer
         if (g.stage !== "end" || !left().length) return false;
@@ -976,6 +978,11 @@ export class Room extends DurableObject {
         const c = (v, d) => (Number.isFinite(+v) ? Math.min(1, Math.max(0, Math.round(+v * 20) / 20)) : d), o = g.sv || { m: 1, v: 1, s: 1 };
         g.sv = { m: c(m.m, o.m), v: c(m.v, o.v), s: c(m.s, o.s) }; return true;
       }
+      case "drawset": { // réglages du dessin : durée et part de dessins difficiles
+        if (m.sec != null) g.dsec = Math.min(300, Math.max(45, Math.round(+m.sec / 15) * 15 || 90));
+        if (m.hard != null) g.dhard = Math.min(100, Math.max(0, Math.round(+m.hard) || 0));
+        return true;
+      }
       case "voice":
         g.mute = !g.mute; return true;
       case "music":
@@ -1030,13 +1037,19 @@ export class Room extends DurableObject {
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
         const cats = Object.keys(MIMES), draw = !!m.draw, cat = draw ? "✏️ Dessin" : cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
         g.usedM ||= [];
-        const list = draw ? DRAWS : MIMES[cat];
+        let list = MIMES[cat], lv = "e";
+        if (draw) { // dessin facile ou difficile : la part de difficiles se règle (1 sur 3 par défaut)
+          const ban = new Set(g.dban || []), mine = g.dmine || [], ok = (w) => !ban.has(w);
+          const easy = [...DRAWS, ...mine.filter((x) => x.l !== "h").map((x) => x.t)].filter(ok), hard = [...DRAWS_HARD, ...mine.filter((x) => x.l === "h").map((x) => x.t)].filter(ok);
+          const wantHard = hard.length > 0 && (!easy.length || rnd(100) < (g.dhard ?? 33));
+          list = wantHard ? hard : easy.length ? easy : DRAWS; lv = wantHard ? "h" : "e";
+        }
         let free = list.filter((w) => !g.usedM.includes(w));
         if (!free.length) { g.usedM = g.usedM.filter((w) => !list.includes(w)); free = list; }
         const word = free[rnd(free.length)];
         g.usedM.push(word);
         g.cur = null; g.duel = null;
-        g.mime = { pid: g.turn.pid, cat, word, draw, strokes: [], at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
+        g.mime = { pid: g.turn.pid, cat, word, draw, lv, sec: draw ? (g.dsec || 90) : 60, strokes: [], at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
         g.stage = "mime"; return true;
       }
       case "quiz": { // question de culture G ouverte à tous : le plus rapide à buzzer répond
@@ -1128,7 +1141,7 @@ export class Room extends DurableObject {
           else d.step = "play";
           return true;
         }
-        if (g.stage === "mime") { d.step = "play"; d.end = d.at + (d.draw ? 120e3 : 60e3); this.ctx.storage.setAlarm(d.end); }
+        if (g.stage === "mime") { d.step = "play"; d.end = d.at + (d.sec || (d.draw ? 120 : 60)) * 1000; this.ctx.storage.setAlarm(d.end); }
         else if (g.stage === "quiz" && d.solo && g.turn) { d.who = g.turn.pid; d.ms = 0; d.mode = null; d.step = "answer"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); } // quiz pour le joueur seul : pas de buzz, il répond direct
         else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
         return true;
@@ -1302,7 +1315,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, ds: g.dsec || 90, dh: g.dhard ?? 33, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
@@ -1320,7 +1333,7 @@ export class Room extends DurableObject {
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";
       const secret = role !== "a" ? false : !aPid || aPid === d.pid ? false : d.step !== "done"; // animateur-joueur : ni mot ni réponses des autres
-      mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: d.draw ? 120 : 60, draw: !!d.draw, strokes: d.draw ? d.strokes : undefined, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
+      mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: d.sec || (d.draw ? 120 : 60), draw: !!d.draw, lv: d.lv || "e", strokes: d.draw ? d.strokes : undefined, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
         word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret };
       if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }

@@ -1,6 +1,13 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.19";
+const APP_VERSION = "2.8.0";
 const CHANGELOG = [
+  { v: "2.8.0", d: "16/12/2026", t: "✏️ Dessins : difficulté, durée, liste", n: [
+    "Dessin : environ 1 sur 3 est difficile (réglable : que des faciles, 1 sur 3, 1 sur 2, que des difficiles)",
+    "Durée du dessin réglable (1 min à 3 min), 1 min 30 par défaut",
+    "Liste des dessins : voir tout, retirer ceux qu'on ne veut pas, ajouter les siens (faciles ou difficiles)",
+    "Roue : la languette du haut est poussée par chaque picot et revient comme un ressort (plus réaliste)",
+    "Correction : à l'arrêt de la roue, un dessin n'affiche plus « Mime ! » (ni « Souvenir ! » pour les mini-jeux)",
+  ] },
   { v: "2.7.19", d: "16/12/2026", t: "✏️ Fin de dessin", n: [
     "Dessin : à la fin du chrono, la télé revient à la roue avec le mot et les gagnants (plus de mots écrasés en bas), et le tracé des traits est moins gourmand",
   ] },
