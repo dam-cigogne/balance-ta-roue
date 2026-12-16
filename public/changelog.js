@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.8.0";
+const APP_VERSION = "2.8.1";
 const CHANGELOG = [
+  { v: "2.8.1", d: "16/12/2026", t: "🔄 Mise à jour de l'écran", n: [
+    "Le bouton « Mettre à jour l'appli » de l'animateur met aussi à jour l'écran de la télé (appli Android ou navigateur)",
+  ] },
   { v: "2.8.0", d: "16/12/2026", t: "✏️ Dessins : difficulté, durée, liste", n: [
     "Dessin : environ 1 sur 3 est difficile (réglable : que des faciles, 1 sur 3, 1 sur 2, que des difficiles)",
     "Durée du dessin réglable (1 min à 3 min), 1 min 30 par défaut",

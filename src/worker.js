@@ -983,6 +983,9 @@ export class Room extends DurableObject {
         if (m.hard != null) g.dhard = Math.min(100, Math.max(0, Math.round(+m.hard) || 0));
         return true;
       }
+      case "tvreload": // l'animateur demande aux écrans de vérifier s'il y a une nouvelle version
+        for (const w of this.ctx.getWebSockets()) { try { if (w.deserializeAttachment()?.role === "tv") w.send(JSON.stringify({ t: "reload" })); } catch {} }
+        return false;
       case "voice":
         g.mute = !g.mute; return true;
       case "music":

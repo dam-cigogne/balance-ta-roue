@@ -65,6 +65,7 @@ function connect(code, helloFn, handler) {
     const m = JSON.parse(e.data);
     if (m.t === "gone") { forget(location.pathname + location.search); return message("Cette partie n'existe plus."); }
     if (m.t === "denied") return message(m.why);
+    if (m.t === "reload") { latestVersion().then((v) => { if (v && v !== APP_VERSION) reloadFresh(); }).catch(() => {}); return; } // l'animateur a lancé « Mettre à jour » : l'écran se met à jour aussi
     if (m.t === "dr" || m.t === "drclear") { applyDr(m); if (!paintQ) paintQ = requestAnimationFrame(() => { paintQ = 0; redrawPads(); }); return; } // un seul repaint par image, même si les traits arrivent en rafale
     if (m.t === "state") syncDraw(m);
     if (m.mode) document.body.dataset.theme = m.mode;
@@ -1216,7 +1217,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("[data-ct]", (el) => send({ t: "content", k: el.dataset.ct }));
     on("#mimego", () => send({ t: "mime" }));
     on("#rankbtn", () => send({ t: "ranking" }));
-    on("#updbtn", async (el) => { el.textContent = "Recherche…"; try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
+    on("#updbtn", async (el) => { el.textContent = "Recherche…"; send({ t: "tvreload" }); try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
     on("#bgbtn", () => bgPop(code, key));
     on("#sndbtn", sndPop);
     on("#drawbtn", drawPop);
