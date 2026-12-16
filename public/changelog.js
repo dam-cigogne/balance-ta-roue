@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.8";
+const APP_VERSION = "2.5.9";
 const CHANGELOG = [
+  { v: "2.5.9", d: "16/12/2026", t: "Écran d'attente avec beaucoup d'inscrits", n: [
+    "Avant le départ, le tableau des scores (tous à 0) ne s'affiche plus : il recouvrait le QR quand il y avait du monde",
+    "Les inscrits apparaissent en petites puces qui rétrécissent selon leur nombre (jusqu'à 48, puis « +N »)",
+  ] },
   { v: "2.5.8", d: "16/12/2026", t: "iPhone : la musique ne se coupe plus au 2e morceau", n: [
     "Sur iPhone/iPad, la musique enchaîne les morceaux sans couper (un seul lecteur audio, pas de fondu)",
     "Écran d'attente sur téléphone : le petit QR animateur est masqué (le bouton suffit), plus de coupure en bas de page",

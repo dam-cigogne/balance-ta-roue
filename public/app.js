@@ -25,6 +25,12 @@ const turnName = (s) => s.turn?.name || s.name;
 const titleOf = (s) => (GROUP(s) ? s.name : (s.mode === "evg" ? "EVG " : "Anniversaire ") + de(s.name));
 /* tableau des scores : équipes (barres colorées) ou classement solo */
 const lastSc = {};
+// inscrits en attente : puces qui rétrécissent quand il y a du monde (jamais de débordement sur le QR)
+const lobbyChips = (s) => {
+  const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48;
+  const fs = n <= 8 ? 2.2 : n <= 16 ? 1.8 : n <= 30 ? 1.5 : 1.25;
+  return `<div class="chips lobbychips" style="--fs:${fs}vh">${names.slice(0, max).map((x) => `<span>${esc(x)}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
+};
 const boardHtml = (s) => {
   const b = s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
   const rows = b.map((t, i) => {
@@ -1190,12 +1196,12 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       const src = !fid ? null : GROUP(s) ? `/api/face?r=${code}&p=${s.turn.pid}&v=${s.turn.face}` : `/api/photo?r=${code}&v=${s.photo}`;
       face = src ? Object.assign(new Image(), { src }) : null;
     }
-    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
+    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${s.stage === "lobby" ? "" : boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
     document.body.classList.toggle("lobbyon", s.stage === "lobby"); // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
     else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Scanne et rejoins la partie !" : "Scanne et balance !"}</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
-      <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
+      <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
     else if (s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
     else if (!settled) h = `<h2 class="quote">🎡 La roue ralentit…</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? `${[s.content?.gage !== false && "Gage", s.content?.quiz !== false && "Quiz", s.content?.mime !== false && "Mime"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1")} : la roue décide !` : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}</p>`}`;

@@ -419,3 +419,4 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 
 .amini{margin-top:14px;padding-top:10px;border-top:1px solid #ffffff22;font-size:.8em;opacity:.9}.amini .qr.small{width:12vh;padding:.8vh;margin:6px auto}.amini button{font-size:.95em;padding:8px 14px}
 @media (max-width:700px){.amini .qr,.amini p{display:none}}
+.lobbychips{max-height:26vh;overflow:hidden;gap:.6vh;align-content:flex-start}.lobbychips span{font-size:var(--fs,2.2vh)!important;padding:.2em .7em!important}
