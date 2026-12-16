@@ -478,9 +478,14 @@ export class Room extends DurableObject {
   quizAction(pid, m) {
     const g = this.g, d = g.quiz, p = g.players[pid];
     if (g.stage !== "quiz" || !d || !p) return false;
-    if (m.t === "buzz" && d.step === "buzz" && !d.tried.includes(pid) && Date.now() >= d.at) { d.who = pid; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null; return true; }
+    if (m.t === "buzz" && d.step === "buzz" && !d.tried.includes(pid) && !(d.locked || []).includes(pid) && Date.now() >= d.at) {
+      d.who = pid; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null;
+      d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); // 10 s pour répondre : on ne buzze plus « pour réfléchir après »
+      return true;
+    }
     if (d.step !== "answer" || d.who !== pid) return false;
-    if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; return true; }
+    if (Date.now() > d.until + 1500) return this.quizTimeout();
+    if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; if (m.mode === "type") { d.until = Date.now() + 20000; this.ctx.storage.setAlarm(d.until); } return true; } // écrire demande plus de temps (+4 pts)
     if (m.t === "joker" && (p.jk ?? 2) > 0) {
       if (m.k === "hint" && !d.hint) {
         const ans = String(d.item[1]), letters = ans.replace(/[^\p{L}\p{N}]/gu, "").length, show = Math.max(1, Math.ceil(letters / 3));
@@ -491,7 +496,7 @@ export class Room extends DurableObject {
         for (let i = wrong.length - 1; i > 0; i--) { const j = rnd(i + 1); [wrong[i], wrong[j]] = [wrong[j], wrong[i]]; }
         d.removed = wrong.slice(0, 2);
       } else return false;
-      p.jk = (p.jk ?? 2) - 1; return true;
+      p.jk = (p.jk ?? 2) - 1; d.until += 5000; this.ctx.storage.setAlarm(d.until); return true; // un joker coûte aussi du temps
     }
     const typed = m.t === "type" && d.mode === "type" && String(m.text || "").trim();
     if (m.t !== "answer" && !typed) return false;
@@ -500,9 +505,19 @@ export class Room extends DurableObject {
     else { if (d.mode === "type" || d.removed.includes(m.i | 0)) return false; good = d.choices[m.i | 0] === d.item[1]; d.mode = "qcm"; }
     d.tried.push(pid);
     if (good) { d.win = pid; d.step = "done"; this.ptsTo(pid, typed ? 4 : 2); return true; }
-    this.ptsTo(pid, -1); // mauvaise réponse : on perd 1 point et le buzz se rouvre pour les autres
+    this.ptsTo(pid, -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
+    p.pen = true;
     d.who = null; d.mode = null; d.at = Date.now();
-    d.step = Object.keys(g.players).every((id) => d.tried.includes(id)) ? "done" : "buzz";
+    d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
+    return true;
+  }
+  quizTimeout() { // buzzé mais pas répondu à temps : même sanction qu'une mauvaise réponse
+    const g = this.g, d = g.quiz;
+    if (!d || d.step !== "answer" || !d.who) return false;
+    const pid = d.who, p = g.players[pid];
+    d.tried.push(pid); this.ptsTo(pid, -1); if (p) p.pen = true;
+    d.who = null; d.mode = null; d.at = Date.now();
+    d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
   }
 
@@ -542,9 +557,11 @@ export class Room extends DurableObject {
         g.mime.step = "done";
         await this.save(); this.broadcast();
       }
+      if (g.stage === "quiz" && g.quiz?.step === "answer" && Date.now() >= g.quiz.until - 300 && this.quizTimeout()) { await this.save(); this.broadcast(); this.botTick(); }
       const keep = (g.kept || 0) + 90 * 86400e3; // l'alarme sert aussi à effacer la partie 90 jours après
       if (Date.now() < keep - 3600e3) {
-        const at = g.mime?.step === "play" ? Math.min(keep, g.mime.end) : keep;
+        let at = g.mime?.step === "play" ? Math.min(keep, g.mime.end) : keep;
+        if (g.stage === "quiz" && g.quiz?.step === "answer") at = Math.min(at, g.quiz.until);
         await this.ctx.storage.setAlarm(at);
         return;
       }
@@ -852,7 +869,9 @@ export class Room extends DurableObject {
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null; g.duel = null;
-        g.quiz = { cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
+        const locked = Object.keys(g.players).filter((id) => g.players[id].pen); // a raté ou laissé filer la question d'avant : passe son tour
+        for (const id of locked) g.players[id].pen = false;
+        g.quiz = { locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
       case "gtimer": { // minuteur de gage, réglé par l'animateur (0 = arrêt)
@@ -912,7 +931,7 @@ export class Room extends DurableObject {
     const qz = g.quiz;
     if (g.stage === "quiz" && qz && !qz.botBusy) {
       if (qz.step === "buzz") {
-        const bots = Object.keys(g.players).filter((id) => g.players[id].bot && !qz.tried.includes(id));
+        const bots = Object.keys(g.players).filter((id) => g.players[id].bot && !qz.tried.includes(id) && !(qz.locked || []).includes(id));
         if (bots.length) {
           qz.botBusy = true;
           later(humans ? 9000 + rnd(9000) : 2000 + rnd(5000), () => { qz.botBusy = false; return g.quiz === qz && qz.step === "buzz" && this.quizAction(bots[rnd(bots.length)], { t: "buzz" }); });
@@ -1033,8 +1052,9 @@ export class Room extends DurableObject {
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
       quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
-        good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true };
-      if (role === "p") { quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
+        good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true,
+        left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
+      if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
     }
     let duel = null;
     if (g.duel) {

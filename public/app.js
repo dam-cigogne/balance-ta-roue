@@ -37,7 +37,7 @@ const boardHtml = (s) => {
 };
 const gauge = (s) => (GROUP(s) ? boardHtml(s) : bottle(s));
 
-let ws, S, hello, onMsg, mimeKey = 0, mimeT0 = 0, gtKey = 0, gtT0 = 0;
+let ws, S, hello, onMsg, mimeKey = 0, mimeT0 = 0, gtKey = 0, gtT0 = 0, qEnd = 0;
 function connect(code, helloFn, handler) {
   hello = helloFn; onMsg = handler;
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?r=${code}`);
@@ -49,6 +49,7 @@ function connect(code, helloFn, handler) {
     if (m.t === "denied") return message(m.why);
     if (m.mode) document.body.dataset.theme = m.mode;
     if (m.t === "state" && m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); }
+    if (m.t === "state" && m.quiz && m.quiz.left != null) qEnd = performance.now() + m.quiz.left;
     if (m.t === "state" && m.gt && m.gt.at !== gtKey) { gtKey = m.gt.at; gtT0 = performance.now() - (m.gt.el || 0); }
     if (m.t === "state") remember(m);
     onMsg(m);
@@ -423,17 +424,18 @@ function quizPhone(d) {
   const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice</button>`}${d.mode === "type" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50</button>`}</div><p class="sub">🃏 Jokers restants : ${d.jk ?? 0} / 2</p>`;
   if (d.step === "ready") return `<div class="card"><h2>❓ Quiz pour tous</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! Quand tout le monde est prêt, appuie.</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.</p>`}</div>`;
   let h = `<div class="card"><h2>❓ Quiz pour tous · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
+  const qt = `<div class="mimetimer sm" id="qt"></div>`;
   if (d.step === "buzz") {
-    h += d.said ? "" : "";
-    h += d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button>`;
+    h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">⚠️ Tu n'auras que 10 s pour répondre. Faux ou trop lent : −1 pt et tu passes la prochaine question.</p>`;
     if (d.tried?.length) h += `<p class="sub">❌ Déjà essayé : ${d.tried.map(esc).join(", ")}</p>`;
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
   } else if (d.step === "answer" && d.meWho) {
+    h += qt;
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
     if (!d.mode) h += `<p class="sub">Comment tu réponds ?</p><button data-md="qcm">🔘 Choix multiple · +2 pts</button><button data-md="type">⌨️ J'écris la réponse · +4 pts</button>` + jokers();
     else if (d.mode === "type") h += `<input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="dgo">Valider · +4 pts</button>` + jokers();
     else h += d.choices.map((c, i) => ((d.removed || []).includes(i) ? "" : `<button data-a="${i}">${esc(c)}</button>`)).join("") + jokers();
-  } else if (d.step === "answer") h += `<h2>${esc(d.who)} répond…</h2>${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
+  } else if (d.step === "answer") h += `<h2>${esc(d.who)} répond…</h2>${qt}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
   else h += `<h2>${d.win ? "🏆 " + esc(d.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
   return h + `</div>`;
 }
@@ -573,7 +575,7 @@ function remote(code, role, key) {
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
-const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
+const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons</h2><p class="sub">Sans télé, c'est ton téléphone qui joue la musique, les sons et la voix : touche le bouton une fois, puis garde le volume du téléphone assez haut. Les invités n'ont pas de son.</p><button id="phonesound">🔊 Activer sur ce téléphone</button></div>` : `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
@@ -833,6 +835,11 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
       draw(); document.body.append(d);
     };
     window.__startGame = startGame;
+    on("#phonesound", (b) => { // réveille le son dans la roue en direct (cadre) ; si le téléphone refuse, un bouton apparaît dans la roue au départ
+      let ok = 0;
+      document.querySelectorAll("#awheel iframe, #pplay").forEach((f) => { try { f.contentWindow.__startShow?.(); ok++; } catch {} });
+      b.textContent = ok ? "✅ Son activé" : "⏳ Le son s'activera au départ : touche le bouton 🔊 dans la roue";
+    });
     on("#start", startGame);
     on("[data-gt]", (el) => send({ t: "gtimer", sec: +el.dataset.gt }));
     on("#gtstop", () => send({ t: "gtimer", sec: 0 }));
@@ -1101,17 +1108,21 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
   let started = false;
+  // sans télé : le téléphone de l'animateur fait la télé, il joue donc la musique et les sons (pas les téléphones des invités)
+  const phoneSound = () => !!(viewer && S?.noscreen && !S?.tvLive && (akey || Q.get("ov")));
+  const mute = () => viewer && !phoneSound();
   const startShow = async () => { // débloque le son (un appui suffit) ; sans appui, le jeu s'affiche quand même
     if (started) return; started = true;
     document.querySelector(".soundbtn")?.remove();
     audio = new AudioContext();
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain")?.remove();
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!viewer) document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
     if (!viewer) send({ t: "audio", on: true });
   };
   app.querySelector("#show").onclick = startShow;
+  window.__startShow = startShow;
   if (!viewer) {
     const report = () => send({ t: "audio", on: started });
     setInterval(report, 8000); setTimeout(report, 1500);
@@ -1133,7 +1144,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   let speaking = false, speakEnd = null;
   const quiet = (on) => { speaking = on; mix(); };
   const say = (text) => {
-    if (!S?.voice || viewer) return;
+    if (!S?.voice || mute()) return;
     const clean = String(text).replace(/[«»]/g, "").slice(0, 300);
     clearTimeout(speakEnd); quiet(true);
     speakEnd = setTimeout(() => quiet(false), 1200 + clean.length * 75);
@@ -1206,8 +1217,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     } else if (s.stage === "quiz") {
       const d = s.quiz;
       h = `<span class="tag">❓ Quiz pour tous</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
-      if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">❌ ${d.tried.map(esc).join(", ")}</p>` : ""}`;
-      else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><p>${d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
+      if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">❌ ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">⛔ ${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
+      else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><div class="mimetimer" id="qt"></div><p>${d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
@@ -1324,13 +1335,16 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     const old = S; S = m;
     photosTv(m);
     pauseTv(m);
-    if (viewer) loading = loading || Promise.resolve();
+    if (mute()) loading = loading || Promise.resolve();
     else if (!loading) loading = music.load(m.style);
     else if (old && old.style !== m.style) loading = music.load(m.style).then(() => { if (!music.special) { music.i = 0; music.next(); } });
-    if (viewer) { /* pas de musique sur les téléphones */ }
+    if (mute()) { /* pas de musique sur les téléphones des invités */ }
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
     window.__curtainCheck?.(m.stage);
+    if (viewer && phoneSound() && !started && !document.querySelector(".soundbtn")) { // bouton à toucher une fois : le navigateur exige un geste avant le son
+      const b = Object.assign(document.createElement("button"), { className: "soundbtn", textContent: "🔊 Activer la musique et les sons" }); b.onclick = startShow; document.body.append(b);
+    }
     if (!old) window.__autoSound?.();
     quizMode = !!m.bankOnly;
     if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
@@ -1495,7 +1509,16 @@ setInterval(() => {
     }
   });
 }, 400);
-let lastTick = -1, lastGT = -1;
+let lastTick = -1, lastGT = -1, lastQT = -1;
+setInterval(() => { // quiz : temps pour répondre après le buzz
+  document.querySelectorAll("#qt").forEach((e) => {
+    if (S?.quiz?.step !== "answer") return;
+    const l = Math.max(0, Math.ceil((qEnd - performance.now()) / 1000));
+    e.textContent = l ? `⏱ ${l} s` : "⏰ Trop tard !";
+    e.classList.toggle("hot", l <= 4);
+    if (l !== lastQT && l <= 3 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) { lastQT = l; if (l > 0) beep(1000 + (3 - l) * 200, 0.08, "square", 0.3); }
+  });
+}, 250);
 setInterval(() => { // minuteur de gage : réglé par l'animateur
   document.querySelectorAll("#gt").forEach((e) => {
     const g = S?.gt;
@@ -1552,7 +1575,7 @@ function showRules(m) {
   document.querySelector(".rules")?.remove();
   const c = m.content || {}, teams = m.mode === "teams";
   const rows = [`<p class="rgoal">🏁 Objectif : <b>${m.target} points</b>${teams ? " pour ton équipe" : ""}</p>`];
-  if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · mauvaise réponse <b class="neg">−1</b> · 2 jokers : 🔤 indice, ✂️ 50/50</span></div>`);
+  if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · <b>10 s</b> pour répondre (20 s si tu écris) · faux ou trop lent <b class="neg">−1</b> et tu passes la question suivante · 2 jokers : 🔤 indice, ✂️ 50/50 (+5 s)</span></div>`);
   if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
   rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);

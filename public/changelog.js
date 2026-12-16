@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.2";
+const APP_VERSION = "2.5.3";
 const CHANGELOG = [
+  { v: "2.5.3", d: "16/12/2026", t: "Quiz : fini le buzz « pour réfléchir après »", n: [
+    "Après un buzz, tu as 10 s pour répondre (20 s si tu choisis d'écrire, +5 s par joker) : compte à rebours visible sur ton téléphone et sur la télé",
+    "Trop lent ou mauvaise réponse : −1 point, et tu passes la question suivante (le buzz est bloqué pour toi)",
+    "Parties sans télé : le téléphone de l'animateur peut jouer la musique et les sons (bouton « Activer sur ce téléphone »)",
+    "Paysage : roue plus petite et panneau d'infos défilable, plus rien n'est coupé",
+  ] },
   { v: "2.5.2", d: "16/12/2026", t: "L'animateur-joueur ne se perd plus", n: [
     "Quand tu joues aussi, ton écran joueur se rouvre tout seul au départ de la partie (plus besoin de recliquer sur « Je joue aussi »), et le bouton devient « Mon écran joueur »",
     "Le bouton « Je ne joue pas » n'est plus accessible depuis ton écran joueur : plus de risque de quitter ta place par erreur",
