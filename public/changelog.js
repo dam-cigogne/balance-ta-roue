@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.1";
+const APP_VERSION = "2.9.2";
 const CHANGELOG = [
+  { v: "2.9.2", d: "16/12/2026", t: "⚔️ Défis : calcul ou face à face", n: [
+    "Le face à face et le duel de calcul ne sortent plus sur la roue : ils sont réservés aux défis entre joueurs",
+    "Celui qui défie choisit l'épreuve (calcul avec niveau, ou face à face avec une épreuve tirée au hasard), puis son adversaire",
+    "Face à face en défi : l'animateur désigne le gagnant (+2), le perdant perd 2 points",
+    "Les règles affichées sur la télé expliquent les défis",
+  ] },
   { v: "2.9.1", d: "16/12/2026", t: "⚔️ Défis entre joueurs", n: [
     "Solo et équipes : en haut du téléphone, le bouton « ⚔️ Défi » permet à n'importe qui de défier quelqu'un en duel de calcul pendant une pause (quand la roue attend), 2 fois par joueur et par partie",
     "Grand écran d'alerte sur la télé : « ATTENTION — DÉFI ! » avec le nom et la photo du joueur qui défie, pendant qu'il choisit son adversaire et le niveau",
