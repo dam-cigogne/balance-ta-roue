@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.3";
+const APP_VERSION = "2.11.4";
 const CHANGELOG = [
+  { v: "2.11.4", d: "16/12/2026", t: "⚽ Gardien de penalty plus joli", n: [
+    "Nouveau gardien dessiné : maillot numéro 1, shorts, chaussettes, gros gants, visage expressif",
+  ] },
   { v: "2.11.3", d: "16/12/2026", t: "🚢 Correctif bataille navale", n: [
     "La grille pour placer ses bateaux s'affichait toute petite : elle est maintenant en pleine largeur et les cases se touchent bien (idem Simon, morpion, intrus)",
   ] },
