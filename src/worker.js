@@ -57,6 +57,14 @@ const mimeMatch = (typed, word) => {
   const got = wk.filter((k) => tk.some((x) => near(x, k)) || (k.length >= 4 && tc.includes(k))).reduce((n, k) => n + k.length, 0); // « cow boy », « cowboy sur un cheval »… comptent aussi
   return got / total >= 0.5; // indulgent : l'essentiel du mot suffit
 };
+// moitié du mot trouvée (ex. « cactus » ou « désert » pour « Cactus dans le désert ») : demi-points
+const mimePart = (typed, word) => {
+  const t = norm(typed), w = norm(word), keys = (x) => x.split(" ").filter((k) => k && !STOP.has(k));
+  const wk = keys(w), tk = keys(t);
+  if (wk.length < 2 || !tk.length) return false;
+  const near = (a, b) => lev(a, b) <= (b.length >= 9 ? 2 : b.length >= 4 ? 1 : 0), tc = t.replace(/ /g, "");
+  return wk.some((k) => k.length >= 3 && (tk.some((x) => near(x, k)) || (k.length >= 4 && tc.includes(k))));
+};
 const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 export default {
@@ -504,6 +512,7 @@ export class Room extends DurableObject {
       if (m.t === "mfend" && d.type === "fight" && d.chal && d.step === "play" && (pid === d.a || pid === d.b)) return this.fightVoteStart();
       if (m.t === "mfv" && d.type === "fight" && d.chal && d.step === "vote" && d.voters.includes(pid) && !(pid in d.vt)) { d.vt[pid] = m.w === d.a || m.w === d.b ? m.w : "tie"; return d.voters.every((id) => id in d.vt) ? this.fightTally() : true; }
       if (m.t === "next" && d.chal === pid && d.step === "done") return this.command({ t: "next" });
+      if (m.t === "mg" && d.type === "game" && d.step === "play" && (pid === d.a || pid === d.b)) return this.gameTap(pid, m.v);
       if (m.t === "mcalc" && d.type === "calc" && d.step === "play" && (pid === d.a || pid === d.b) && (d.wrong[pid] || 0) < 1) return this.calcAnswer(pid, m.v);
       if (m.t === "mcvs" && pid === (d.chal || g.turn?.pid)) return this.calcVs(m.pid);
       if (m.t === "mcl" && pid === (d.chal || g.turn?.pid)) return this.calcLvl(m.l);
@@ -582,7 +591,7 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
-  duels() { const c = this.cont(), l = []; if (c.dc !== false) l.push("calc"); if (c.dq !== false) l.push("quiz"); if (c.dv !== false) l.push("vf"); if (c.df === true) l.push("fight"); return l.length ? l : ["calc"]; }
+  duels() { const c = this.cont(), l = []; if (c.dc !== false) l.push("calc"); if (c.dq !== false) l.push("quiz"); if (c.dv !== false) l.push("vf"); if (c.dp !== false) l.push("pen"); if (c.dr !== false) l.push("ref"); if (c.df === true) l.push("fight"); return l.length ? l : ["calc"]; }
   cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
@@ -664,7 +673,7 @@ export class Room extends DurableObject {
     if (d.found.includes(pid)) return false;
     d.found.push(pid);
     const rank = d.found.length, pts = rank === 1 ? 3 : rank === 2 ? 2 : 1; // le plus rapide gagne le plus
-    this.ptsTo(pid, pts);
+    this.ptsTo(pid, pts - (d.part?.[pid] || 0)); // le demi-point déjà gagné est déduit
     if (d.draw) this.ptsTo(d.pid, rank === 1 ? 4 : 1); // dessin : le dessinateur gagne plus que le meilleur devineur (+4 au 1er trouvé, +1 par autre)
     else if (rank === 1) this.ptsTo(d.pid, 1); // le mimeur marque 1 point s'il fait trouver au moins une personne (anti-triche)
     d.pts = { ...(d.pts || {}), [pid]: pts };
@@ -678,6 +687,8 @@ export class Room extends DurableObject {
     if (Date.now() > d.end + 1500 || Date.now() < d.at) return false;
     if (mimeMatch(text, d.word)) { d.answers.push({ pid, text: clean(text, 60), ok: true }); return this.mimeWin(pid); }
     if (d.answers.filter((x) => x.pid === pid).length >= 12) return false;
+    d.part ||= {};
+    if (!d.part[pid] && mimePart(text, d.word)) { d.part[pid] = 1; this.ptsTo(pid, 1); d.answers.push({ pid, text: clean(text, 60), ok: false, part: true }); return true; } // la moitié du mot : +1 (une seule fois)
     d.answers.push({ pid, text: clean(text, 60), ok: false }); return true;
   }
 
@@ -765,6 +776,7 @@ export class Room extends DurableObject {
     const d = this.g.mini;
     if (this.g.stage !== "mini" || !d || !d.chal || d.step !== "ready" || !this.duels().includes(t)) return false;
     if (t === "fight") { d.type = "fight"; return true; }
+    if (t === "pen" || t === "ref") { d.type = "game"; d.kind = t; d.sc = {}; return true; }
     d.type = "calc"; d.kind = t; d.qs = t === "quiz" ? quizQs() : t === "vf" ? vfQs() : calcQs(d.lvl || "moyen"); return true;
   }
 
@@ -789,6 +801,51 @@ export class Room extends DurableObject {
     return true;
   }
 
+  // ---- petits jeux de défi sur téléphone : Réflexe (premier à taper quand ça passe au vert) et Penalty (tir / plongeon) ----
+  gameBegin() {
+    const d = this.g.mini; d.step = "play"; d.sc = {}; d.rd = 0; d.last = null; d.fin = false;
+    return d.kind === "ref" ? this.refRound() : this.penRound();
+  }
+  gameTick() {
+    const d = this.g.mini;
+    if (d.ph === "res") return d.fin ? this.gameFinish() : d.kind === "ref" ? this.refRound() : this.penRound();
+    if (d.kind === "ref") { if (d.ph === "wait") { d.ph = "go"; d.goReal = Date.now(); d.until = d.goReal + 5000; this.ctx.storage.setAlarm(d.until); return true; } return this.gameRes(null); } // personne n'a tapé : manche nulle
+    return this.penResolve();
+  }
+  refRound() { const d = this.g.mini, now = Date.now(); d.ph = "wait"; d.goAt = now + 2000 + rnd(4000); d.until = d.goAt; d.last = null; this.ctx.storage.setAlarm(d.until); return true; }
+  gameRes(w, extra = {}) { // fin d'une manche / d'un tir : on montre le résultat 2,5 s puis on enchaîne
+    const d = this.g.mini, now = Date.now();
+    if (w) d.sc[w] = (d.sc[w] || 0) + 1;
+    d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : 3500); this.ctx.storage.setAlarm(d.until);
+    const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
+    d.fin = d.kind === "ref" ? sa >= 2 || sb >= 2 || d.rd >= 5 : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
+    d.last = { w, ...extra }; return true;
+  }
+  gameFinish() {
+    const d = this.g.mini, sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
+    d.step = "done"; d.ph = null;
+    if (sa === sb) d.win = "tie";
+    else { d.win = sa > sb ? d.a : d.b; d.lose = sa > sb ? d.b : d.a; this.ptsTo(d.win, 2); this.ptsTo(d.lose, -2); }
+    d.autoAt = Date.now() + 9000; this.ctx.storage.setAlarm(d.autoAt); return true;
+  }
+  penRound() { const d = this.g.mini, now = Date.now(); d.ph = "pick"; d.shooter = d.rd % 2 === 0 ? d.a : d.b; d.keeper = d.shooter === d.a ? d.b : d.a; d.shot = null; d.dive = null; d.last = null; d.until = now + 8000; this.ctx.storage.setAlarm(d.until); return true; }
+  penResolve() {
+    const d = this.g.mini, goal = d.shot != null && d.shot !== d.dive;
+    return this.gameRes(goal ? d.shooter : null, { shooter: d.shooter, keeper: d.keeper, shot: d.shot, dive: d.dive, goal });
+  }
+  gameTap(pid, v) {
+    const d = this.g.mini, now = Date.now();
+    if (d.kind === "ref") {
+      const other = pid === d.a ? d.b : d.a;
+      if (d.ph === "wait") return this.gameRes(other, { fs: pid });
+      if (d.ph === "go") return this.gameRes(pid, { ms: now - d.goReal });
+      return false;
+    }
+    if (d.ph !== "pick" || !Number.isInteger(v) || v < 0 || v > 2) return false;
+    if (pid === d.shooter && d.shot == null) d.shot = v; else if (pid === d.keeper && d.dive == null) d.dive = v; else return false;
+    return d.shot != null && d.dive != null ? this.penResolve() : true;
+  }
+
   calcNext() {
     const g = this.g, d = g.mini, now = Date.now();
     d.prev = { t: d.qs[d.cur].t, v: d.qs[d.cur].o ? d.qs[d.cur].o[d.qs[d.cur].v] : d.qs[d.cur].v, who: d.lastWin || null }; d.lastWin = null; d.wrong = {};
@@ -810,6 +867,7 @@ export class Room extends DurableObject {
     if (d.type === "vf" && d.step === "play" && now >= d.until - 300) return this.vfFinish();
     if (d.chal && d.step === "done" && d.autoAt && now >= d.autoAt - 300) { this.command({ t: "next" }); return true; }
     if (d.type === "calc" && d.step === "play" && now >= d.until - 300) return this.calcNext();
+    if (d.type === "game" && d.step === "play" && now >= d.until - 150) return this.gameTick();
     if (d.type === "fight" && d.chal && d.step === "play" && now >= d.until - 300) return this.fightVoteStart();
     if (d.type === "fight" && d.chal && d.step === "vote" && now >= d.until - 300) return this.fightTally();
     if (d.type === "chaise") {
@@ -1145,9 +1203,9 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (g.bankOnly && ["dc", "dq", "dv", "df"].includes(m.k)) { // épreuves proposées dans les défis (au moins une)
+        if (g.bankOnly && ["dc", "dq", "dv", "dp", "dr", "df"].includes(m.k)) { // épreuves proposées dans les défis (au moins une)
           const c = { ...this.cont() }; c[m.k] = m.k === "df" ? c.df !== true : c[m.k] === false;
-          if (!["dc", "dq", "dv", "df"].some((k) => (k === "df" ? c.df === true : c[k] !== false))) return false;
+          if (!["dc", "dq", "dv", "dp", "dr", "df"].some((k) => (k === "df" ? c.df === true : c[k] !== false))) return false;
           g.content = c; return true;
         }
         if (!g.bankOnly || !["gage", "quiz", "mime", "draw", ...MINIS].includes(m.k)) return false;
@@ -1269,6 +1327,7 @@ export class Room extends DurableObject {
           else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); } // 8 s min : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s
           else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "fight" && d.chal) { d.step = "play"; d.until = d.at + 60000; this.ctx.storage.setAlarm(d.until); }
+          else if (d.type === "game") this.gameBegin();
           else if (d.type === "calc") { d.step = "play"; d.cur = 0; d.qat = d.at; d.until = d.at + (DUEL_MS[d.kind] || 15000); this.ctx.storage.setAlarm(d.until); }
           else d.step = "play";
           return true;
@@ -1335,6 +1394,10 @@ export class Room extends DurableObject {
       } else if (mn.type === "pred" && mn.step === "answer" && g.players[g.turn?.pid]?.bot) {
         mn.botBusy = true;
         later(2500 + rnd(4000), () => { if (g.mini !== mn || mn.step !== "answer") return false; const good = mn.choices.indexOf(mn.item[1]); return this.predFinish(rnd(2) === 0 ? good : rnd(mn.choices.length)); });
+      } else if (mn.type === "game" && mn.step === "play" && mn.ph !== "res") {
+        const bots = [mn.a, mn.b].filter((id) => g.players[id]?.bot), ph = mn.ph, rd = mn.rd;
+        const act = mn.kind === "ref" ? (ph === "go" ? bots : []) : bots.filter((id) => (id === mn.shooter ? mn.shot == null : mn.dive == null));
+        if (act.length) { mn.botBusy = true; later(mn.kind === "ref" ? 450 + rnd(700) : 1500 + rnd(3500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.ph !== ph || mn.rd !== rd) return false; return this.guest({ deserializeAttachment: () => ({}) }, act[rnd(act.length)], { t: "mg", v: rnd(3) }); }); }
       } else if (mn.type === "calc" && mn.step === "play") {
         const bs = [mn.a, mn.b].filter((id) => g.players[id]?.bot && !mn.wrong[id]), cur = mn.cur;
         if (bs.length) { mn.botBusy = true; later(2500 + rnd(5500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.cur !== cur) return false; const id = bs[rnd(bs.length)], qq = mn.qs[cur], v = qq.v; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mcalc", v: rnd(100) < 70 ? v : qq.o ? (v + 1) % qq.o.length : v + 1 + rnd(9) }); }); }
@@ -1493,6 +1556,13 @@ export class Room extends DurableObject {
         Object.assign(mini, { q: d.step === "ready" ? "" : d.item[0], choices: d.step === "ready" || d.step === "bet" ? [] : d.choices, bets: Object.keys(d.bets).length, total: n - 1, good: fin ? d.item[1] : null, ok: fin ? d.ok : null,
           pick: fin && d.pick != null ? d.choices[d.pick] : null, list: fin ? Object.entries(d.bets).map(([id, b]) => ({ name: nm(id), bet: b, right: b === d.ok })) : null });
         if (role === "p") { mini.myTurn = g.turn?.pid === pid; mini.meBet = pid in d.bets ? d.bets[pid] : null; }
+      } else if (d.type === "game") {
+        const nmk = (id) => id ? nm(id) : null;
+        Object.assign(mini, { kind: d.kind, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc?.[d.a] || 0, sb: d.sc?.[d.b] || 0, rd: d.rd || 0, ph: d.ph || null,
+          last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
+          shooter: d.step === "play" && d.kind === "pen" ? nmk(d.shooter) : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
+        if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, cur: id === d.b }));
+        if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.role = d.kind === "pen" ? (pid === d.shooter ? "shoot" : pid === d.keeper ? "keep" : null) : null; mini.picked = pid === d.shooter ? d.shot != null : pid === d.keeper ? d.dive != null : false; }
       } else if (d.type === "calc") {
         Object.assign(mini, { kind: d.kind || "calc", o: d.step === "play" ? d.qs[d.cur].o || null : null, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, lvl: d.lvl, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc[d.a] || 0, sb: d.sc[d.b] || 0, cur: d.cur, n: d.qs.length, q: d.step === "play" ? d.qs[d.cur].t : "",
           prev: d.prev ? { t: d.prev.t, v: d.prev.v, who: d.prev.who ? nm(d.prev.who) : null } : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });

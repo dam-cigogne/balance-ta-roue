@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.6";
+const APP_VERSION = "2.9.7";
 const CHANGELOG = [
+  { v: "2.9.7", d: "16/12/2026", t: "⚽ Défis : Penalty et Réflexe", n: [
+    "⚽ Penalty : à tour de rôle, l'un tire (gauche, centre, droite) et l'autre plonge. 3 tirs chacun, en cas d'égalité on continue",
+    "⚡ Réflexe : l'écran du téléphone passe du rouge au vert au hasard, le premier à taper gagne la manche (taper trop tôt = manche perdue). Premier à 2 manches",
+    "Mime / dessin à deux morceaux (ex. « Cactus dans le désert ») : trouver seulement « cactus » ou « désert » donne déjà +1 (une fois), le reste des points si on trouve tout",
+    "Les deux se choisissent dans le défi et se coupent / s'activent dans « Au programme » → ⚔️ Défis face à face",
+  ] },
   { v: "2.9.6", d: "16/12/2026", t: "⚔️ Défis : quiz et vrai/faux en face à face", n: [
     "Quand tu lances un défi, tu peux maintenant choisir : 🧮 Calcul, ❓ Quiz (5 questions à 4 choix) ou ⚡ Vrai/Faux (5 phrases)",
     "Le gage jugé par vote (blagues…) est coupé par défaut. Tout se règle dans « Au programme » → ⚔️ Défis face à face : tu actives ou coupes chaque épreuve",
