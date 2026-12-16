@@ -789,13 +789,16 @@ export class Room extends DurableObject {
         if (g.bankOnly && !g.contentOk) return false;
         if (g.stage !== "lobby" || (!left().length && !(g.bankOnly && Object.keys(g.players).length >= 2))) return false;
         g.stage = "idle"; this.nextTurn();
-        if (g.bankOnly) g.rulesN = (g.rulesN || 0) + 1; // les règles s'affichent sur la télé au départ
+        if (g.bankOnly) { g.rulesN = (g.rulesN || 0) + 1; g.rulesOpen = true; } // les règles s'affichent sur la télé jusqu'à ce que l'animateur les ait expliquées
         return true;
       case "rules": // rappel des règles sur la télé
         if (!g.bankOnly || g.stage === "lobby") return false;
-        g.rulesN = (g.rulesN || 0) + 1; return true;
+        g.rulesN = (g.rulesN || 0) + 1; g.rulesOpen = true; return true;
+      case "rulesclose": // l'animateur a expliqué les règles : la télé les retire, la roue est libre
+        if (!g.rulesOpen) return false;
+        g.rulesOpen = false; return true;
       case "spin":
-        if (g.stage !== "idle") return false; // roue des invités vide : la réserve prend le relais
+        if (g.stage !== "idle" || g.rulesOpen) return false; // roue des invités vide : la réserve prend le relais
         g.stage = "spinning"; return true;
       case "stop": {
         if (g.stage !== "spinning") return false;
@@ -1300,7 +1303,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;

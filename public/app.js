@@ -435,7 +435,8 @@ function guest(code) {
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = GROUP(s) && s.stage !== "end" && !s.duel && !s.mime && !s.quiz && (!embed || !s.myFace) ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
-    if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
+    if (s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") top = `<div class="card"><h2>📜 Écoute les règles</h2><p class="sub">L'animateur les explique. La roue démarre dès qu'il a fini !</p></div>`;
+    else if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
@@ -815,6 +816,7 @@ function remote(code, role, key) {
       const done = (d) => d?.step === "done";
       if (s.hold > 0 && s.stage !== "spinning") return null; // la roue freine encore
       if (s.stage === "lobby") return ["▶ Commencer le jeu", "start"];
+      if (s.rulesOpen && s.stage === "idle") return ["✅ Règles expliquées, on commence", "rulesclose"];
       return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
         : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
         : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : s.quiz.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : s.mime.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mini" ? (done(s.mini) ? ["Suite ▶", "next"] : s.mini.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"])
@@ -928,6 +930,11 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
     app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    if (boss && s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") { // règles à l'écran : explique-les, puis lance la partie
+      app.querySelectorAll("#spin").forEach((el) => el.remove());
+      app.querySelector(".phone")?.insertAdjacentHTML("afterbegin", `<div class="card"><h2>📜 Règles affichées sur la télé</h2><p class="sub">Explique-les à tout le monde. La roue reste bloquée jusqu'à ton signal.</p><button class="hot" id="rulesok">✅ Règles expliquées, on commence</button></div>`);
+      app.querySelector("#rulesok").onclick = () => send({ t: "rulesclose" });
+    }
     document.getElementById("abar")?.remove();
     if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
       const A = bossAct();
@@ -1749,7 +1756,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     }
     if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
     if (old && m.show && m.show !== old.show) whoosh();
-    if (old && m.bankOnly && (m.rulesN || 0) !== (old.rulesN || 0) && !viewer) showRules(m);
+    if (!m.rulesOpen) document.querySelector(".rules")?.remove(); // l'animateur a lancé la partie : les règles disparaissent
+    if (m.bankOnly && !viewer && ((old && (m.rulesN || 0) !== (old.rulesN || 0)) || (!old && m.rulesOpen))) showRules(m);
     if (old && (m.testN || 0) !== (old.testN || 0) && !viewer && audio) { fanfare(); flash("🔊 Le son marche !", ["🎵", "🎉"]); }
     if (m.quiz && old?.quiz) {
       if (m.quiz.step === "answer" && old.quiz.step !== "answer" && !m.quiz.solo) { beep(160, 0.6, "sawtooth", 0.3); say(`${m.quiz.who} a buzzé !`); }
@@ -1966,11 +1974,9 @@ function showRules(m) {
   rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
   const d = document.createElement("div");
   d.className = "rules";
-  d.innerHTML = `<div class="rbox"><h1>📜 Les règles</h1>${rows.join("")}<p class="sub">Appuie n'importe où pour fermer</p></div>`;
-  d.onclick = () => d.remove();
+  d.innerHTML = `<div class="rbox"><h1>📜 Les règles</h1>${rows.join("")}<p class="sub">L'animateur vous explique les règles… la partie démarre ensuite !</p></div>`;
   document.body.append(d);
-  setTimeout(() => d.remove(), 30000);
-  try { say("Voici les règles. Les points gagnés et perdus sont affichés à l'écran. Bonne partie !"); } catch {}
+  try { say("Voici les règles. Écoutez l'animateur : il va vous les expliquer."); } catch {}
 }
 
 /* la roue en direct (cadre) : si elle décroche de la partie, on la recharge toute seule */

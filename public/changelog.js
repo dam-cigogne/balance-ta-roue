@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.6";
+const APP_VERSION = "2.7.7";
 const CHANGELOG = [
+  { v: "2.7.7", d: "16/12/2026", t: "📜 Règles sous le contrôle de l'animateur", n: [
+    "Au départ, les règles restent affichées sur la télé et la roue est bloquée : l'animateur les explique, puis touche « Règles expliquées, on commence »",
+    "Le bouton « 📜 Afficher les règles sur la télé » fonctionne pareil en cours de partie",
+  ] },
   { v: "2.7.6", d: "16/12/2026", t: "✂️ Recadrer sa photo de fond", n: [
     "Deux nouveaux fonds : 🎄 Noël (sapins illuminés, guirlandes, neige) et 🎆 Nouvel An (feux d'artifice)",
     "Photo de fond : on la déplace au doigt et on zoome (pincer ou curseur) pour choisir le cadrage exact avant de l'envoyer sur la télé",
