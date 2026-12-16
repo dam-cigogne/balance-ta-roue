@@ -428,8 +428,8 @@ function guest(code) {
 let dtext = "";
 function quizPhone(d) {
   const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice</button>`}${d.mode === "type" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50</button>`}</div><p class="sub">🃏 Jokers restants : ${d.jk ?? 0} / 2</p>`;
-  if (d.step === "ready") return `<div class="card"><h2>❓ Quiz pour tous</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! Quand tout le monde est prêt, appuie.</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.</p>`}</div>`;
-  let h = `<div class="card"><h2>❓ Quiz pour tous · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
+  if (d.step === "ready") return `<div class="card"><h2>${d.solo ? "❓ Quiz pour " + esc(d.turnName || "") + " seulement" : "❓ Quiz pour tous"}</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! ${d.solo ? "La question est pour toi seul(e) : 10 s pour répondre." : "Quand tout le monde est prêt, appuie."}</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">${d.solo ? `${esc(d.turnName || "")} répond seul(e) à cette question : tu regardes !` : `Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.`}</p>`}</div>`;
+  let h = `<div class="card"><h2>${d.solo ? "❓ Quiz solo" : "❓ Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
   const qt = `<div class="mimetimer sm" id="qt"></div>`;
   if (d.step === "buzz") {
     h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">⚠️ Tu n'auras que 10 s pour répondre. Faux ou trop lent : −1 pt et tu passes la prochaine question.</p>`;
@@ -604,8 +604,8 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     else if (s.stage === "duel") b = boss
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
       : duelPhone(s.duel, "x", s.duel.oppName) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : "");
-    else if (s.stage === "quiz" && s.quiz.step === "ready") b = info("❓ Quiz pour tous", `${esc(turnName(s))} lance la question quand il est prêt.`) + `<button class="hot" id="go">▶ C'est parti</button><button class="alt" id="cancel">Annuler la question</button>`;
-    else if (s.stage === "quiz") b = info("❓ Quiz pour tous", esc(s.quiz.q)) + (s.quiz.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler la question</button>`);
+    else if (s.stage === "quiz" && s.quiz.step === "ready") b = info(s.quiz.solo ? "❓ Quiz pour le joueur seul" : "❓ Quiz pour tous", `${esc(turnName(s))} lance la question quand il est prêt.`) + `<button class="hot" id="go">▶ C'est parti</button><button class="alt" id="cancel">Annuler la question</button>`;
+    else if (s.stage === "quiz") b = info(s.quiz.solo ? "❓ Quiz pour le joueur seul" : "❓ Quiz pour tous", esc(s.quiz.q)) + (s.quiz.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler la question</button>`);
     else if (s.stage === "mime") b = mimePhone(s.mime, true) + (s.mime.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`);
     else if (wait) b = info("La roue s'arrête… 👀");
     else if (s.stage === "photo") b = info("📸 Photo mystère !", "Regarde l'écran 👀") + (boss && c?.photo ? `<img class="phcard" src="${picUrl(code, key, c.photo)}" alt="">` : "") + (boss ? `<button id="next">Suite</button>` : "");
@@ -1226,13 +1226,13 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "quiz" && s.quiz.step === "ready") {
-      h = `<span class="tag">❓ Quiz pour tous</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
+      h = `<span class="tag">${s.quiz.solo ? "❓ Quiz pour " + esc(turnName(s)) + " seulement" : "❓ Quiz pour tous"}</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
     } else if (s.stage === "quiz") {
       const d = s.quiz;
-      h = `<span class="tag">❓ Quiz pour tous</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
+      h = `<span class="tag">${d.solo ? "❓ Quiz pour " + esc(turnName(s)) + " seulement" : "❓ Quiz pour tous"}</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">❌ ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">⛔ ${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
-      else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><div class="mimetimer" id="qt"></div><p>${d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
-      else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
+      else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><div class="mimetimer" id="qt"></div><p>${d.solo ? "répond seul(e)" : d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
+      else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : d.solo ? "❌ Raté !" : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
       h = `<span class="tag">🎭 Mime · ${esc(d.cat)}</span><h2>${esc(d.mimer)} mime !</h2>`;
@@ -1380,7 +1380,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
-      if (m.stage === "quiz") { const f = () => { fanfare(); say(`Quiz pour tous ! ${m.turn ? m.turn.name + ", dis quand tu es prêt." : "Prêts ?"}`); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
+      if (m.stage === "quiz") { const f = () => { fanfare(); say(m.quiz.solo && m.turn ? `Quiz rien que pour ${m.turn.name} ! Dis quand tu es prêt.` : `Quiz pour tous ! ${m.turn ? m.turn.name + ", dis quand tu es prêt." : "Prêts ?"}`); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
       if (m.stage === "mime") { const f = () => { fanfare(); say(`Mime ! ${m.mime.mimer} va mimer. Dis-nous quand tu es prêt !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Mime !", ["🎭", "✨"]); f(); } }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Dites quand vous êtes prêts !`); }
       if (m.stage === "reveal") {
@@ -1405,13 +1405,13 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (old && m.bankOnly && (m.rulesN || 0) !== (old.rulesN || 0) && !viewer) showRules(m);
     if (old && (m.testN || 0) !== (old.testN || 0) && !viewer && audio) { fanfare(); flash("🔊 Le son marche !", ["🎵", "🎉"]); }
     if (m.quiz && old?.quiz) {
-      if (m.quiz.step === "answer" && old.quiz.step !== "answer") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.quiz.who} a buzzé !`); }
+      if (m.quiz.step === "answer" && old.quiz.step !== "answer" && !m.quiz.solo) { beep(160, 0.6, "sawtooth", 0.3); say(`${m.quiz.who} a buzzé !`); }
       if (m.quiz.step === "buzz" && old.quiz.step === "answer") { sadTrombone(); say(`${old.quiz.who} s'est trompé !`); }
-      if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
+      if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : m.quiz.solo ? `Raté ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
     }
     if (m.mime && old?.mime && m.mime.step === "play" && old.mime.step === "ready") { flash("C'est parti !", ["⏱", "🎭"]); fanfare(); say("C'est parti ! Une minute. Écrivez vos réponses sur vos téléphones !"); }
     if (m.duel && old?.duel && m.duel.step === "buzz" && old.duel.step === "ready") { flash("C'est parti !", ["⚡", "🧠"]); fanfare(); say(`Question : ${m.duel.q || ""} Buzzez !`); }
-    if (m.quiz && old?.quiz && m.quiz.step === "buzz" && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""} Buzzez !`); }
+    if (m.quiz && old?.quiz && (m.quiz.step === "buzz" || (m.quiz.solo && m.quiz.step === "answer")) && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""}${m.quiz.solo ? "" : " Buzzez !"}`); }
     if (m.mime && old?.mime) {
       if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
       if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `Le mot était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }

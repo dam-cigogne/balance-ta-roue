@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.6.0";
+const APP_VERSION = "2.6.1";
 const CHANGELOG = [
+  { v: "2.6.1", d: "16/12/2026", t: "Quiz pour tous OU pour le joueur seul", n: [
+    "Quand la roue tombe sur Quiz, c'est tiré au sort (solo et équipes) : soit « pour tous » (buzz), soit « pour le joueur seul » : il répond direct, sans buzz, en 10 s (20 s en écrivant), les autres regardent",
+    "Pour le joueur seul : bonne réponse +2 (ou +4 en écrivant), mauvaise réponse ou trop lent −1, et la question est finie",
+  ] },
   { v: "2.6.0", d: "16/12/2026", t: "La musique baisse quand la voix parle", n: [
     "Quand la voix lit une question (quiz, duel) ou une annonce, la musique descend et remonte dès la fin de la phrase (sur iPhone : courte pause puis reprise)",
   ] },

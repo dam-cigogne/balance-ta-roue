@@ -506,6 +506,7 @@ export class Room extends DurableObject {
     d.tried.push(pid);
     if (good) { d.win = pid; d.step = "done"; this.ptsTo(pid, typed ? 4 : 2); return true; }
     this.ptsTo(pid, -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
+    if (d.solo) { d.step = "done"; return true; } // quiz pour le joueur seul : fini, sans pénalité de tour
     p.pen = true;
     d.who = null; d.mode = null; d.at = Date.now();
     d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
@@ -515,7 +516,9 @@ export class Room extends DurableObject {
     const g = this.g, d = g.quiz;
     if (!d || d.step !== "answer" || !d.who) return false;
     const pid = d.who, p = g.players[pid];
-    d.tried.push(pid); this.ptsTo(pid, -1); if (p) p.pen = true;
+    d.tried.push(pid); this.ptsTo(pid, -1);
+    if (d.solo) { d.step = "done"; return true; }
+    if (p) p.pen = true;
     d.who = null; d.mode = null; d.at = Date.now();
     d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
@@ -874,7 +877,7 @@ export class Room extends DurableObject {
         g.cur = null; g.duel = null;
         const locked = Object.keys(g.players).filter((id) => g.players[id].pen); // a raté ou laissé filer la question d'avant : passe son tour
         for (const id of locked) g.players[id].pen = false;
-        g.quiz = { locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
+        g.quiz = { solo: this.group() && !!g.turn && Math.random() < 0.5, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
       case "gtimer": { // minuteur de gage, réglé par l'animateur (0 = arrêt)
@@ -886,7 +889,9 @@ export class Room extends DurableObject {
         const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "duel" ? g.duel : null;
         if (!d || d.step !== "ready" || Date.now() < (g.holdUntil || 0) - 200) return false;
         d.at = Date.now();
-        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); } else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
+        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); }
+        else if (g.stage === "quiz" && d.solo && g.turn) { d.who = g.turn.pid; d.ms = 0; d.mode = null; d.step = "answer"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); } // quiz pour le joueur seul : pas de buzz, il répond direct
+        else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
         return true;
       }
       case "mimeok": return this.mimeValidate(m.i | 0);
@@ -1056,7 +1061,7 @@ export class Room extends DurableObject {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
       quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
         good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true,
-        left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
+        solo: !!d.solo, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
       if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
     }
     let duel = null;
