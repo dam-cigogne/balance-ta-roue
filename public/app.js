@@ -553,7 +553,7 @@ function bgPop(code, key) { // choix du fond avec aperçu avant de valider
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
   const cur = S.bg || "none";
   let pick = null, file = null, fileUrl = null;
-  d.innerHTML = `<div class="cbox"><h1>🎨 Arrière-plan de la télé</h1><div class="bgprev" id="bgprev"></div><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="hot" id="bguse" disabled>Choisis un fond pour le voir ici</button><button class="alt" id="ccancel">Fermer</button></div>`;
+  d.innerHTML = `<div class="cbox bgpop"><h1>🎨 Arrière-plan de la télé</h1><div class="bgprev" id="bgprev"></div><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="hot" id="bguse" disabled>Choisis un fond pour le voir ici</button><button class="alt" id="ccancel">Fermer</button></div>`;
   document.body.append(d);
   const prev = d.querySelector("#bgprev"), use = d.querySelector("#bguse");
   const show = (id, url) => { prev.replaceChildren(buildBg(id, url)); use.disabled = false; use.textContent = id === "none" ? "✅ Retirer le fond" : "✅ Utiliser ce fond sur la télé"; };

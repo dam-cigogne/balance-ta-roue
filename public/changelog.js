@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.3";
+const APP_VERSION = "2.7.4";
 const CHANGELOG = [
+  { v: "2.7.4", d: "16/12/2026", t: "🎨 Fond : liste compacte", n: [
+    "Choix du fond sur téléphone : thèmes en 2 colonnes, aperçu toujours visible en haut, plus de contenu coupé",
+  ] },
   { v: "2.7.3", d: "16/12/2026", t: "🎨 Aperçu du fond", n: [
     "Arrière-plan de la télé : aperçu animé directement sur ton téléphone avant de valider (réglable dès le salon, avant de commencer)",
   ] },
