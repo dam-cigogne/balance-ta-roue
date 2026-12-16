@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
-import { MIMES } from "./mimes.js";
+import { MIMES, DRAWS } from "./mimes.js";
 import "../public/gages.js";
 
 const TEAMS = [
@@ -431,6 +431,18 @@ export class Room extends DurableObject {
     }
     if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
     if (m.t === "jk" && g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid) return this.jokerPick(pid, m); // solo / équipes : le joueur choisit lui-même son joker
+    if ((m.t === "dr" || m.t === "drclear") && g.stage === "mime" && g.mime?.draw && g.mime.pid === pid && g.mime.step === "play") { // le dessinateur : les traits sont relayés aussitôt aux autres
+      const st = g.mime.strokes;
+      if (m.t === "drclear") st.length = 0;
+      else {
+        const pts = (Array.isArray(m.p) ? m.p : []).slice(0, 80).map((n) => Math.max(0, Math.min(1000, n | 0)));
+        if (!pts.length || st.reduce((a, x) => a + x.p.length, 0) > 12000) return false;
+        if (m.n || !st.length) st.push({ c: /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : "#111111", w: Math.max(2, Math.min(60, m.w | 0 || 8)), p: pts });
+        else st[st.length - 1].p.push(...pts);
+      }
+      for (const w of this.ctx.getWebSockets()) if (w !== ws) try { w.send(JSON.stringify({ t: m.t, n: m.n ? 1 : 0, c: m.c, w: m.w, p: m.p })); } catch {}
+      return false;
+    }
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
@@ -575,7 +587,8 @@ export class Room extends DurableObject {
     d.found.push(pid);
     const rank = d.found.length, pts = rank === 1 ? 3 : rank === 2 ? 2 : 1; // le plus rapide gagne le plus
     this.ptsTo(pid, pts);
-    if (rank === 1) this.ptsTo(d.pid, 1); // le mimeur marque 1 point s'il fait trouver au moins une personne (anti-triche)
+    if (d.draw) this.ptsTo(d.pid, rank === 1 ? 4 : 1); // dessin : le dessinateur gagne plus que le meilleur devineur (+4 au 1er trouvé, +1 par autre)
+    else if (rank === 1) this.ptsTo(d.pid, 1); // le mimeur marque 1 point s'il fait trouver au moins une personne (anti-triche)
     d.pts = { ...(d.pts || {}), [pid]: pts };
     if (Object.keys(g.players).every((id) => id === d.pid || d.found.includes(id))) d.step = "done";
     return true;
@@ -661,8 +674,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime };
-        if (!c.gage && !c.quiz && !c.mime) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -706,11 +719,11 @@ export class Room extends DurableObject {
           return true;
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime"].filter((k) => c[k]);
+          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]);
           const k = kinds[rnd(kinds.length)] || "gage";
-          if (k === "quiz" || k === "mime") {
+          if (k === "quiz" || k === "mime" || k === "draw") {
             g.stage = "idle";
-            if (this.command({ t: k === "quiz" ? "quiz" : "mime" })) {
+            if (this.command(k === "quiz" ? { t: "quiz" } : { t: "mime", draw: k === "draw" })) {
               g.spins++;
               return true;
             }
@@ -892,22 +905,23 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (!g.bankOnly || !["gage", "quiz", "mime"].includes(m.k)) return false;
+        if (!g.bankOnly || !["gage", "quiz", "mime", "draw"].includes(m.k)) return false;
         const c = { ...this.cont() };
         c[m.k] = !c[m.k];
-        if (!c.gage && !c.quiz && !c.mime) return false;
+        if (!c.gage && !c.quiz && !c.mime && !c.draw) return false;
         g.content = c; return true;
       }
       case "mime": { // un joueur mime un mot secret, le premier qui trouve buzze
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
-        const cats = Object.keys(MIMES), cat = cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
+        const cats = Object.keys(MIMES), draw = !!m.draw, cat = draw ? "✏️ Dessin" : cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
         g.usedM ||= [];
-        let free = MIMES[cat].filter((w) => !g.usedM.includes(w));
-        if (!free.length) { g.usedM = g.usedM.filter((w) => !MIMES[cat].includes(w)); free = MIMES[cat]; }
+        const list = draw ? DRAWS : MIMES[cat];
+        let free = list.filter((w) => !g.usedM.includes(w));
+        if (!free.length) { g.usedM = g.usedM.filter((w) => !list.includes(w)); free = list; }
         const word = free[rnd(free.length)];
         g.usedM.push(word);
         g.cur = null; g.duel = null;
-        g.mime = { pid: g.turn.pid, cat, word, at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
+        g.mime = { pid: g.turn.pid, cat, word, draw, strokes: [], at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
         g.stage = "mime"; return true;
       }
       case "quiz": { // question de culture G ouverte à tous : le plus rapide à buzzer répond
@@ -940,7 +954,7 @@ export class Room extends DurableObject {
         const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "duel" ? g.duel : null;
         if (!d || d.step !== "ready" || Date.now() < (g.holdUntil || 0) - 200) return false;
         d.at = Date.now();
-        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); }
+        if (g.stage === "mime") { d.step = "play"; d.end = d.at + (d.draw ? 120e3 : 60e3); this.ctx.storage.setAlarm(d.end); }
         else if (g.stage === "quiz" && d.solo && g.turn) { d.who = g.turn.pid; d.ms = 0; d.mode = null; d.step = "answer"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); } // quiz pour le joueur seul : pas de buzz, il répond direct
         else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
         return true;
@@ -1108,7 +1122,7 @@ export class Room extends DurableObject {
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";
       const secret = role !== "a" ? false : !aPid || aPid === d.pid ? false : d.step !== "done"; // animateur-joueur : ni mot ni réponses des autres
-      mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: 60, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
+      mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: d.draw ? 120 : 60, draw: !!d.draw, strokes: d.draw ? d.strokes : undefined, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
         word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret };
       if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }

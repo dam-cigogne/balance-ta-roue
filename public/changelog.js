@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.6.3";
+const APP_VERSION = "2.6.4";
 const CHANGELOG = [
+  { v: "2.6.4", d: "16/12/2026", t: "✏️ Dessine, c'est gagné !", n: [
+    "Nouveau jeu dans la roue (solo / équipes, à cocher dans « On joue à quoi ? ») : un joueur reçoit un mot secret et le dessine sur son téléphone (couleurs, 3 épaisseurs, gomme, tout effacer)",
+    "Le dessin apparaît en direct sur l'écran et sur les téléphones des autres, qui écrivent leur réponse : 2 minutes, devineurs +3 / +2 / +1, et le dessinateur gagne plus : +4 dès qu'un joueur trouve, +1 par autre",
+  ] },
   { v: "2.6.3", d: "16/12/2026", t: "Écran WINNERS et case Grimace", n: [
     "Fin de partie solo / équipes : écran « WINNERS » avec la photo du gagnant en grand, son nom, ses points et un feu d'artifice (✕ pour le fermer)",
     "Nouvelle case 🤪 GRIMACE sur la roue (solo / équipes, avec les gages) : le joueur se prend en photo avec sa plus belle grimace, +1 point dans tous les cas, et la photo s'affiche en grand sur l'écran",

@@ -64,6 +64,8 @@ function connect(code, helloFn, handler) {
     const m = JSON.parse(e.data);
     if (m.t === "gone") { forget(location.pathname + location.search); return message("Cette partie n'existe plus."); }
     if (m.t === "denied") return message(m.why);
+    if (m.t === "dr" || m.t === "drclear") { applyDr(m); redrawPads(); return; }
+    if (m.t === "state") syncDraw(m);
     if (m.mode) document.body.dataset.theme = m.mode;
     if (m.t === "state" && m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); }
     if (m.t === "state" && m.quiz && m.quiz.left != null) qEnd = performance.now() + m.quiz.left;
@@ -74,6 +76,55 @@ function connect(code, helloFn, handler) {
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
 }
+/* « Dessine, c'est gagné » : dessin partagé en direct */
+let drawS = { key: "", strokes: [] };
+const drawTool = { c: "#111111", w: 10 }, DRAW_COLORS = ["#111111", "#e53935", "#1e88e5", "#43a047", "#fdd835", "#fb8c00", "#8d6e63"];
+const cloneSt = (a) => (a || []).map((x) => ({ c: x.c, w: x.w, p: [...x.p] }));
+function syncDraw(m) {
+  if (!m.mime?.draw) { drawS = { key: "", strokes: [] }; return; }
+  const k = m.mime.mimer + ":" + m.mime.at;
+  if (k !== drawS.key) { drawS.key = k; drawS.strokes = cloneSt(m.mime.strokes); }
+  else if (!m.mime.me) drawS.strokes = cloneSt(m.mime.strokes);
+}
+function paintPad(c) {
+  const x = c.getContext("2d"), k = c.width / 1000;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+  x.lineCap = x.lineJoin = "round";
+  for (const st of drawS.strokes) {
+    x.strokeStyle = st.c; x.fillStyle = st.c; x.lineWidth = st.w * k;
+    const p = st.p;
+    if (p.length < 4) { x.beginPath(); x.arc(p[0] * k, p[1] * k, st.w * k / 2, 0, 7); x.fill(); continue; }
+    x.beginPath(); x.moveTo(p[0] * k, p[1] * k);
+    for (let i = 2; i < p.length; i += 2) x.lineTo(p[i] * k, p[i + 1] * k);
+    x.stroke();
+  }
+}
+const redrawPads = () => document.querySelectorAll("canvas.drawpad").forEach(paintPad);
+function applyDr(m) {
+  if (m.t === "drclear") drawS.strokes = [];
+  else if (m.n || !drawS.strokes.length) drawS.strokes.push({ c: m.c || "#111111", w: m.w || 8, p: [...(m.p || [])] });
+  else drawS.strokes[drawS.strokes.length - 1].p.push(...(m.p || []));
+}
+function bindPad(c) {
+  c.dataset.b = "1"; paintPad(c);
+  if (c.dataset.edit !== "1") return;
+  let cur = null, buf = [], timer = null;
+  const pos = (e) => { const r = c.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 1000), Math.round(((e.clientY - r.top) / r.height) * 1000)]; };
+  const flush = () => { timer = null; while (buf.length) send({ t: "dr", p: buf.splice(0, 60) }); };
+  c.onpointerdown = (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} const [x, y] = pos(e); cur = { c: drawTool.c, w: drawTool.w, p: [x, y] }; drawS.strokes.push(cur); send({ t: "dr", n: 1, c: cur.c, w: cur.w, p: [x, y] }); paintPad(c); };
+  c.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const [x, y] = pos(e); cur.p.push(x, y); buf.push(x, y); paintPad(c); if (!timer) timer = setTimeout(flush, 90); };
+  c.onpointerup = c.onpointercancel = () => { flush(); cur = null; };
+}
+new MutationObserver(() => document.querySelectorAll("canvas.drawpad:not([data-b])").forEach(bindPad)).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-dc],[data-dw],#dclear");
+  if (!b) return;
+  if (b.id === "dclear") { drawS.strokes = []; send({ t: "drclear" }); redrawPads(); return; }
+  if (b.dataset.dc) drawTool.c = b.dataset.dc; else drawTool.w = +b.dataset.dw;
+  document.querySelectorAll("[data-dc]").forEach((x) => x.classList.toggle("on", x.dataset.dc === drawTool.c));
+  document.querySelectorAll("[data-dw]").forEach((x) => x.classList.toggle("on", +x.dataset.dw === drawTool.w));
+});
+const padHtml = (edit, tv) => `<canvas class="drawpad${tv ? " tvpad" : ""}" width="800" height="800" data-edit="${edit ? 1 : 0}"></canvas>${edit ? `<div class="drawtools">${DRAW_COLORS.map((c) => `<button class="dc ${drawTool.c === c ? "on" : ""}" data-dc="${c}" style="background:${c}" aria-label="couleur"></button>`).join("")}<button class="alt ${drawTool.c === "#ffffff" ? "on" : ""}" data-dc="#ffffff">🧽 Gomme</button><button class="alt ${drawTool.w === 5 ? "on" : ""}" data-dw="5">fin</button><button class="alt ${drawTool.w === 10 ? "on" : ""}" data-dw="10">moyen</button><button class="alt ${drawTool.w === 24 ? "on" : ""}" data-dw="24">gros</button><button class="alt" id="dclear">🗑 Effacer</button></div>` : ""}`;
 const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
 setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25000);
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
@@ -481,28 +532,29 @@ let mtext = "", seeWord = false;
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 function mimePhone(m, boss) {
   const sees = m.me || (boss && seeWord);
-  let h = `<div class="card"><h2>🎭 Mime · ${esc(m.cat)}</h2>`;
+  let h = `<div class="card"><h2>${m.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(m.cat)}</h2>`;
   if (m.step === "ready") {
-    if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : 1 minute pour le faire deviner, sans parler !</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
-    if (boss) return h + `<p class="sub">${esc(m.mimer)} se prépare.</p>${sees && m.word ? `<div class="mimeword">${esc(m.word)}</div>` : m.secret ? "" : `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`}<button class="hot" id="mgo">▶ C'est parti (lance la minute)</button></div>`;
+    if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : ${m.draw ? "2 minutes pour le faire deviner en dessinant (ni lettres, ni chiffres, sans parler) !" : "1 minute pour le faire deviner, sans parler !"}</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
+    if (boss) return h + `<p class="sub">${esc(m.mimer)} se prépare.</p>${sees && m.word ? `<div class="mimeword">${esc(m.word)}</div>` : m.secret ? "" : `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`}<button class="hot" id="mgo">▶ C'est parti (lance le chrono)</button></div>`;
     return h + `<p class="sub">${esc(m.mimer)} se prépare à mimer… Attends le top départ !</p></div>`;
   }
   if (m.step !== "done") h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
   else if (boss && !m.me && !m.secret && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
+  if (m.draw && m.step !== "ready") h += padHtml(m.me && m.step === "play", false);
   const fl = m.found || [];
   if (m.step === "done") {
     h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");
   } else if (m.me || boss) {
-    h += `<p class="sub">${m.me ? "Mime sans parler !" : esc(m.mimer) + " mime"} · les autres écrivent leur réponse sur leur téléphone. Le plus rapide gagne le plus de points.</p>`;
+    h += `<p class="sub">${m.me ? (m.draw ? "Dessine sans parler !" : "Mime sans parler !") : esc(m.mimer) + (m.draw ? " dessine" : " mime")} · les autres écrivent leur réponse sur leur téléphone. Le plus rapide gagne le plus de points.</p>`;
     if (fl.length) h += `<p class="sub">✅ Trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
     const wrong = (m.answers || []).filter((a) => !a.ok);
     if (wrong.length) h += `<p class="sub">Réponses non reconnues (touche ✅ si c'est bon) :</p>` + wrong.slice(-6).map((a) => `<button class="alt" data-mok="${a.i}">✅ ${esc(a.name)} : « ${esc(a.text)} »</button>`).join("");
-    h += `<button class="alt" id="mnone">⏹ Terminer le mime</button>`;
+    h += `<button class="alt" id="mnone">⏹ Terminer</button>`;
   } else if (m.iFound) {
     h += `<h2>✅ Trouvé ! +${m.myPts} pt${m.myPts > 1 ? "s" : ""}</h2><p class="sub">Attends la fin du mime, les autres cherchent encore.</p>`;
   } else {
-    h += `<p class="sub">${esc(m.mimer)} mime : écris ce que c'est, le plus vite possible !</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
+    h += `<p class="sub">${esc(m.mimer)} ${m.draw ? "dessine" : "mime"} : écris ce que c'est, le plus vite possible !</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
     if (m.tries) h += `<p class="sub">❌ Pas encore ça (${m.tries} essai${m.tries > 1 ? "s" : ""}), retente !</p>`;
     if (fl.length) h += `<p class="sub">Déjà trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
   }
@@ -598,7 +650,7 @@ function remote(code, role, key) {
     };
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
-    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"]].map(([k, v]) => `<button class="alt ${s.content?.[k] !== false ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
+    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"], ["draw", "✏️ Dessin"]].map(([k, v]) => `<button class="alt ${(k === "draw" ? s.content?.draw === true : s.content?.[k] !== false) ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div></div>`;
 const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons</h2><p class="sub">Sans télé, c'est ton téléphone qui joue la musique, les sons et la voix : touche le bouton une fois, puis garde le volume du téléphone assez haut. Les invités n'ont pas de son.</p><button id="phonesound">🔊 Activer sur ce téléphone</button></div>` : `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
     const modeCard = () => `<div class="card"><h2>📺 Écran ou pas ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">📺 Avec écran<br><small>télé / projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">📱 Sans écran<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
@@ -853,10 +905,10 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
       document.getElementById("cpop")?.remove();
       const sel = new Set(), d = Object.assign(document.createElement("div"), { id: "cpop" });
       const draw = () => {
-        d.innerHTML = `<div class="cbox"><h1>🎲 On joue à quoi ?</h1><p class="sub">Choisis ce qui sera dans la roue (au moins un)</p><div class="cpills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mimes"]].map(([k, v]) => `<button class="alt ${sel.has(k) ? "on" : ""}" data-k="${k}">${sel.has(k) ? "✅ " : ""}${v}</button>`).join("")}</div><button class="hot" id="cok" ${sel.size ? "" : "disabled"}>▶ Valider et commencer</button><button class="alt" id="ccancel">Annuler</button></div>`;
+        d.innerHTML = `<div class="cbox"><h1>🎲 On joue à quoi ?</h1><p class="sub">Choisis ce qui sera dans la roue (au moins un)</p><div class="cpills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mimes"], ["draw", "✏️ Dessin"]].map(([k, v]) => `<button class="alt ${sel.has(k) ? "on" : ""}" data-k="${k}">${sel.has(k) ? "✅ " : ""}${v}</button>`).join("")}</div><button class="hot" id="cok" ${sel.size ? "" : "disabled"}>▶ Valider et commencer</button><button class="alt" id="ccancel">Annuler</button></div>`;
         d.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { sel.has(b.dataset.k) ? sel.delete(b.dataset.k) : sel.add(b.dataset.k); draw(); }));
         d.querySelector("#ccancel").onclick = () => d.remove();
-        d.querySelector("#cok").onclick = () => { send({ t: "contentset", gage: sel.has("gage"), quiz: sel.has("quiz"), mime: sel.has("mime") }); send({ t: "start" }); d.remove(); };
+        d.querySelector("#cok").onclick = () => { send({ t: "contentset", gage: sel.has("gage"), quiz: sel.has("quiz"), mime: sel.has("mime"), draw: sel.has("draw") }); send({ t: "start" }); d.remove(); };
       };
       draw(); document.body.append(d);
     };
@@ -1078,7 +1130,7 @@ let face = null, faceId = 0;
 let quizMode = false; // solo : les cases « souvenir » deviennent des quiz
 let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
 let wheelKinds = ["gage", "quiz", "mime"]; // solo / équipes : ce que montrent les cases de la roue
-const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", anec: "SOUVENIR" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", anec: "💬" };
+const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", anec: "SOUVENIR" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", anec: "💬" };
 const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
@@ -1287,10 +1339,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : d.solo ? "❌ Raté !" : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
-      h = `<span class="tag">🎭 Mime · ${esc(d.cat)}</span><h2>${esc(d.mimer)} mime !</h2>`;
-      if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : 1 minute au chrono. Les autres écrivent leur réponse sur leur téléphone !</p>`;
-      else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
-      else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
+      h = `<span class="tag">${d.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(d.cat)}</span><h2>${esc(d.mimer)} ${d.draw ? "dessine" : "mime"} !</h2>`;
+      if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? "2 minutes" : "1 minute"} au chrono. Les autres écrivent leur réponse sur leur téléphone !</p>`;
+      else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
+      else h += `${d.draw ? padHtml(false, true) : ""}<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
       ${s.board.map((t, i) => `<div>${["🥇", "🥈", "🥉", "4️⃣"][i]} ${t.ico || ""} ${esc(t.name)} · ${t.score ?? t.pts} pt(s)</div>`).join("")}<button onclick="location.href='/'">Nouvelle partie</button>`;
@@ -1413,10 +1465,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (!old) window.__autoSound?.();
     if (!old && m.stage === "end" && m.winner && !document.getElementById("winners")) showWinners(m, code);
     quizMode = !!m.bankOnly;
-    if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
+    if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content?.draw ? ["draw"] : []).concat(m.content && !m.content.draw && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz" || m.stage === "grimace")) {
-      const kind = m.cur?.kind || (m.stage === "mime" ? "mime" : "quiz");
+      const kind = m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
       if (kind === "anec") noAnec = false;
       const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
       const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOKERS.includes(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
@@ -1436,7 +1488,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
       if (m.stage === "quiz") { const f = () => { fanfare(); say(m.quiz.solo && m.turn ? `Quiz rien que pour ${m.turn.name} ! Dis quand tu es prêt.` : `Quiz pour tous ! ${m.turn ? m.turn.name + ", dis quand tu es prêt." : "Prêts ?"}`); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
       if (m.stage === "grimace" && old.stage !== "grimace") { const f = () => { fanfare(); say(`Grimace ! ${m.grim?.name || ""}, fais la plus belle grimace de ta vie !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Grimace !", ["🤪", "😜"]); f(); } }
-      if (m.stage === "mime") { const f = () => { fanfare(); say(`Mime ! ${m.mime.mimer} va mimer. Dis-nous quand tu es prêt !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Mime !", ["🎭", "✨"]); f(); } }
+      if (m.stage === "mime") { const f = () => { fanfare(); say(m.mime.draw ? `Dessine, c'est gagné ! ${m.mime.mimer} va dessiner. Dis-nous quand tu es prêt !` : `Mime ! ${m.mime.mimer} va mimer. Dis-nous quand tu es prêt !`); }; if (old.stage === "spinning") afterLand = f; else { flash(m.mime.draw ? "Dessin !" : "Mime !", m.mime.draw ? ["✏️", "🎨"] : ["🎭", "✨"]); f(); } }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Dites quand vous êtes prêts !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
@@ -1466,7 +1518,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : m.quiz.solo ? `Raté ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
     }
     if (old && m.stage === "grimace" && m.grim?.step === "done" && old.grim?.step !== "done") { jingle(true); applause(3); confetti(); say(`Quelle grimace ! Un point pour ${m.grim.name} !`); }
-    if (m.mime && old?.mime && m.mime.step === "play" && old.mime.step === "ready") { flash("C'est parti !", ["⏱", "🎭"]); fanfare(); say("C'est parti ! Une minute. Écrivez vos réponses sur vos téléphones !"); }
+    if (m.mime && old?.mime && m.mime.step === "play" && old.mime.step === "ready") { flash("C'est parti !", ["⏱", "🎭"]); fanfare(); say(m.mime.draw ? "C'est parti ! Deux minutes. Devinez le dessin et écrivez vos réponses sur vos téléphones !" : "C'est parti ! Une minute. Écrivez vos réponses sur vos téléphones !"); }
     if (m.duel && old?.duel && m.duel.step === "buzz" && old.duel.step === "ready") { flash("C'est parti !", ["⚡", "🧠"]); fanfare(); say(`Question : ${m.duel.q || ""} Buzzez !`); }
     if (m.quiz && old?.quiz && (m.quiz.step === "buzz" || (m.quiz.solo && m.quiz.step === "answer")) && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""}${m.quiz.solo ? "" : " Buzzez !"}`); }
     if (m.mime && old?.mime) {
@@ -1658,6 +1710,7 @@ function showRules(m) {
   const c = m.content || {}, teams = m.mode === "teams";
   const rows = [`<p class="rgoal">🏁 Objectif : <b>${m.target} points</b>${teams ? " pour ton équipe" : ""}</p>`];
   if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · <b>10 s</b> pour répondre (20 s si tu écris) · faux ou trop lent <b class="neg">−1</b> et tu passes la question suivante · 2 jokers : 🔤 indice, ✂️ 50/50 (+5 s)</span></div>`);
+  if (c.draw) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (2 min)</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne plus que les devineurs : <b class="pos">+4</b> dès qu'une personne trouve, puis <b class="pos">+1</b> par autre</span></div>`);
   if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
   rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
