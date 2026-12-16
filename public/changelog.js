@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.7";
+const APP_VERSION = "2.5.8";
 const CHANGELOG = [
+  { v: "2.5.8", d: "16/12/2026", t: "iPhone : la musique ne se coupe plus au 2e morceau", n: [
+    "Sur iPhone/iPad, la musique enchaîne les morceaux sans couper (un seul lecteur audio, pas de fondu)",
+    "Écran d'attente sur téléphone : le petit QR animateur est masqué (le bouton suffit), plus de coupure en bas de page",
+  ] },
   { v: "2.5.7", d: "16/12/2026", t: "Musique sur l'écran « Écran prêt »", n: [
     "L'écran en attente de connexion (rétro / télé) peut jouer la musique d'ambiance pendant que tu règles ta partie : un appui sur OK (ou sur l'écran) la lance",
     "Dès que tu connectes l'écran à ta partie, il affiche l'attente avec le QR invités ; un nouvel appui sur OK relance le son",

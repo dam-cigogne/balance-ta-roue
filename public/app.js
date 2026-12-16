@@ -891,6 +891,7 @@ const qr = (text) => { const q = qrcode(0, "M"); q.addData(text); q.make(); retu
 const music = {
   els: [new Audio(), new Audio()], cur: 0, get el() { return this.els[this.cur]; }, tracks: [], i: 0, vol: 0.5, live: false, timer: null, step: 0,
   base: [], special: false, silent: false,
+  single: /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), // iPhone/iPad : seul l'élément audio débloqué par un appui peut rejouer → un seul lecteur, pas de fondu enchaîné
   async fetch(query) {
     try { return (await (await fetch("/api/music?" + query)).json()).tracks; } catch { return []; }
   },
@@ -899,7 +900,7 @@ const music = {
     if (!this.special) this.tracks = this.base;
     this.els.forEach((el) => {
       el.onended = () => { if (el === this.el) this.next(); };
-      el.ontimeupdate = () => { if (el === this.el && el.duration && el.duration - el.currentTime < 2.2 && !this.fading) this.next(); }; // fondu enchaîné avant la fin
+      el.ontimeupdate = () => { if (!this.single && el === this.el && el.duration && el.duration - el.currentTime < 2.2 && !this.fading) this.next(); }; // fondu enchaîné avant la fin
       el.onerror = () => { if (el !== this.el || !this.tracks.length) return; this.tracks.splice((this.i - 1) % this.tracks.length, 1); this.next(); };
     });
   },
@@ -920,6 +921,7 @@ const music = {
     if (!this.tracks.length) return this.synth();
     clearInterval(this.timer); this.timer = null;
     const t = this.tracks[this.i++ % this.tracks.length];
+    if (this.single) { const e = this.els[0]; this.cur = 0; this.els[1].pause(); e.src = t.url; e.volume = this.vol; e.play().catch(() => {}); const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; return; }
     const old = this.el; this.cur = 1 - this.cur; const nw = this.el;
     nw.src = t.url; nw._f = 0; nw.volume = 0; nw.play().catch(() => {});
     this.fading = true;
