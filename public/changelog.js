@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.6.2";
+const APP_VERSION = "2.6.3";
 const CHANGELOG = [
+  { v: "2.6.3", d: "16/12/2026", t: "Écran WINNERS et case Grimace", n: [
+    "Fin de partie solo / équipes : écran « WINNERS » avec la photo du gagnant en grand, son nom, ses points et un feu d'artifice (✕ pour le fermer)",
+    "Nouvelle case 🤪 GRIMACE sur la roue (solo / équipes, avec les gages) : le joueur se prend en photo avec sa plus belle grimace, +1 point dans tous les cas, et la photo s'affiche en grand sur l'écran",
+  ] },
   { v: "2.6.2", d: "16/12/2026", t: "Joker : c'est le joueur qui choisit", n: [
     "Solo et équipes : quand la roue tombe sur Joker, la personne choisit elle-même sur son téléphone (l'animateur peut toujours le faire aussi)",
     "Tour des joueurs : ordre fixe (ordre d'inscription) au lieu d'un tirage au sort à chaque tour, pour que ce soit toujours logique",

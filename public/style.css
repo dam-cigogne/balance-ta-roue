@@ -420,3 +420,13 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .amini{margin-top:14px;padding-top:10px;border-top:1px solid #ffffff22;font-size:.8em;opacity:.9}.amini .qr.small{width:12vh;padding:.8vh;margin:6px auto}.amini button{font-size:.95em;padding:8px 14px}
 @media (max-width:700px){.amini .qr,.amini p{display:none}}
 .lobbychips{max-height:26vh;overflow:hidden;gap:.6vh;align-content:flex-start}.lobbychips span{font-size:var(--fs,2.2vh)!important;padding:.2em .7em!important}
+.grimimg{display:block;max-width:min(100%,60vh);max-height:58vh;margin:1vh auto;border-radius:4vh;border:1vh solid var(--a);box-shadow:0 0 6vh #000a;animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}.label.file.big,label.file.big{display:block;text-align:center;font-size:1.3rem;padding:18px}
+#winners{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 40%,#12362a,#030b08 75%);display:flex;align-items:center;justify-content:center;text-align:center}
+#winners #wfx{position:absolute;inset:0;width:100%;height:100%}
+#winners .wbox{position:relative;display:flex;flex-direction:column;align-items:center;gap:2vh;animation:pop .8s cubic-bezier(.2,1.6,.4,1) both}
+#winners .wtitle{font-family:"Titre",sans-serif;font-size:min(11vw,12vh);color:#ffd54a;text-shadow:0 0 4vh #ffb300,0 .6vh 0 #7a5200;letter-spacing:.05em}
+#winners .wface{width:min(60vw,52vh);height:min(60vw,52vh);object-fit:cover;border-radius:50%;border:1.2vh solid #ffd54a;box-shadow:0 0 8vh #ffd54a99}
+#winners .wno{display:flex;align-items:center;justify-content:center;font-size:min(30vw,26vh);background:#0006}
+#winners .wname{font-family:"Titre",sans-serif;font-size:min(9vw,8vh);color:#fff}
+#winners .wpts{font-size:min(5vw,4.5vh);color:#ffe9a0}
+#winners .wclose{position:absolute;top:2vh;right:2vh;z-index:2;background:#0008;color:#fff;border:2px solid #fff6;border-radius:50%;width:6vh;height:6vh;font-size:3vh;padding:0}

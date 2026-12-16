@@ -84,7 +84,7 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -208,6 +208,7 @@ export class Room extends DurableObject {
     const url = new URL(req.url);
     if (url.pathname === "/api/photo") return this.photo(req, url);
     if (url.pathname === "/api/face") return this.face(req, url);
+    if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
     if (url.pathname === "/api/catalog") { // liste complète des gages et quiz (réponses comprises) : animateur uniquement
       const g = this.g, key = url.searchParams.get("key");
@@ -239,6 +240,30 @@ export class Room extends DurableObject {
     const bytes = await this.ctx.storage.get("photo");
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+  }
+
+  // case GRIMACE (solo / équipes) : le joueur dont c'est le tour envoie sa plus belle grimace, +1 point dans tous les cas, affichée en grand
+  async grimPhoto(req, url) {
+    const g = this.g;
+    if (!g) return json({ error: "absente" }, 404);
+    if (req.method === "POST") {
+      const token = url.searchParams.get("t");
+      const pid = token ? Object.keys(g.players).find((id) => g.players[id].token === token) : null;
+      if (!pid || g.stage !== "grimace" || g.grim?.pid !== pid || g.grim.step !== "shot") return json({ error: "refusé" }, 403);
+      if (Number(req.headers.get("content-length")) > 300000) return json({ error: "trop grande" }, 413);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > 300000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
+      await this.ctx.storage.put("gr:" + pid, bytes);
+      g.grim = { pid, step: "done", v: Date.now() };
+      this.ptsTo(pid, 1);
+      await this.save();
+      this.broadcast();
+      return json({ ok: true });
+    }
+    const pid = url.searchParams.get("p") || "";
+    const bytes = g.grim?.pid === pid && g.grim.v ? await this.ctx.storage.get("gr:" + pid) : null;
+    if (!bytes) return json({ error: "absente" }, 404);
+    return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } });
   }
 
   // selfie d'un joueur (modes équipes et solo) : au centre de la roue pendant son tour
@@ -673,6 +698,13 @@ export class Room extends DurableObject {
           g.stage = "photo";
           return true;
         }
+        if (g.bankOnly && g.spins > 0 && g.turn && this.cont().gage && rnd(7) === 0) { // case GRIMACE
+          g.spins++;
+          g.cur = { kind: "grimace", votes: {} };
+          g.grim = { pid: g.turn.pid, step: "shot", v: 0 };
+          g.stage = "grimace";
+          return true;
+        }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
           const c = this.cont(), kinds = ["gage", "quiz", "mime"].filter((k) => c[k]);
           const k = kinds[rnd(kinds.length)] || "gage";
@@ -823,8 +855,8 @@ export class Room extends DurableObject {
       case "soundtest": // l'écran joue une fanfare pour vérifier le son
         g.testN = (g.testN || 0) + 1; return true;
       case "next":
-        if (g.stage !== "reveal" && g.stage !== "photo" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
-        g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.dj = null;
+        if (g.stage !== "reveal" && g.stage !== "photo" && g.stage !== "grimace" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
+        g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.dj = null; g.grim = null;
         g.stage = (g.free ? !left().length : this.best() >= g.target) ? "end" : "idle";
         if (g.stage === "idle") this.nextTurn();
         return true;
@@ -935,6 +967,10 @@ export class Room extends DurableObject {
     const g = this.g;
     if (!g || !Object.values(g.players).some((p) => p.bot)) return;
     const later = (ms, fn) => setTimeout(async () => { try { if (this.g === g && fn()) { await this.save(); this.broadcast(); this.botTick(); } } catch {} }, ms);
+    if (g.stage === "grimace" && g.grim?.step === "shot" && g.players[g.grim.pid]?.bot && !g.grim.botBusy) { // faux joueur : grimace « imaginaire »
+      g.grim.botBusy = true; const gr = g.grim;
+      later(3500, () => { if (g.grim !== gr || gr.step !== "shot") return false; gr.step = "done"; gr.v = 0; this.ptsTo(gr.pid, 1); return true; });
+    }
     if (g.stage === "vote" && g.cur && !g.botVoted?.includes(g.cur.id ?? g.spins)) {
       const key = g.cur.id ?? g.spins;
       (g.botVoted ||= []).push(key);
@@ -1063,6 +1099,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
     base.tvLive = this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment(); return a?.role === "tv" && !a.ro; });
@@ -1128,8 +1165,8 @@ export class Room extends DurableObject {
       ...base, cur, duel, mime, quiz, score: this.best(), target: g.target,
       board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], n: players.filter(([, p]) => p.team === i).length, active: g.turn?.team === i }))
         : g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
-      winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i] })).sort((a, b) => b.v - a.v)[0]
-        : g.stage === "end" && g.mode === "solo" ? players.map(([, p]) => ({ name: p.name, v: p.pts })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins,
+      winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]
+        : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins,
       names: g.stage === "lobby" ? players.map(([, p]) => p.name) : undefined,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
       anecLeft: all.filter((e) => !e.used && e.kind === "anec").length,
