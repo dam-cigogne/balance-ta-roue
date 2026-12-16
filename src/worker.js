@@ -495,7 +495,7 @@ export class Room extends DurableObject {
       if (m.t === "mct" && pid === d.chal) return this.calcType(m.t2);
       if (m.t === "mb" && d.type === "chaise" && !d.out.includes(pid)) {
         if (d.step === "music") { d.out.push(pid); this.ptsTo(pid, -1); return true; } // faux départ
-        if (d.step === "buzz") { d.win = pid; d.ms = now - d.t0; d.step = "done"; this.ptsTo(pid, 3); return true; }
+        if (d.step === "buzz") { d.win = pid; d.ms = now - d.t0; d.step = "done"; this.ptsTo(pid, 1); return true; }
       }
       if (m.t === "mbet" && d.type === "pred" && d.step === "bet" && pid !== g.turn?.pid && !(pid in d.bets)) {
         d.bets[pid] = !!m.a;

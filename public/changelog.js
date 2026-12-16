@@ -4,6 +4,7 @@ const CHANGELOG = [
   { v: "2.9.5", d: "16/12/2026", t: "✏️ Dessins et mimes plus indulgents", n: [
     "Les réponses sont acceptées plus facilement : « cow-boy », « cowboy sur un cheval » ou « cowboy cheval » valident « Cowboy à cheval » (l'essentiel du mot suffit, fautes légères tolérées)",
     "Pendant qu'on dessine, la barre d'émojis ne recouvre plus les outils (gomme, effacer, taille)",
+    "Chaise musicale : le premier à buzzer gagne +1 au lieu de +3 (le décalage des téléphones jouait trop pour un si gros gain)",
   ] },
   { v: "2.9.4", d: "16/12/2026", t: "🛟 Quiz pour tous : plus de blocage", n: [
     "Si tout le monde avait raté (ou laissé filer) la question d'avant, plus personne n'est bloqué sur la suivante : avant, la question restait sans joueur",
