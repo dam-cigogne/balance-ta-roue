@@ -1187,6 +1187,7 @@ const music = {
   async load(style) {
     this.base = await this.fetch("style=" + encodeURIComponent(style));
     if (!this.special) this.tracks = this.base;
+    if (this.live && this.timer && this.tracks.length) this.next(); // la boucle maison tournait en attendant : on passe à la vraie musique
     this.els.forEach((el) => {
       el.onended = () => { if (el === this.el) this.next(); };
       el.ontimeupdate = () => { if (!this.single && el === this.el && el.duration && el.duration - el.currentTime < 2.2 && !this.fading) this.next(); }; // fondu enchaîné avant la fin
@@ -1212,13 +1213,15 @@ const music = {
     const t = this.tracks[this.i++ % this.tracks.length];
     if (this.single) { const e = this.els[0]; this.cur = 0; this.els[1].pause(); e.src = t.url; e.volume = this.vol; e.play().catch(() => {}); const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; return; }
     const old = this.el; this.cur = 1 - this.cur; const nw = this.el;
+    const id = (this.fadeId = (this.fadeId || 0) + 1), f0 = old._f ?? 1; // un nouveau fondu annule le précédent (sinon deux fondus se battent sur le volume et le son saccade)
     nw.src = t.url; nw._f = 0; nw.volume = 0; nw.play().catch(() => {});
     this.fading = true;
     const st = performance.now();
     const tick = () => {
+      if (id !== this.fadeId) return;
       const k = Math.min(1, (performance.now() - st) / 2000);
-      nw._f = k; nw.volume = this.vol * k;
-      old._f = 1 - k; old.volume = this.vol * (1 - k);
+      nw._f = k; nw.volume = Math.min(1, this.vol * k);
+      old._f = f0 * (1 - k); old.volume = Math.min(1, this.vol * old._f);
       if (k < 1) setTimeout(tick, 50); else { old.pause(); this.fading = false; }
     };
     tick();
@@ -1445,7 +1448,9 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain")?.remove();
     if (!viewer) document.documentElement.requestFullscreen?.().catch(() => {});
-    await loading; music.start(); mix(); flash("Bienvenue !", ["🎉", "🎈", "✨"]);
+    await loading; music.start(); mix();
+    let w = 0; try { w = +sessionStorage.getItem("btr-welcome") || 0; sessionStorage.setItem("btr-welcome", String(Date.now())); } catch {}
+    if (Date.now() - w > 20 * 60000) flash("Bienvenue !", ["🎉", "🎈", "✨"]); // pas à chaque rechargement de la télé
     if (!viewer) send({ t: "audio", on: true });
   };
   app.querySelector("#show").onclick = startShow;
