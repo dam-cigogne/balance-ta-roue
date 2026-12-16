@@ -733,16 +733,17 @@ let mtext = "", seeWord = false;
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 function mimePhone(m, boss) {
   const sees = m.me || (boss && seeWord);
-  let h = `<div class="card"><h2>${m.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(m.cat)}</h2>`;
+  const slim = m.draw && m.step !== "ready" && m.step !== "done" && !m.me && !boss && document.body.classList.contains("embed"); // téléphone sans télé : titre et chrono sont déjà en haut
+  let h = `<div class="card">${slim ? "" : `<h2>${m.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(m.cat)}</h2>`}`;
   if (m.step === "ready") {
     if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : ${m.draw ? "2 minutes pour le faire deviner en dessinant (ni lettres, ni chiffres, sans parler) !" : "1 minute pour le faire deviner, sans parler !"}</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
     if (boss) return h + `<p class="sub">${esc(m.mimer)} se prépare.</p>${sees && m.word ? `<div class="mimeword">${esc(m.word)}</div>` : m.secret ? "" : `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`}<button class="hot" id="mgo">▶ C'est parti (lance le chrono)</button></div>`;
     return h + `<p class="sub">${esc(m.mimer)} se prépare à mimer… Attends le top départ !</p></div>`;
   }
-  if (m.step !== "done") h += `<div class="mimetimer sm" id="mt"></div>`;
+  if (m.step !== "done" && !slim) h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
   else if (boss && !m.me && !m.secret && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
-  if (m.draw && m.step !== "ready") h += padHtml(m.me && m.step === "play", false);
+  if (m.draw && m.step !== "ready" && !(document.body.classList.contains("embed") && !m.me && !boss)) h += padHtml(m.me && m.step === "play", false); // écran joueur sans télé : le dessin est déjà en haut, le champ de réponse doit rester visible en bas
   const fl = m.found || [];
   if (m.step === "done") {
     h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");

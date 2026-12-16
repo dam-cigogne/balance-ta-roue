@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.9";
+const APP_VERSION = "2.7.10";
 const CHANGELOG = [
+  { v: "2.7.10", d: "16/12/2026", t: "✏️ Dessin : réponse visible", n: [
+    "Sur un téléphone sans télé, le champ pour écrire sa réponse remonte juste sous le dessin (plus de 2e dessin qui le pousse en bas)",
+  ] },
   { v: "2.7.9", d: "16/12/2026", t: "🔁 Chacun son tour", n: [
     "Un joueur dont le téléphone se met en veille quelques secondes ne perd plus sa place : fini les tours qui s'enchaînent pour le même joueur",
   ] },
