@@ -1,9 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.18";
+const APP_VERSION = "2.7.19";
 const CHANGELOG = [
+  { v: "2.7.19", d: "16/12/2026", t: "✏️ Fin de dessin", n: [
+    "Dessin : à la fin du chrono, la télé revient à la roue avec le mot et les gagnants (plus de mots écrasés en bas), et le tracé des traits est moins gourmand",
+  ] },
   { v: "2.7.18", d: "16/12/2026", t: "🎚 Réglages du son + dessin maître", n: [
     "Bouton « Réglages du son » : curseurs musique, voix et bruitages, qui agissent tout de suite sur l'écran",
-    "Dessin : à la fin du chrono, la télé revient à la roue avec le mot et les gagnants (plus de mots écrasés en bas), et le tracé des traits est moins gourmand",
     "Quand quelqu'un dessine, l'animateur voit son dessin sur son téléphone (il avait disparu en 2.7.10 quand une télé est connectée)",
   ] },
   { v: "2.7.17", d: "16/12/2026", t: "🔊 Voix plus claire", n: [
