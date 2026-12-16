@@ -404,6 +404,7 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
+    if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
@@ -604,6 +605,7 @@ export class Room extends DurableObject {
         g.stage = "spinning"; return true;
       case "stop": {
         if (g.stage !== "spinning") return false;
+        g.holdUntil = Date.now() + 6500; // la roue freine ~6 s : rien n'est dévoilé ni chronométré avant
         g.land = rnd(10000); // même case d'arrêt sur tous les écrans (télé, téléphones)
         const l = left();
         // case joker : 2 fois maximum par partie
@@ -628,9 +630,6 @@ export class Room extends DurableObject {
             g.stage = "idle";
             if (this.command({ t: k === "quiz" ? "quiz" : "mime" })) {
               g.spins++;
-              const lag = 7000; // la roue freine pendant ~6 s : le chrono et les buzz ne démarrent qu'une fois la case annoncée
-              if (g.mime && g.mime.step === "play") { g.mime.at += lag; g.mime.end += lag; this.ctx.storage.setAlarm(g.mime.end); }
-              if (g.quiz) g.quiz.at += lag;
               return true;
             }
             g.stage = "spinning";
@@ -826,8 +825,7 @@ export class Room extends DurableObject {
         const word = free[rnd(free.length)];
         g.usedM.push(word);
         g.cur = null; g.duel = null;
-        g.mime = { pid: g.turn.pid, cat, word, at: Date.now(), end: Date.now() + 60e3, step: "play", found: [], answers: [], pts: {} };
-        this.ctx.storage.setAlarm(g.mime.end); // fin du chrono : 1 minute
+        g.mime = { pid: g.turn.pid, cat, word, at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
         g.stage = "mime"; return true;
       }
       case "quiz": { // question de culture G ouverte à tous : le plus rapide à buzzer répond
@@ -846,8 +844,15 @@ export class Room extends DurableObject {
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null; g.duel = null;
-        g.quiz = { cat, item, choices, step: "buzz", who: null, tried: [], win: null, at: Date.now(), ms: 0, mode: null, hint: null, removed: [], said: null };
+        g.quiz = { cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
+      }
+      case "go": { // top départ : le mime ou le quiz commence vraiment
+        const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : null;
+        if (!d || d.step !== "ready" || Date.now() < (g.holdUntil || 0) - 200) return false;
+        d.at = Date.now();
+        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); } else d.step = "buzz";
+        return true;
       }
       case "mimeok": return this.mimeValidate(m.i | 0);
       case "mimenone": // personne ne trouve : on révèle le mot
@@ -884,6 +889,11 @@ export class Room extends DurableObject {
     if (g.stage === "spinning" && g.turn && g.players[g.turn.pid]?.bot && !g.botSpin) { // le faux joueur dont c'est le tour arrête la roue
       g.botSpin = true;
       later(2500 + rnd(2500), () => { g.botSpin = false; return g.stage === "spinning" && this.command({ t: "stop" }); });
+    }
+    const rd = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : null;
+    if (rd && rd.step === "ready" && !g.botGo && g.players[g.stage === "mime" ? rd.pid : g.turn?.pid]?.bot) { // un faux joueur dont c'est le tour dit « prêt » tout seul
+      g.botGo = true;
+      later(Math.max(0, (g.holdUntil || 0) - Date.now()) + 2000 + rnd(2500), () => { g.botGo = false; return this.command({ t: "go" }); });
     }
     const humans = Object.values(g.players).some((p) => !p.bot); // si un vrai joueur participe, les faux lui laissent le temps de buzzer
     const qz = g.quiz;
@@ -993,20 +1003,24 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null; base.land = g.land || 0; base.target = g.target;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
+    base.tvLive = this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment(); return a?.role === "tv" && !a.ro; });
+    const aPid = Object.keys(g.players).find((id) => g.aToken && g.players[id].token === g.aToken); // l'animateur joue aussi : il ne voit que ce que voient les joueurs base.land = g.land || 0; base.target = g.target;
     let mime = null;
     if (g.mime) {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";
-      mime = { cat: d.cat, step: d.step, at: d.at, el: Date.now() - d.at, tot: 60, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
-        word: d.step === "done" || role === "a" ? d.word : null };
-      if (role === "a" || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
+      const secret = role !== "a" ? false : !aPid || aPid === d.pid ? false : d.step !== "done"; // animateur-joueur : ni mot ni réponses des autres
+      mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: 60, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
+        word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret };
+      if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }
     let quiz = null;
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
-      quiz = { q: d.item[0], cat: d.cat, choices: d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
+      quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
         good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true };
-      if (role === "p") { quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
+      if (role === "p") { quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
     }
     let duel = null;
     if (g.duel) {
@@ -1024,7 +1038,7 @@ export class Room extends DurableObject {
       return {
         ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
-        live: g.noscreen && g.cur && g.stage !== "lobby" ? {
+        live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
           result: g.stage === "reveal" ? g.cur.result : null,
           author: g.stage === "reveal" && g.cur.result?.ok ? g.players[g.entries[g.cur.id]?.by]?.name || null : null,

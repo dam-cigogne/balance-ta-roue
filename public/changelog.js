@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.4.8";
+const APP_VERSION = "2.5.0";
 const CHANGELOG = [
+  { v: "2.5.0", d: "16/12/2026", t: "Une vraie logique : roue, « Prêt », écrans", n: [
+    "La roue freine d'abord : rien n'est dévoilé ni chronométré tant qu'elle n'est pas arrêtée (télé, téléphones joueurs et animateur)",
+    "Mime et quiz : une fois la case révélée, le mimeur (ou le joueur dont c'est le tour, ou l'animateur) appuie sur « Prêt, c'est parti ». Le chrono d'1 minute et les buzz ne démarrent qu'à ce moment-là, annoncés par la télé",
+    "Télé connectée : le téléphone de l'animateur n'affiche plus la roue en double. Sans télé : roue en direct sur son téléphone, et chaque joueur voit la roue puis son jeu",
+    "L'animateur qui joue aussi voit exactement comme les autres joueurs (plein écran, sans le mot du mime ni les réponses) avec une barre de commandes en haut (Tourner, STOP, C'est parti, Suite…)",
+  ] },
   { v: "2.4.8", d: "15/12/2026", t: "Le son de l'écran, enfin visible", n: [
     "Le téléphone animateur indique si le son de la télé est activé (✅) ou pas encore (🔇)",
     "Sur la télé, n'importe quelle touche de la télécommande débloque le son ; si le navigateur l'autorise déjà, il s'active tout seul",

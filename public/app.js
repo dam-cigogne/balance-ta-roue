@@ -51,6 +51,7 @@ function connect(code, helloFn, handler) {
     if (m.t === "state" && m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); }
     if (m.t === "state") remember(m);
     onMsg(m);
+    if (m.t === "state" && m.hold > 0) setTimeout(() => { if (S === m) { m.hold = 0; onMsg(m); } }, m.hold + 120); // la roue a fini de freiner : on dévoile
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
 }
@@ -332,7 +333,8 @@ function guest(code) {
   const render = () => {
     const s = S;
     let body = "";
-    if (s.quiz) body = quizPhone(s.quiz);
+    if (s.hold > 0) body = `<div class="card"><h2>🎡 La roue s'arrête…</h2><p class="sub">Regarde l'écran 👀</p></div>`;
+    else if (s.quiz) body = quizPhone(s.quiz);
     else if (s.mime) body = mimePhone(s.mime, false);
     else if (s.duel) body = duelPhone(s.duel, s.duel.side || "opp", s.duel.oppName);
     else if (s.stage === "vote" && s.myTurn) body = `<div class="card"><h2>🎯 À toi de faire le gage !</h2><p class="sub">${esc(s.text)}</p><p class="sub">Les autres votent.</p></div>`;
@@ -417,6 +419,7 @@ function guest(code) {
 let dtext = "";
 function quizPhone(d) {
   const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice</button>`}${d.mode === "type" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50</button>`}</div><p class="sub">🃏 Jokers restants : ${d.jk ?? 0} / 2</p>`;
+  if (d.step === "ready") return `<div class="card"><h2>❓ Quiz pour tous</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! Quand tout le monde est prêt, appuie.</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.</p>`}</div>`;
   let h = `<div class="card"><h2>❓ Quiz pour tous · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
   if (d.step === "buzz") {
     h += d.said ? "" : "";
@@ -451,9 +454,14 @@ const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0
 function mimePhone(m, boss) {
   const sees = m.me || (boss && seeWord);
   let h = `<div class="card"><h2>🎭 Mime · ${esc(m.cat)}</h2>`;
+  if (m.step === "ready") {
+    if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : 1 minute pour le faire deviner, sans parler !</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
+    if (boss) return h + `<p class="sub">${esc(m.mimer)} se prépare.</p>${sees && m.word ? `<div class="mimeword">${esc(m.word)}</div>` : m.secret ? "" : `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`}<button class="hot" id="mgo">▶ C'est parti (lance la minute)</button></div>`;
+    return h + `<p class="sub">${esc(m.mimer)} se prépare à mimer… Attends le top départ !</p></div>`;
+  }
   if (m.step !== "done") h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
-  else if (boss && !m.me && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
+  else if (boss && !m.me && !m.secret && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
   const fl = m.found || [];
   if (m.step === "done") {
     h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");
@@ -484,6 +492,8 @@ function bindDuel() {
     dt.focus();
   }
   on("#seeword", () => { seeWord = true; window.__render?.(); });
+  on("#mgo", () => send({ t: "go" }));
+  on("#qgo", () => send({ t: "go" }));
   const mt = app.querySelector("#mtext");
   if (mt) {
     mt.value = mtext; mt.oninput = () => (mtext = mt.value);
@@ -522,19 +532,23 @@ function remote(code, role, key) {
     const s = S, c = s.cur, boss = role === "a";
     const bossAct = () => {
       const done = (d) => d?.step === "done";
+      if (s.hold > 0 && s.stage !== "spinning") return null; // la roue freine encore
       return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
         : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
-        : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"])
+        : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : s.quiz.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : s.mime.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"])
         : s.stage === "duel" ? (done(s.duel) ? ["Suite ▶", "next"] : ["⏹ Annuler", "cancel"]) : s.stage === "guess" || s.stage === "bonus" ? ["🎤 À toi de choisir", "back"] : null;
     };
     window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
       const ov = document.getElementById("playov"); if (!ov) return;
       const A = bossAct();
       const b = ov.querySelector("#pact"); b.hidden = !A; if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
-      const w = ov.querySelector("#pwheel"); if (s.stage === "spinning" && w.hidden) w.hidden = false; else if (s.stage !== "spinning" && w.dataset.user !== "1" && !w.hidden) w.hidden = true;
+      const want = !s.tvLive && store.get("btr-in-" + code) ? `/?p=${code}` : `/?r=${code}&embed=1`; // sans télé : la roue en haut, ses boutons en bas, comme les autres joueurs
+      const pf = ov.querySelector("#pplay"); if (pf.getAttribute("src") !== want) pf.src = want;
     };
     window.__strip();
-    if (boss) { // la roue en direct, aussi quand il y a une télé : on la voit toujours depuis le téléphone animateur
+    if (boss && (s.tvLive || store.get("btr-in-" + code))) { // télé connectée, ou l'animateur joue : pas de roue en double sur son téléphone
+      aw?.remove(); aw = null; document.body.classList.remove("awheel-on");
+    } else if (boss) { // pas de télé : la roue en direct sur le téléphone de l'animateur
       if (!aw) { aw = document.createElement("div"); aw.id = "awheel"; aw.innerHTML = `<iframe src="/?w=${code}&a=${key}" title="La roue"></iframe>`; document.body.append(aw); }
       document.body.classList.toggle("awheel-on", !["lobby", "idle", "end"].includes(s.stage) || aw.dataset.keep === "1");
     }
@@ -568,9 +582,11 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
+    else if (s.hold > 0) b = info("🎡 La roue s'arrête… 👀");
     else if (s.stage === "duel") b = boss
       ? info("⚡ Duel contre " + esc(s.duel.oppName), esc(s.duel.q)) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`)
       : duelPhone(s.duel, "x", s.duel.oppName) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : "");
+    else if (s.stage === "quiz" && s.quiz.step === "ready") b = info("❓ Quiz pour tous", `${esc(turnName(s))} lance la question quand il est prêt.`) + `<button class="hot" id="go">▶ C'est parti</button><button class="alt" id="cancel">Annuler la question</button>`;
     else if (s.stage === "quiz") b = info("❓ Quiz pour tous", esc(s.quiz.q)) + (s.quiz.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler la question</button>`);
     else if (s.stage === "mime") b = mimePhone(s.mime, true) + (s.mime.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`);
     else if (wait) b = info("La roue s'arrête… 👀");
@@ -684,20 +700,22 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
       try { await navigator.clipboard.writeText(u); b.textContent = "✅ Lien copié"; } catch { prompt("Copie ce lien :", u); }
     });
     on("#shuffle", () => send({ t: "shuffle" }));
-    on("#playme", () => { // l'animateur joue aussi : son écran joueur s'ouvre en plein écran, avec une barre de commandes animateur
+    window.__openPlay = () => { // l'animateur joue aussi : son écran joueur s'ouvre en plein écran (avec la roue s'il n'y a pas de télé), plus une barre de commandes
       let ov = document.getElementById("playov");
       if (!ov) {
         ov = document.createElement("div"); ov.id = "playov";
-        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="pwheelb" class="alt">🎡</button><button id="pskip" class="alt">⏭</button></div><div id="pwheel" hidden><iframe src="/?w=${code}&a=${key}" title="La roue"></iframe></div><iframe id="pplay" src="/?r=${code}&embed=1" title="Mon écran joueur"></iframe>`;
+        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1" title="Mon écran joueur"></iframe>`;
         document.body.append(ov);
-        ov.querySelector("#playback").onclick = () => (ov.hidden = true);
-        ov.querySelector("#pwheelb").onclick = () => { const w = ov.querySelector("#pwheel"); w.hidden = !w.hidden; w.dataset.user = w.hidden ? "0" : "1"; };
+        ov.querySelector("#playback").onclick = () => { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; };
         ov.querySelector("#pskip").onclick = () => send({ t: "skip" });
-        ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "back") ov.hidden = true; else if (t) send({ t }); };
+        ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "back") { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; } else if (t) send({ t }); };
       }
       ov.hidden = false;
       window.__strip?.();
-    });
+    };
+    on("#playme", () => { try { sessionStorage.removeItem("btr-ovoff"); } catch {} window.__openPlay(); });
+    let ovOff = false; try { ovOff = sessionStorage.getItem("btr-ovoff") === "1"; } catch {}
+    if (role === "a" && store.get("btr-in-" + code) && s.stage !== "lobby" && !ovOff && !document.getElementById("playov")) window.__openPlay(); // il joue : son écran joueur s'ouvre tout seul
     on("#opencat", async () => {
       catView = true; render(); scrollTo(0, 0);
       if (!catData) { try { catData = await (await fetch(`/api/catalog?r=${code}&key=${key}`)).json(); if (catData.error) { catData = null; catView = false; alert("Réservé à l'animateur."); } } catch { catView = false; } render(); }
@@ -772,7 +790,7 @@ const soundCard = () => `<div class="card"><h2>🔊 Son de l'écran</h2><p class
     on("[data-s]", (el) => send({ t: "style", style: el.dataset.s }));
     on("[data-vol]", (el) => send({ t: "vol", d: +el.dataset.vol }));
     on("[data-f]", (el) => send({ t: "play", track: found[+el.dataset.f] }));
-    for (const [id, t] of [["djoff", "djoff"], ["extra", "extra"], ["voice", "voice"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"], ["soundtest", "soundtest"], ["music2", "music"]]) on("#" + id, () => send({ t }));
+    for (const [id, t] of [["djoff", "djoff"], ["extra", "extra"], ["voice", "voice"], ["skip", "skip"], ["start", "start"], ["spin", "spin"], ["stop", "stop"], ["go", "go"], ["close", "closeVote"], ["next", "next"], ["cancel", "cancel"], ["music", "music"], ["soundtest", "soundtest"], ["music2", "music"]]) on("#" + id, () => send({ t }));
     on("#volm", () => send({ t: "vol", d: -1 }));
     on("#volp", () => send({ t: "vol", d: 1 }));
     const pic = app.querySelector("#pic");
@@ -1134,7 +1152,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
     else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Scanne et rejoins la partie !" : "Scanne et balance !"}</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
       <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
-    else if (!settled || s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
+    else if (s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
+    else if (!settled) h = `<h2 class="quote">🎡 La roue ralentit…</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? `${[s.content?.gage !== false && "Gage", s.content?.quiz !== false && "Quiz", s.content?.mime !== false && "Mime"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1")} : la roue décide !` : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}</p>`}`;
     else if (s.stage === "photo") h = `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
@@ -1151,6 +1170,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>`;
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
+    } else if (s.stage === "quiz" && s.quiz.step === "ready") {
+      h = `<span class="tag">❓ Quiz pour tous</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
     } else if (s.stage === "quiz") {
       const d = s.quiz;
       h = `<span class="tag">❓ Quiz pour tous</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
@@ -1160,7 +1181,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
       h = `<span class="tag">🎭 Mime · ${esc(d.cat)}</span><h2>${esc(d.mimer)} mime !</h2>`;
-      if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
+      if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : 1 minute au chrono. Les autres écrivent leur réponse sur leur téléphone !</p>`;
+      else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div><p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
       else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
@@ -1265,7 +1287,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     document.body.append(el); setTimeout(() => el.remove(), 3300);
   };
 
-  connect(code, () => ({ t: "hello", role: "tv", key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey }), (m) => {
+  connect(code, () => ({ t: "hello", role: "tv", key: viewer ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey }), (m) => {
     if (m.t === "react") return void float(m.e);
     if (m.t !== "state") return;
     const old = S; S = m;
@@ -1300,8 +1322,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
-      if (m.stage === "quiz") { const f = () => { fanfare(); say("Quiz pour tous ! Buzzez le plus vite possible !"); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
-      if (m.stage === "mime") { const f = () => { fanfare(); say(`Mime ! ${m.mime.mimer} mime, vous avez une minute. Écrivez vos réponses sur vos téléphones !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Mime !", ["🎭", "✨"]); f(); } }
+      if (m.stage === "quiz") { const f = () => { fanfare(); say(`Quiz pour tous ! ${m.turn ? m.turn.name + ", dis quand tu es prêt." : "Prêts ?"}`); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
+      if (m.stage === "mime") { const f = () => { fanfare(); say(`Mime ! ${m.mime.mimer} va mimer. Dis-nous quand tu es prêt !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Mime !", ["🎭", "✨"]); f(); } }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Buzzez !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? true : r.ok;
@@ -1329,6 +1351,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.quiz.step === "buzz" && old.quiz.step === "answer") { sadTrombone(); say(`${old.quiz.who} s'est trompé !`); }
       if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
     }
+    if (m.mime && old?.mime && m.mime.step === "play" && old.mime.step === "ready") { flash("C'est parti !", ["⏱", "🎭"]); fanfare(); say("C'est parti ! Une minute. Écrivez vos réponses sur vos téléphones !"); }
+    if (m.quiz && old?.quiz && m.quiz.step === "buzz" && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say("Buzzez le plus vite possible !"); }
     if (m.mime && old?.mime) {
       if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
       if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `Le mot était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
