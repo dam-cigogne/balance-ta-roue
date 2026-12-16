@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.5";
+const APP_VERSION = "2.9.6";
 const CHANGELOG = [
+  { v: "2.9.6", d: "16/12/2026", t: "⚔️ Défis : quiz et vrai/faux en face à face", n: [
+    "Quand tu lances un défi, tu peux maintenant choisir : 🧮 Calcul, ❓ Quiz (5 questions à 4 choix) ou ⚡ Vrai/Faux (5 phrases)",
+    "Le gage jugé par vote (blagues…) est coupé par défaut. Tout se règle dans « Au programme » → ⚔️ Défis face à face : tu actives ou coupes chaque épreuve",
+    "Même règle que le calcul : un seul essai par question, le meilleur gagne +2, le perdant −2, la partie reprend toute seule",
+  ] },
   { v: "2.9.5", d: "16/12/2026", t: "✏️ Dessins et mimes plus indulgents", n: [
     "Les réponses sont acceptées plus facilement : « cow-boy », « cowboy sur un cheval » ou « cowboy cheval » valident « Cowboy à cheval » (l'essentiel du mot suffit, fautes légères tolérées)",
     "Pendant qu'on dessine, la barre d'émojis ne recouvre plus les outils (gomme, effacer, taille)",

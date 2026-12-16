@@ -487,3 +487,7 @@ button.alt small{display:block;font-weight:400;font-size:.72em;opacity:.8;margin
 @keyframes chalblink{from{opacity:1}to{opacity:.45}}
 .inrow{display:flex;gap:8px;align-items:stretch}.inrow input{flex:1;min-width:0}.inrow .clr{width:auto;flex:none;padding:0 18px;margin:0}
 body:has(canvas.drawpad[data-edit="1"]) .react{position:static}
+
+.calcq.txt{font-size:1.25em;line-height:1.25;color:#fff}.tv .calcq.txt{font-size:min(4.6vw,7vh)}
+.chcol{display:flex;flex-direction:column;gap:8px;margin:8px 0}.chcol button{width:100%;text-align:left}
+.chtv{display:grid;grid-template-columns:1fr 1fr;gap:1.2vh 2vw;margin:1vh 0;font-size:min(3.2vw,4.8vh);color:#f4ead0}.chtv span{background:rgba(255,255,255,.08);border-radius:14px;padding:1vh 1.5vw}
