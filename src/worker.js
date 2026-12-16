@@ -609,6 +609,9 @@ export class Room extends DurableObject {
       case "resume":
         if (!g.pause) return false;
         g.pause = null; g.show = null; g.slide = false; return true;
+      case "noscreen": // choix « avec écran / sans écran » (avant le départ) : décide d'où sort le son
+        if (g.stage !== "lobby") return false;
+        g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.stage !== "lobby") return false;
         const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime };

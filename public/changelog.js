@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.5";
+const APP_VERSION = "2.5.6";
 const CHANGELOG = [
+  { v: "2.5.6", d: "16/12/2026", t: "Choix « Avec écran / Sans écran »", n: [
+    "Animateur, avant le départ : deux boutons « 📺 Avec écran » ou « 📱 Sans écran », modifiables à tout moment dans l'attente",
+    "Sans écran : le son (musique, voix, effets) sort de ton téléphone ; avec écran : de la télé. Le bloc « Connecter l'écran » disparaît en mode sans écran",
+  ] },
   { v: "2.5.5", d: "16/12/2026", t: "Écran d'attente : le QR sert aux invités", n: [
     "L'écran du début affiche en grand le QR pour rejoindre la partie (avec le code) et la liste des inscrits, sur fond de musique",
     "Le QR animateur passe en petit en bas, et seulement tant qu'aucun animateur n'est connecté",
