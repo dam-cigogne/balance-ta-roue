@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.6";
+const APP_VERSION = "2.5.7";
 const CHANGELOG = [
+  { v: "2.5.7", d: "16/12/2026", t: "Musique sur l'écran « Écran prêt »", n: [
+    "L'écran en attente de connexion (rétro / télé) peut jouer la musique d'ambiance pendant que tu règles ta partie : un appui sur OK (ou sur l'écran) la lance",
+    "Dès que tu connectes l'écran à ta partie, il affiche l'attente avec le QR invités ; un nouvel appui sur OK relance le son",
+  ] },
   { v: "2.5.6", d: "16/12/2026", t: "Choix « Avec écran / Sans écran »", n: [
     "Animateur, avant le départ : deux boutons « 📺 Avec écran » ou « 📱 Sans écran », modifiables à tout moment dans l'attente",
     "Sans écran : le son (musique, voix, effets) sort de ton téléphone ; avec écran : de la télé. Le bloc « Connecter l'écran » disparaît en mode sans écran",

@@ -1543,6 +1543,18 @@ async function waitPage() {
   try { c = (await (await fetch("/api/pairopen", { method: "POST" })).json()).c || ""; } catch {}
   if (!c) { app.innerHTML = `<div class="waitscr"><h1>Pas de connexion</h1><button id="again">Réessayer</button></div>`; app.querySelector("#again").onclick = () => location.reload(); return; }
   app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p></div>`;
+  // musique d'attente pendant que l'animateur règle sa partie (un appui sur OK / l'écran suffit pour la lancer)
+  let waitMusic = false;
+  const startWait = async () => {
+    if (waitMusic) return; waitMusic = true;
+    document.querySelector(".soundbtn")?.remove();
+    await music.load("fete"); music.start();
+    const t = app.querySelector(".waitscr"); if (t && !t.querySelector(".track")) t.insertAdjacentHTML("beforeend", `<p class="track sub"></p>`);
+  };
+  const wb = Object.assign(document.createElement("button"), { className: "soundbtn", autofocus: true, textContent: "🔊 Appuie sur OK pour lancer la musique d'attente" });
+  wb.onclick = startWait; document.body.append(wb); wb.focus();
+  document.addEventListener("keydown", () => startWait(), { once: true });
+  document.addEventListener("pointerdown", () => startWait(), { once: true });
   const poll = async () => {
     try {
       const r = await (await fetch("/api/pairget?c=" + c + "&t=" + Date.now(), { cache: "no-store" })).json();
