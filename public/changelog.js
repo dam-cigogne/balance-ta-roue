@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.1";
+const APP_VERSION = "2.7.2";
 const CHANGELOG = [
+  { v: "2.7.2", d: "16/12/2026", t: "✏️ Dessin en plein écran", n: [
+    "Pendant le dessin, la télé affiche uniquement le dessin en grand (la roue et le tableau reviennent ensuite sur l'écran principal)",
+    "Beaucoup de joueurs : le tableau montre les 5 premiers, le joueur dont c'est le tour s'il est plus loin, et « + N autres joueurs »",
+  ] },
   { v: "2.7.1", d: "16/12/2026", t: "🎲 Mini-jeux à la carte", n: [
     "Vrai/Faux, Chaise musicale, Pari et Face à face se cochent maintenant un par un dans « On joue à quoi ? » et « Au programme »",
   ] },

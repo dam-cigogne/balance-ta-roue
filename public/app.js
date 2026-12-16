@@ -45,10 +45,11 @@ const lobbyChips = (s) => {
 const boardHtml = (s) => {
   const b = s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
   const rows = b.map((t, i) => {
+    if (t.more) return `<div class="tm more"><b>+ ${t.more} autre${t.more > 1 ? "s" : ""} joueur${t.more > 1 ? "s" : ""}</b></div>`;
     const v = t.score ?? t.pts ?? 0, w = Math.min(100, (v / (s.target || 20)) * 100);
     const up = lastSc[t.name] !== undefined && v > lastSc[t.name]; lastSc[t.name] = v;
     const lead = top > 0 && v === top;
-    return `<div class="tm ${t.active ? "on" : ""} ${lead ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "var(--a)"};--w:${w}%"><em>${lead ? "👑" : t.ico || i + 1}</em><b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}${t.active ? `<small class="turn">🎯 à son tour</small>` : ""}</b><span>${v}</span></div>`;
+    return `<div class="tm ${t.active ? "on" : ""} ${lead ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "var(--a)"};--w:${w}%"><em>${lead ? "👑" : t.ico || t.rank || i + 1}</em><b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}${t.active ? `<small class="turn">🎯 à son tour</small>` : ""}</b><span>${v}</span></div>`;
   }).join("");
   return `<div class="board">${rows || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
 };
@@ -1400,6 +1401,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
+    app.querySelector(".tv")?.classList.toggle("drawfull", s.stage === "mime" && !!s.mime?.draw && s.mime.step !== "ready" && !(s.hold > 0)); // dessin : le dessin prend tout l'écran, la roue et le tableau reviennent ensuite
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;

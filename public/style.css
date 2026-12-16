@@ -432,3 +432,12 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 #winners .wclose{position:absolute;top:2vh;right:2vh;z-index:2;background:#0008;color:#fff;border:2px solid #fff6;border-radius:50%;width:6vh;height:6vh;font-size:3vh;padding:0}
 .drawpad{display:block;width:100%;max-width:min(92vw,62vh);aspect-ratio:1;background:#fff;border-radius:2vh;touch-action:none;margin:1vh auto;box-shadow:0 0 3vh #0008}.drawpad.tvpad{max-width:min(46vw,56vh)}
 .drawtools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}.drawtools .dc{width:42px;height:42px;border-radius:50%;border:3px solid #fff8;padding:0;min-width:0}.drawtools .dc.on,.drawtools .on{outline:3px solid #ffd54a}.drawtools .alt{padding:8px 12px;font-size:.95rem}
+.tv.drawfull>header,.tv.drawfull .stage{display:none}
+.tv.drawfull{padding:1vh 2vw;gap:0}
+.tv.drawfull .side{flex:1 1 0;justify-content:center;gap:.8vh;font-size:min(2.6vh,3.6vw)}
+.tv.drawfull .side>h2{font-size:min(4vh,6vw)}
+.tv.drawfull .mimetimer{font-size:min(6vh,10vw);margin:0}
+.tv.drawfull .tvpad{width:min(68vh,94vw);max-width:none;margin:0}
+.tv.drawfull .quote{font-size:min(5vh,8vw)}
+.tv.drawfull{display:flex;flex-direction:column}.tv.drawfull .side{width:100%}
+.tm.more{opacity:.75;justify-content:center;font-size:.85em;padding:.4vh 1vw}

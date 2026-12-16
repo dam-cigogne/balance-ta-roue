@@ -631,6 +631,15 @@ export class Room extends DurableObject {
     return this.mimeWin(x.pid);
   }
 
+  soloBoard() { // tableau solo : les 5 premiers, le joueur du moment s'il est plus loin, et « +N autres » (lisible même à 15 joueurs)
+    const g = this.g;
+    const all = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, rank: i + 1 }));
+    const top = all.slice(0, 5), act = all.find((x) => x.active && x.rank > 5);
+    if (act) top.push(act);
+    if (all.length > top.length) top.push({ more: all.length - top.length });
+    return top;
+  }
+
   vfFinish() { // vrai ou faux : le plus rapide parmi les bonnes réponses gagne 2, les autres bonnes réponses 1
     const g = this.g, d = g.mini;
     d.step = "done"; d.res = {};
@@ -1324,7 +1333,7 @@ export class Room extends DurableObject {
           author: g.stage === "reveal" && g.cur.result?.ok ? g.players[g.entries[g.cur.id]?.by]?.name || null : null,
         } : null,
         board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], active: g.turn?.team === i }))
-          : g.mode === "solo" ? Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
+          : g.mode === "solo" ? this.soloBoard() : null,
         score: this.best(), target: g.target,
         team: tm ? { i: g.players[pid].team, ...tm[g.players[pid].team], score: g.ts[g.players[pid].team] } : null,
         pic: Object.values(g.album || {}).some((a) => a.by === pid), pics: Object.values(g.album || {}).filter((a) => a.by === pid).length,
@@ -1346,7 +1355,7 @@ export class Room extends DurableObject {
     const shared = {
       ...base, cur, duel, mime, quiz, mini, score: this.best(), target: g.target,
       board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], n: players.filter(([, p]) => p.team === i).length, active: g.turn?.team === i }))
-        : g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
+        : g.mode === "solo" ? this.soloBoard() : null,
       winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]
         : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins,
       names: g.stage === "lobby" ? players.map(([, p]) => p.name) : undefined,
