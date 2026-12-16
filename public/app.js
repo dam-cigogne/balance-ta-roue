@@ -608,6 +608,18 @@ async function postBg(code, key, c) { // photo de fond recadrée (1600×900) : �
     return true;
   } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
 }
+function sndPop() { // curseurs de son en direct : tout se règle pendant la partie
+  document.getElementById("cpop")?.remove();
+  const d = Object.assign(document.createElement("div"), { id: "cpop" }), cur = () => S?.sv || { m: 1, v: 1, s: 1 };
+  const row = (k, ico, name) => `<div class="sndrow"><b>${ico} ${name}</b><output id="o${k}">${Math.round(cur()[k] * 100)} %</output><input type="range" min="0" max="100" step="5" value="${Math.round(cur()[k] * 100)}" data-sk="${k}"></div>`;
+  d.innerHTML = `<div class="cbox"><h1>🎚 Réglages du son</h1><p class="sub">Ça change tout de suite sur l'écran.</p>${row("m", "🎵", "Musique")}${row("v", "🗣", "Voix")}${row("s", "🔔", "Bruitages (roue, fanfares)")}<div class="row"><button class="alt" id="sndtest">🔔 Tester le son</button><button class="alt" id="sndreset">↺ Remettre à 100 %</button></div><button id="sndok">✅ Fermer</button></div>`;
+  document.body.append(d);
+  let t = null;
+  d.querySelectorAll("[data-sk]").forEach((r) => (r.oninput = () => { d.querySelector("#o" + r.dataset.sk).textContent = r.value + " %"; clearTimeout(t); t = setTimeout(() => { const v = (k) => d.querySelector(`[data-sk=${k}]`).value / 100; send({ t: "soundset", m: v("m"), v: v("v"), s: v("s") }); }, 120); }));
+  d.querySelector("#sndtest").onclick = () => send({ t: "soundtest" });
+  d.querySelector("#sndreset").onclick = () => { send({ t: "soundset", m: 1, v: 1, s: 1 }); d.querySelectorAll("[data-sk]").forEach((r) => { r.value = 100; d.querySelector("#o" + r.dataset.sk).textContent = "100 %"; }); };
+  d.querySelector("#sndok").onclick = () => d.remove();
+}
 function bgPop(code, key) { // choix du fond avec aperçu (et recadrage de la photo) avant de valider
   document.getElementById("cpop")?.remove();
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
@@ -733,7 +745,7 @@ let mtext = "", seeWord = false;
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 function mimePhone(m, boss) {
   const sees = m.me || (boss && seeWord);
-  const slim = m.draw && m.step !== "ready" && m.step !== "done" && !m.me && !boss && document.body.classList.contains("embed"); // téléphone sans télé : titre et chrono sont déjà en haut
+  const slim = m.draw && m.step !== "ready" && m.step !== "done" && !m.me && !boss && document.body.classList.contains("embed") && !S?.tvLive; // téléphone sans télé : titre et chrono sont déjà en haut
   let h = `<div class="card">${slim ? "" : `<h2>${m.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(m.cat)}</h2>`}`;
   if (m.step === "ready") {
     if (m.me) return h + `<div class="mimeword">${esc(m.word)}</div><p class="sub">Voilà ton mot, mémorise-le. Quand tu es prêt, lance le chrono : ${m.draw ? "2 minutes pour le faire deviner en dessinant (ni lettres, ni chiffres, sans parler) !" : "1 minute pour le faire deviner, sans parler !"}</p><button class="hot" id="mgo">✅ Prêt, c'est parti !</button></div>`;
@@ -743,7 +755,7 @@ function mimePhone(m, boss) {
   if (m.step !== "done" && !slim) h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
   else if (boss && !m.me && !m.secret && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
-  if (m.draw && m.step !== "ready" && !(document.body.classList.contains("embed") && !m.me && !boss)) h += padHtml(m.me && m.step === "play", false); // écran joueur sans télé : le dessin est déjà en haut, le champ de réponse doit rester visible en bas
+  if (m.draw && m.step !== "ready" && !(document.body.classList.contains("embed") && !S?.tvLive && !m.me && !boss)) h += padHtml(m.me && m.step === "play", false); // écran joueur sans télé : le dessin est déjà en haut, le champ de réponse doit rester visible en bas
   const fl = m.found || [];
   if (m.step === "done") {
     h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");
@@ -930,7 +942,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="sndbtn">🎚 Réglages du son</button>` : ""}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     if (boss && s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") { // règles à l'écran : explique-les, puis lance la partie
       app.querySelectorAll("#spin").forEach((el) => el.remove());
       app.querySelector(".phone")?.insertAdjacentHTML("afterbegin", `<div class="card"><h2>📜 Règles affichées sur la télé</h2><p class="sub">Explique-les à tout le monde. La roue reste bloquée jusqu'à ton signal.</p><button class="hot" id="rulesok">✅ Règles expliquées, on commence</button></div>`);
@@ -1161,6 +1173,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("#rankbtn", () => send({ t: "ranking" }));
     on("#updbtn", async (el) => { el.textContent = "Recherche…"; try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
     on("#bgbtn", () => bgPop(code, key));
+    on("#sndbtn", sndPop);
     on("#rulesgo", () => send({ t: "rules" }));
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -1478,7 +1491,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   let speaking = false, speakEnd = null;
   const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
     if (speaking === on) return; speaking = on; mix();
-  try { if (audio) bus().gain.setTargetAtTime(on ? 0.2 : 1, audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) baissés pendant la voix
+
     if (music.single && music.live && S?.music && !music.silent) { if (on) music.els[0].pause(); else music.els[0].play().catch(() => {}); }
   };
   let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
@@ -1491,15 +1504,16 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (!window.speechSynthesis) return quiet(false);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "fr-FR"; u.rate = 0.98; u.pitch = 1.05; u.volume = 1;
+    u.lang = "fr-FR"; u.rate = 0.98; u.pitch = 1.05; u.volume = S?.sv?.v ?? 1;
     const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr")); u.voice = fr.find((v) => /premium|enhanced|amélie|thomas|audrey|google/i.test(v.name)) || fr[0] || null; // voix française la plus nette disponible
     curU = u;
     u.onend = u.onerror = () => { if (curU !== u) return; clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     speechSynthesis.speak(u);
   };
   const mix = () => {
+    try { if (audio) bus().gain.setTargetAtTime((S?.sv?.s ?? 1) * (speaking ? 0.2 : 1), audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) : curseur de l'animateur, et baissés pendant la voix
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (speaking ? 0.06 : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (speaking ? 0.06 : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
   };
   let settled = true, afterLand = null;
 

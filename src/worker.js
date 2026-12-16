@@ -972,6 +972,10 @@ export class Room extends DurableObject {
         g.style = clean(m.style, 20) || "fete"; g.dj = null; g.music = true; return true;
       case "vol":
         g.vol = Math.min(1, Math.max(0.2, (g.vol ?? 1) + (m.d > 0 ? 0.2 : -0.2))); return true;
+      case "soundset": { // curseurs de l'animateur : musique, voix, bruitages (0 à 100 %)
+        const c = (v, d) => (Number.isFinite(+v) ? Math.min(1, Math.max(0, Math.round(+v * 20) / 20)) : d), o = g.sv || { m: 1, v: 1, s: 1 };
+        g.sv = { m: c(m.m, o.m), v: c(m.v, o.v), s: c(m.s, o.s) }; return true;
+      }
       case "voice":
         g.mute = !g.mute; return true;
       case "music":
@@ -1298,7 +1302,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1, voice: !g.mute,
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
