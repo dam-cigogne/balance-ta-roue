@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.7";
+const APP_VERSION = "2.9.8";
 const CHANGELOG = [
+  { v: "2.9.8", d: "16/12/2026", t: "👆 Défis : Tape-tape et Pierre-feuille-ciseaux", n: [
+    "👆 Tape-tape : 10 secondes pour taper le plus de fois possible sur son bouton, les compteurs montent en direct sur la télé",
+    "✊ Pierre-feuille-ciseaux : choix en secret puis révélation en même temps, premier à 2 manches (égalité = on rejoue)",
+    "Activables ou coupables dans « Au programme » → ⚔️ Défis face à face",
+  ] },
   { v: "2.9.7", d: "16/12/2026", t: "⚽ Défis : Penalty et Réflexe", n: [
     "⚽ Penalty : à tour de rôle, l'un tire (gauche, centre, droite) et l'autre plonge. 3 tirs chacun, en cas d'égalité on continue",
     "⚡ Réflexe : l'écran du téléphone passe du rouge au vert au hasard, le premier à taper gagne la manche (taper trop tôt = manche perdue). Premier à 2 manches",

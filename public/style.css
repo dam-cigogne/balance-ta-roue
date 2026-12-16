@@ -498,3 +498,4 @@ body:has(canvas.drawpad[data-edit="1"]) .react{position:static}
 .reflexTv.wait{background:#b3261e}.reflexTv.go{background:#1faa59;box-shadow:0 0 80px #3cff8f}
 .goalrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.goalb{display:flex;flex-direction:column;align-items:center;min-height:110px;font-size:2.2em;justify-content:center}.goalb small{font-size:.38em}
 .goalTv{font-size:min(20vw,28vh);line-height:1;margin:1vh 0}
+.tapb{min-height:260px;font-size:2.6em}.tapb:active{transform:scale(.97);filter:brightness(1.25)}

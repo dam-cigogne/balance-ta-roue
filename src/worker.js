@@ -591,7 +591,7 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
-  duels() { const c = this.cont(), l = []; if (c.dc !== false) l.push("calc"); if (c.dq !== false) l.push("quiz"); if (c.dv !== false) l.push("vf"); if (c.dp !== false) l.push("pen"); if (c.dr !== false) l.push("ref"); if (c.df === true) l.push("fight"); return l.length ? l : ["calc"]; }
+  duels() { const c = this.cont(), l = []; if (c.dc !== false) l.push("calc"); if (c.dq !== false) l.push("quiz"); if (c.dv !== false) l.push("vf"); if (c.dp !== false) l.push("pen"); if (c.dr !== false) l.push("ref"); if (c.dt !== false) l.push("tap"); if (c.ds !== false) l.push("rps"); if (c.df === true) l.push("fight"); return l.length ? l : ["calc"]; }
   cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
@@ -776,7 +776,7 @@ export class Room extends DurableObject {
     const d = this.g.mini;
     if (this.g.stage !== "mini" || !d || !d.chal || d.step !== "ready" || !this.duels().includes(t)) return false;
     if (t === "fight") { d.type = "fight"; return true; }
-    if (t === "pen" || t === "ref") { d.type = "game"; d.kind = t; d.sc = {}; return true; }
+    if (["pen", "ref", "tap", "rps"].includes(t)) { d.type = "game"; d.kind = t; d.sc = {}; return true; }
     d.type = "calc"; d.kind = t; d.qs = t === "quiz" ? quizQs() : t === "vf" ? vfQs() : calcQs(d.lvl || "moyen"); return true;
   }
 
@@ -804,11 +804,20 @@ export class Room extends DurableObject {
   // ---- petits jeux de défi sur téléphone : Réflexe (premier à taper quand ça passe au vert) et Penalty (tir / plongeon) ----
   gameBegin() {
     const d = this.g.mini; d.step = "play"; d.sc = {}; d.rd = 0; d.last = null; d.fin = false;
-    return d.kind === "ref" ? this.refRound() : this.penRound();
+    return d.kind === "ref" ? this.refRound() : d.kind === "tap" ? this.tapBegin() : d.kind === "rps" ? this.rpsRound() : this.penRound();
+  }
+  tapBegin() { const d = this.g.mini; d.ph = "wait"; d.until = Date.now() + 3000; this.ctx.storage.setAlarm(d.until); return true; } // 3 s pour se préparer, puis 10 s de tape-tape
+  rpsRound() { const d = this.g.mini; d.ph = "pick"; d.pa = null; d.pb = null; d.last = null; d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); return true; }
+  rpsResolve() { // 0 pierre, 1 feuille, 2 ciseaux
+    const d = this.g.mini, { pa, pb } = d;
+    const w = pa == null && pb == null ? null : pa == null ? d.b : pb == null ? d.a : pa === pb ? null : (pa - pb + 3) % 3 === 1 ? d.a : d.b;
+    return this.gameRes(w, { pa, pb });
   }
   gameTick() {
     const d = this.g.mini;
-    if (d.ph === "res") return d.fin ? this.gameFinish() : d.kind === "ref" ? this.refRound() : this.penRound();
+    if (d.ph === "res") return d.fin ? this.gameFinish() : d.kind === "ref" ? this.refRound() : d.kind === "rps" ? this.rpsRound() : this.penRound();
+    if (d.kind === "tap") { if (d.ph === "wait") { d.ph = "go"; d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); return true; } return this.gameFinish(); }
+    if (d.kind === "rps") return this.rpsResolve();
     if (d.kind === "ref") { if (d.ph === "wait") { d.ph = "go"; d.goReal = Date.now(); d.until = d.goReal + 5000; this.ctx.storage.setAlarm(d.until); return true; } return this.gameRes(null); } // personne n'a tapé : manche nulle
     return this.penResolve();
   }
@@ -818,7 +827,7 @@ export class Room extends DurableObject {
     if (w) d.sc[w] = (d.sc[w] || 0) + 1;
     d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : 3500); this.ctx.storage.setAlarm(d.until);
     const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
-    d.fin = d.kind === "ref" ? sa >= 2 || sb >= 2 || d.rd >= 5 : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
+    d.fin = d.kind === "ref" ? sa >= 2 || sb >= 2 || d.rd >= 5 : d.kind === "rps" ? sa >= 2 || sb >= 2 || d.rd >= 7 : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
     d.last = { w, ...extra }; return true;
   }
   gameFinish() {
@@ -840,6 +849,16 @@ export class Room extends DurableObject {
       if (d.ph === "wait") return this.gameRes(other, { fs: pid });
       if (d.ph === "go") return this.gameRes(pid, { ms: now - d.goReal });
       return false;
+    }
+    if (d.kind === "tap") { // tape-tape : le téléphone envoie ses taps par paquets
+      const n = Math.min(10, Math.max(0, Math.floor(Number(v) || 0)));
+      if (d.ph !== "go" || !n) return false;
+      d.sc[pid] = (d.sc[pid] || 0) + n; return true;
+    }
+    if (d.kind === "rps") {
+      if (d.ph !== "pick" || !Number.isInteger(v) || v < 0 || v > 2) return false;
+      const k = pid === d.a ? "pa" : "pb"; if (d[k] != null) return false; d[k] = v;
+      return d.pa != null && d.pb != null ? this.rpsResolve() : true;
     }
     if (d.ph !== "pick" || !Number.isInteger(v) || v < 0 || v > 2) return false;
     if (pid === d.shooter && d.shot == null) d.shot = v; else if (pid === d.keeper && d.dive == null) d.dive = v; else return false;
@@ -1203,9 +1222,9 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (g.bankOnly && ["dc", "dq", "dv", "dp", "dr", "df"].includes(m.k)) { // épreuves proposées dans les défis (au moins une)
+        if (g.bankOnly && ["dc", "dq", "dv", "dp", "dr", "dt", "ds", "df"].includes(m.k)) { // épreuves proposées dans les défis (au moins une)
           const c = { ...this.cont() }; c[m.k] = m.k === "df" ? c.df !== true : c[m.k] === false;
-          if (!["dc", "dq", "dv", "dp", "dr", "df"].some((k) => (k === "df" ? c.df === true : c[k] !== false))) return false;
+          if (!["dc", "dq", "dv", "dp", "dr", "dt", "ds", "df"].some((k) => (k === "df" ? c.df === true : c[k] !== false))) return false;
           g.content = c; return true;
         }
         if (!g.bankOnly || !["gage", "quiz", "mime", "draw", ...MINIS].includes(m.k)) return false;
@@ -1396,8 +1415,8 @@ export class Room extends DurableObject {
         later(2500 + rnd(4000), () => { if (g.mini !== mn || mn.step !== "answer") return false; const good = mn.choices.indexOf(mn.item[1]); return this.predFinish(rnd(2) === 0 ? good : rnd(mn.choices.length)); });
       } else if (mn.type === "game" && mn.step === "play" && mn.ph !== "res") {
         const bots = [mn.a, mn.b].filter((id) => g.players[id]?.bot), ph = mn.ph, rd = mn.rd;
-        const act = mn.kind === "ref" ? (ph === "go" ? bots : []) : bots.filter((id) => (id === mn.shooter ? mn.shot == null : mn.dive == null));
-        if (act.length) { mn.botBusy = true; later(mn.kind === "ref" ? 450 + rnd(700) : 1500 + rnd(3500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.ph !== ph || mn.rd !== rd) return false; return this.guest({ deserializeAttachment: () => ({}) }, act[rnd(act.length)], { t: "mg", v: rnd(3) }); }); }
+        const act = mn.kind === "ref" || mn.kind === "tap" ? (ph === "go" ? bots : []) : mn.kind === "rps" ? bots.filter((id) => (id === mn.a ? mn.pa == null : mn.pb == null)) : bots.filter((id) => (id === mn.shooter ? mn.shot == null : mn.dive == null));
+        if (act.length) { mn.botBusy = true; later(mn.kind === "ref" ? 450 + rnd(700) : mn.kind === "tap" ? 300 : 1500 + rnd(3500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.ph !== ph || mn.rd !== rd) return false; return this.guest({ deserializeAttachment: () => ({}) }, act[rnd(act.length)], { t: "mg", v: mn.kind === "tap" ? 1 + rnd(3) : rnd(3) }); }); }
       } else if (mn.type === "calc" && mn.step === "play") {
         const bs = [mn.a, mn.b].filter((id) => g.players[id]?.bot && !mn.wrong[id]), cur = mn.cur;
         if (bs.length) { mn.botBusy = true; later(2500 + rnd(5500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.cur !== cur) return false; const id = bs[rnd(bs.length)], qq = mn.qs[cur], v = qq.v; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mcalc", v: rnd(100) < 70 ? v : qq.o ? (v + 1) % qq.o.length : v + 1 + rnd(9) }); }); }
@@ -1559,10 +1578,10 @@ export class Room extends DurableObject {
       } else if (d.type === "game") {
         const nmk = (id) => id ? nm(id) : null;
         Object.assign(mini, { kind: d.kind, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc?.[d.a] || 0, sb: d.sc?.[d.b] || 0, rd: d.rd || 0, ph: d.ph || null,
-          last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
+          last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), pa: d.last.pa ?? null, pb: d.last.pb ?? null, shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
           shooter: d.step === "play" && d.kind === "pen" ? nmk(d.shooter) : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
         if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, cur: id === d.b }));
-        if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.role = d.kind === "pen" ? (pid === d.shooter ? "shoot" : pid === d.keeper ? "keep" : null) : null; mini.picked = pid === d.shooter ? d.shot != null : pid === d.keeper ? d.dive != null : false; }
+        if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.role = d.kind === "pen" ? (pid === d.shooter ? "shoot" : pid === d.keeper ? "keep" : null) : null; mini.picked = d.kind === "rps" ? (pid === d.a ? d.pa != null : pid === d.b ? d.pb != null : false) : pid === d.shooter ? d.shot != null : pid === d.keeper ? d.dive != null : false; }
       } else if (d.type === "calc") {
         Object.assign(mini, { kind: d.kind || "calc", o: d.step === "play" ? d.qs[d.cur].o || null : null, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, lvl: d.lvl, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc[d.a] || 0, sb: d.sc[d.b] || 0, cur: d.cur, n: d.qs.length, q: d.step === "play" ? d.qs[d.cur].t : "",
           prev: d.prev ? { t: d.prev.t, v: d.prev.v, who: d.prev.who ? nm(d.prev.who) : null } : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
