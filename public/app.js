@@ -769,7 +769,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     document.getElementById("abar")?.remove();
     if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
       const A = bossAct();
@@ -992,6 +992,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("#back", () => { choosing = false; render(); });
     on("[data-ct]", (el) => send({ t: "content", k: el.dataset.ct }));
     on("#mimego", () => send({ t: "mime" }));
+    on("#rankbtn", () => send({ t: "ranking" }));
     on("#rulesgo", () => send({ t: "rules" }));
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -1529,6 +1530,16 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       t0 = performance.now(); motion = "brake"; settled = false;
     }
     mix();
+    { // classement complet en grand (bouton de l'animateur)
+      let ov = document.getElementById("rankov");
+      if (!m.rankAll) ov?.remove();
+      else {
+        if (!ov) { ov = Object.assign(document.createElement("div"), { id: "rankov" }); document.body.append(ov); }
+        const n = m.rankAll.length, cols = n > 16 ? 3 : n > 8 ? 2 : 1, rows = Math.ceil(n / cols);
+        ov.style.setProperty("--cols", cols); ov.style.setProperty("--fs", Math.max(2.2, Math.min(6, 66 / rows / 1.5)) + "vh");
+        ov.innerHTML = `<h1>🏆 Classement</h1><ol>${m.rankAll.map((r, i) => `<li><span class="rk">${["🥇", "🥈", "🥉"][i] || i + 1}</span><b>${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</b><em>${r.pts}</em></li>`).join("")}</ol>`;
+      }
+    }
     if (m.stage === "idle" || m.stage === "lobby") photoOn = m.bankOnly ? m.content?.gage !== false : (m.album || []).some((p) => !p.seen);
     if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && m.mini) { // mini-jeux : annonces à chaque étape + musique coupée pour la chaise

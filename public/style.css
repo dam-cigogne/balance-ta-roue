@@ -441,3 +441,9 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .tv.drawfull .quote{font-size:min(5vh,8vw)}
 .tv.drawfull{display:flex;flex-direction:column}.tv.drawfull .side{width:100%}
 .tm.more{opacity:.75;justify-content:center;font-size:.85em;padding:.4vh 1vw}
+#rankov{position:fixed;inset:0;z-index:60;background:radial-gradient(#0b1c3af8,#02060ffa);display:flex;flex-direction:column;align-items:center;padding:2vh 3vw;overflow:hidden}
+#rankov h1{font-size:6vh;margin:0 0 1.5vh;color:#ffe9a0;text-shadow:0 .08em 0 #8a5200,0 0 .5em #ffc83d}
+#rankov ol{list-style:none;margin:0;padding:0;width:100%;max-width:94vw;column-count:var(--cols,1);column-gap:3vw;font-size:var(--fs,4vh)}
+#rankov li{break-inside:avoid;display:flex;align-items:center;gap:1vw;margin:0 0 .8vh;padding:.5vh 1.2vw;border:.3vh solid #ffc83d88;border-radius:99px;background:#ffffff12}
+#rankov .rk{min-width:1.6em;text-align:center}#rankov b{flex:1;font-weight:800}#rankov small{display:block;font-size:.5em;opacity:.7;font-weight:400}
+#rankov em{font-style:normal;font-family:Titre;color:#ffd54a}

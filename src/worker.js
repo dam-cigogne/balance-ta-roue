@@ -725,7 +725,11 @@ export class Room extends DurableObject {
     const g = this.g;
     const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
     if (g.pause && ["spin", "gage", "duel", "mime", "quiz", "mini"].includes(m.t)) return false; // le jeu attend la fin de la pause
+    if (["spin", "next", "go", "start", "end"].includes(m.t)) g.showRank = false; // le classement géant se ferme dès que le jeu reprend
     switch (m.t) {
+      case "ranking": // classement complet en grand sur la télé (bouton de l'animateur)
+        if (!g.bankOnly || g.stage === "lobby") return false;
+        g.showRank = !g.showRank; return true;
       case "reserve": // gages ajoutés ou retirés par l'animateur
         g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 400).map((t) => clean(t, 240));
         g.qban = (Array.isArray(m.qban) ? m.qban : []).slice(0, 400).map((t) => clean(t, 300));
@@ -1272,6 +1276,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
