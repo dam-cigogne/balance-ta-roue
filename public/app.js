@@ -1467,6 +1467,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (speaking === on) return; speaking = on; mix();
     if (music.single && music.live && S?.music && !music.silent) { if (on) music.els[0].pause(); else music.els[0].play().catch(() => {}); }
   };
+  let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
   const say = (text) => {
     if (!S?.voice || mute()) return;
     const clean = String(text).replace(/[«»]/g, "").slice(0, 300);
@@ -1478,12 +1479,13 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = "fr-FR"; u.rate = 1.02; u.pitch = 1.1; u.volume = 1;
     u.voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith("fr")) || null;
-    u.onend = u.onerror = () => { clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
+    curU = u;
+    u.onend = u.onerror = () => { if (curU !== u) return; clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     speechSynthesis.speak(u);
   };
   const mix = () => {
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1) * (speaking ? 0.2 : 1));
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1) * (speaking ? 0.06 : 1));
   };
   let settled = true, afterLand = null;
 
