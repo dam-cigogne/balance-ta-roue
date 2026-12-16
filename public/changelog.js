@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.2";
+const APP_VERSION = "2.7.3";
 const CHANGELOG = [
+  { v: "2.7.3", d: "16/12/2026", t: "🎨 Aperçu du fond", n: [
+    "Arrière-plan de la télé : aperçu animé directement sur ton téléphone avant de valider (réglable dès le salon, avant de commencer)",
+  ] },
   { v: "2.7.2", d: "16/12/2026", t: "✏️ Dessin en plein écran", n: [
     "Pendant le dessin, la télé affiche uniquement le dessin en grand (la roue et le tableau reviennent ensuite sur l'écran principal)",
     "Bouton « 🎨 Arrière-plan de la télé » pour l'animateur : thèmes animés (plage, neige, forêt, espace, fête, océan, automne) ou une photo de son téléphone",

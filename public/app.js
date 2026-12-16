@@ -507,6 +507,20 @@ const BG_THEMES = {
   ocean: { n: "🌊 Océan", bg: "linear-gradient(#012a4a,#01579b 55%,#0097c8)", fx: ["🫧", "🐠", "🫧", "🐟"], mode: "up", waves: 1 },
   automne: { n: "🍂 Automne", bg: "linear-gradient(#3b1a08,#a14a14 55%,#e5a03b)", fx: ["🍂", "🍁", "🍂"], mode: "down" },
 };
+function buildBg(id, photoUrl) { // calque d'arrière-plan (utilisé en vrai sur la télé et en aperçu sur le téléphone)
+  const el = Object.assign(document.createElement("div"), { className: "bgl" });
+  if (id === "photo") { el.style.background = `#000 url(${photoUrl}) center/cover no-repeat`; return el; }
+  const t = BG_THEMES[id];
+  if (!t) { el.style.background = "#000"; return el; }
+  el.style.background = t.bg; if (t.hue) el.classList.add("hue");
+  let h = "";
+  for (let i = 0; i < 26; i++) {
+    const sz = 3.5 + Math.random() * 5, d = 9 + Math.random() * 14;
+    h += `<i class="${t.mode}" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;font-size:${sz}vh;animation-duration:${d}s;animation-delay:-${Math.random() * d}s">${t.fx[i % t.fx.length]}</i>`;
+  }
+  el.innerHTML = h + (t.waves ? `<div class="waves"></div><div class="waves w2"></div>` : "");
+  return el;
+}
 function applyBg(m, code) {
   const key = (m.bg || "none") + ":" + (m.bgv || 0);
   let el = document.getElementById("bgfx");
@@ -516,17 +530,7 @@ function applyBg(m, code) {
   if (!m.bg || m.bg === "none") return;
   el = Object.assign(document.createElement("div"), { id: "bgfx" });
   el.dataset.k = key;
-  if (m.bg === "photo") el.style.background = `#000 url(/api/bg?r=${code}&v=${m.bgv}) center/cover no-repeat`;
-  else {
-    const t = BG_THEMES[m.bg]; if (!t) return;
-    el.style.background = t.bg; if (t.hue) el.classList.add("hue");
-    let h = "";
-    for (let i = 0; i < 26; i++) {
-      const sz = 3.5 + Math.random() * 5, d = 9 + Math.random() * 14;
-      h += `<i class="${t.mode}" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;font-size:${sz}vh;animation-duration:${d}s;animation-delay:-${Math.random() * d}s">${t.fx[i % t.fx.length]}</i>`;
-    }
-    el.innerHTML = h + (t.waves ? `<div class="waves"></div><div class="waves w2"></div>` : "");
-  }
+  el.append(buildBg(m.bg, `/api/bg?r=${code}&v=${m.bgv}`));
   document.body.append(el); document.body.classList.add("hasbg");
 }
 async function sendBg(code, key, file) { // photo de fond : réduite à 1600 px et ≤ 450 Ko
@@ -544,15 +548,19 @@ async function sendBg(code, key, file) { // photo de fond : réduite à 1600 px 
   } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
   finally { URL.revokeObjectURL(url); }
 }
-function bgPop(code, key) {
+function bgPop(code, key) { // choix du fond avec aperçu avant de valider
   document.getElementById("cpop")?.remove();
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
   const cur = S.bg || "none";
-  d.innerHTML = `<div class="cbox"><h1>🎨 Arrière-plan de la télé</h1><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="alt" id="ccancel">Fermer</button></div>`;
+  let pick = null, file = null, fileUrl = null;
+  d.innerHTML = `<div class="cbox"><h1>🎨 Arrière-plan de la télé</h1><div class="bgprev" id="bgprev"></div><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="hot" id="bguse" disabled>Choisis un fond pour le voir ici</button><button class="alt" id="ccancel">Fermer</button></div>`;
   document.body.append(d);
-  d.querySelectorAll("[data-bg]").forEach((b) => (b.onclick = () => { send({ t: "bg", id: b.dataset.bg }); d.remove(); }));
-  d.querySelector("#ccancel").onclick = () => d.remove();
-  d.querySelector("#bgfile").onchange = async (e) => { const f = e.target.files[0]; if (f && (await sendBg(code, key, f))) d.remove(); };
+  const prev = d.querySelector("#bgprev"), use = d.querySelector("#bguse");
+  const show = (id, url) => { prev.replaceChildren(buildBg(id, url)); use.disabled = false; use.textContent = id === "none" ? "✅ Retirer le fond" : "✅ Utiliser ce fond sur la télé"; };
+  d.querySelectorAll("[data-bg]").forEach((b) => (b.onclick = () => { pick = b.dataset.bg; file = null; d.querySelectorAll("[data-bg]").forEach((x) => x.classList.toggle("on", x === b)); show(pick, `/api/bg?r=${code}&v=${S.bgv}`); }));
+  d.querySelector("#ccancel").onclick = () => { if (fileUrl) URL.revokeObjectURL(fileUrl); d.remove(); };
+  d.querySelector("#bgfile").onchange = (e) => { const f = e.target.files[0]; if (!f) return; file = f; pick = "photo"; if (fileUrl) URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); d.querySelectorAll("[data-bg]").forEach((x) => x.classList.remove("on")); show("photo", fileUrl); };
+  use.onclick = async () => { if (!pick) return; if (file) { use.disabled = true; use.textContent = "Envoi…"; if (!(await sendBg(code, key, file))) { use.disabled = false; return; } } else send({ t: "bg", id: pick }); if (fileUrl) URL.revokeObjectURL(fileUrl); d.remove(); };
 }
 /* mini-jeux : vrai ou faux express, chaise musicale du buzz, pari, face à face */
 const MINI_T = { vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face" };
