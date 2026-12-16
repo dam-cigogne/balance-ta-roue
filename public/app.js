@@ -720,9 +720,9 @@ function miniPhone(d, s, boss) {
   const me = !boss && s.myTurn, t = d.turnName || s.turn?.name || "";
   let h = `<div class="card"><h2>${MINI_T[d.type]}</h2>`;
   if (d.step === "ready") {
-    const how = { vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +3. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2.`, calc: "5 calculs : le plus rapide à donner le bon résultat marque le point (2 essais par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
+    const how = { vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +3. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2.`, calc: "5 calculs : le plus rapide à donner le bon résultat marque le point (un seul essai par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
     h += `<p class="sub">${how}</p>`;
-    if (d.type === "calc") h += (me || boss ? `<p class="sub">🎯 Qui tu provoques ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>` : "") + `<p class="sub">🧮 ${esc(d.a)} contre ${esc(d.b)}</p>`;
+    if (d.type === "calc") h += (me || boss ? `<p class="sub">🎚️ Niveau</p><div class="pills">${[["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]].map(([k, v]) => `<button class="alt ${d.lvl === k ? "on" : ""}" data-mcl="${k}">${v}</button>`).join("")}</div><p class="sub">🎯 Qui tu provoques ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>` : "") + `<p class="sub">🧮 ${esc(d.a)} contre ${esc(d.b)}</p>`;
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
   if (d.type === "vf") {
@@ -733,7 +733,7 @@ function miniPhone(d, s, boss) {
     if (d.step === "play") {
       h += `<p class="sub">Calcul ${d.cur + 1} / ${d.n}</p><div class="calcq">${esc(d.q)}</div>${miniTimer}`;
       if (d.prev) h += `<p class="sub">Avant : ${esc(d.prev.t)} = ${d.prev.v} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>`;
-      h += boss ? "" : !d.meIn ? `<p class="sub">${esc(d.a)} et ${esc(d.b)} s'affrontent !</p>` : d.meLocked ? `<p class="sub">⛔ Plus d'essai pour ce calcul…</p>` : `<input id="calcin" inputmode="numeric" pattern="[0-9\-]*" autocomplete="off" placeholder="Ta réponse"><button class="hot" id="calcgo">Valider</button>`;
+      h += boss ? "" : !d.meIn ? `<p class="sub">${esc(d.a)} et ${esc(d.b)} s'affrontent !</p>` : d.meLocked ? `<p class="sub">⛔ Raté ! Un seul essai, attends le prochain calcul…</p>` : `<input id="calcin" inputmode="numeric" pattern="[0-9\-]*" autocomplete="off" placeholder="Ta réponse"><button class="hot" id="calcgo">Valider</button>`;
     } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}`;
   } else if (d.type === "chaise") {
     if (d.step === "music") h += `<p class="sub">🎵 La musique joue… attends qu'elle s'arrête !</p>` + (boss ? "" : d.meOut ? `<p class="sub">❌ Faux départ (−1) : tu es éliminé de ce tour.</p>` : `<button class="buzz" id="mibuzz">BUZZ</button><p class="sub">⚠️ Buzzer avant l'arrêt = −1 point</p>`) + (d.out.length ? `<p class="sub">Faux départ : ${d.out.map(esc).join(", ")}</p>` : "");
@@ -751,8 +751,9 @@ function miniPhone(d, s, boss) {
   return h + `</div>`;
 }
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.("[data-mv],[data-mbet],[data-mans],[data-mfight],[data-mcvs],#mibuzz,#migo");
+  const b = e.target.closest?.("[data-mv],[data-mbet],[data-mans],[data-mfight],[data-mcvs],[data-mcl],#mibuzz,#migo");
   if (!b) return;
+  if (b.dataset.mcl != null) { send({ t: "mcl", l: b.dataset.mcl }); return; }
   if (b.dataset.mcvs != null) { send({ t: "mcvs", pid: b.dataset.mcvs }); return; }
   if (b.id === "migo") send({ t: "go" });
   else if (b.id === "mibuzz") { send({ t: "mb" }); navigator.vibrate?.(60); }

@@ -3,8 +3,8 @@ const APP_VERSION = "2.9.0";
 const CHANGELOG = [
   { v: "2.9.0", d: "16/12/2026", t: "🧮 Duel de calcul", n: [
     "Nouveau mini-jeu dans la roue : 5 calculs (5+5, 3+8… puis de plus en plus durs), le plus rapide à donner le bon résultat marque le point",
-    "Le joueur dont c'est le tour choisit qui il provoque (le mieux classé est proposé par défaut, avec les points affichés)",
-    "À la fin : le meilleur gagne +2 points, le perdant en perd 2 (jamais sous zéro). 2 essais par calcul, 15 s par calcul",
+    "Le joueur dont c'est le tour choisit qui il provoque (le mieux classé est proposé par défaut, avec les points affichés) et le niveau : facile, moyen ou dur",
+    "À la fin : le meilleur gagne +2 points, le perdant en perd 2 (jamais sous zéro). un seul essai par calcul, 15 s par calcul",
     "Activable ou coupable comme les autres mini-jeux (Au programme)",
   ] },
   { v: "2.8.3", d: "16/12/2026", t: "🃏 Jokers du quiz plus clairs", n: [

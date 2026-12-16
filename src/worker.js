@@ -4,14 +4,15 @@ import { MIMES, DRAWS, DRAWS_HARD } from "./mimes.js";
 import { VF, DEFIS } from "./minis.js";
 const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe", "noel", "nouvelan"]; // arrière-plans animés de la télé
 const MINIS = ["vf", "chaise", "pred", "fight", "calc"]; // les mini-jeux, activables un par un
-function calcQs() { // 5 calculs de plus en plus durs
-  const r = (a, b) => a + rnd(b - a + 1), x = () => r(6, 19), qs = [];
-  let a = x(), b = x(); qs.push({ t: `${a} + ${b}`, v: a + b });
-  a = r(25, 60); b = r(6, 24); qs.push({ t: `${a} − ${b}`, v: a - b });
-  a = r(3, 9); b = r(3, 9); qs.push({ t: `${a} × ${b}`, v: a * b });
-  a = r(11, 19); b = r(3, 9); qs.push({ t: `${a} × ${b}`, v: a * b });
-  a = r(2, 9); b = r(2, 9); const c = r(5, 30); qs.push({ t: `${a} × ${b} + ${c}`, v: a * b + c });
-  return qs;
+const CALC_L = ["facile", "moyen", "dur"];
+function calcQs(lvl = "moyen") { // 5 calculs de plus en plus durs, selon le niveau choisi
+  const r = (a, b) => a + rnd(b - a + 1), q = (t, v) => ({ t, v });
+  const L = {
+    facile: [() => { const a = r(2, 9), b = r(2, 9); return q(`${a} + ${b}`, a + b); }, () => { const a = r(11, 20), b = r(11, 20); return q(`${a} + ${b}`, a + b); }, () => { const a = r(12, 30), b = r(2, 11); return q(`${a} − ${b}`, a - b); }, () => { const a = r(2, 5), b = r(2, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(3, 6), b = r(3, 6), c = r(2, 10); return q(`${a} × ${b} + ${c}`, a * b + c); }],
+    moyen: [() => { const a = r(6, 19), b = r(6, 19); return q(`${a} + ${b}`, a + b); }, () => { const a = r(25, 60), b = r(6, 24); return q(`${a} − ${b}`, a - b); }, () => { const a = r(3, 9), b = r(3, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(11, 19), b = r(3, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(2, 9), b = r(2, 9), c = r(5, 30); return q(`${a} × ${b} + ${c}`, a * b + c); }],
+    dur: [() => { const a = r(25, 79), b = r(25, 79); return q(`${a} + ${b}`, a + b); }, () => { const a = r(60, 150), b = r(25, 59); return q(`${a} − ${b}`, a - b); }, () => { const a = r(13, 29), b = r(4, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(11, 15), b = r(11, 15); return q(`${a} × ${b}`, a * b); }, () => { const a = r(3, 9), b = r(11, 19), c = r(10, 40); return q(`${a} × ${b} − ${c}`, a * b - c); }],
+  };
+  return (L[lvl] || L.moyen).map((f) => f());
 }
 import "../public/gages.js";
 
@@ -484,8 +485,9 @@ export class Room extends DurableObject {
         if (Object.keys(g.players).every((id) => d.ans[id])) this.vfFinish();
         return true;
       }
-      if (m.t === "mcalc" && d.type === "calc" && d.step === "play" && (pid === d.a || pid === d.b) && (d.wrong[pid] || 0) < 2) return this.calcAnswer(pid, m.v);
+      if (m.t === "mcalc" && d.type === "calc" && d.step === "play" && (pid === d.a || pid === d.b) && (d.wrong[pid] || 0) < 1) return this.calcAnswer(pid, m.v);
       if (m.t === "mcvs" && pid === g.turn?.pid) return this.calcVs(m.pid);
+      if (m.t === "mcl" && pid === g.turn?.pid) return this.calcLvl(m.l);
       if (m.t === "mb" && d.type === "chaise" && !d.out.includes(pid)) {
         if (d.step === "music") { d.out.push(pid); this.ptsTo(pid, -1); return true; } // faux départ
         if (d.step === "buzz") { d.win = pid; d.ms = now - d.t0; d.step = "done"; this.ptsTo(pid, 3); return true; }
@@ -711,12 +713,18 @@ export class Room extends DurableObject {
     d.b = id; return true;
   }
 
+  calcLvl(l) { // le joueur au feu règle la difficulté
+    const d = this.g.mini;
+    if (this.g.stage !== "mini" || !d || d.type !== "calc" || d.step !== "ready" || !CALC_L.includes(l)) return false;
+    d.lvl = l; d.qs = calcQs(l); return true;
+  }
+
   calcAnswer(pid, v) {
     const d = this.g.mini, q = d.qs[d.cur], txt = String(v ?? "").trim().replace(",", "."), n = Number(txt);
     if (!txt || !Number.isFinite(n)) return false;
     if (n === q.v) { d.sc[pid] = (d.sc[pid] || 0) + 1; d.lastWin = pid; return this.calcNext(); }
-    d.wrong[pid] = (d.wrong[pid] || 0) + 1; // 2 essais par question
-    if ((d.wrong[d.a] || 0) >= 2 && (d.wrong[d.b] || 0) >= 2) { d.lastWin = null; return this.calcNext(); }
+    d.wrong[pid] = 1; // un seul essai par calcul
+    if (d.wrong[d.a] && d.wrong[d.b]) { d.lastWin = null; return this.calcNext(); }
     return true;
   }
 
@@ -1142,7 +1150,7 @@ export class Room extends DurableObject {
         } else if (type === "chaise") d.out = [];
         else if (type === "calc") { // duel de calcul : on provoque un adversaire (par défaut, le mieux classé)
           const top = Math.max(...others.map((id) => g.players[id].pts)), lead = others.filter((id) => g.players[id].pts === top);
-          Object.assign(d, { a: tid, b: lead[rnd(lead.length)], opts: others, qs: calcQs(), cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 });
+          Object.assign(d, { a: tid, b: lead[rnd(lead.length)], opts: others, lvl: "moyen", qs: calcQs("moyen"), cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 });
         }
         else if (type === "pred") {
           const qban = new Set(g.qban || []), bank = {};
@@ -1169,6 +1177,7 @@ export class Room extends DurableObject {
         g.mini = d; g.stage = "mini"; return true;
       }
       case "mcvs": return this.calcVs(m.pid);
+      case "mcl": return this.calcLvl(m.l);
       case "minifight": { // face à face : l'animateur désigne le gagnant (+2) ou l'égalité
         const d = g.mini;
         if (g.stage !== "mini" || !d || d.type !== "fight" || d.step !== "play") return false;
@@ -1255,7 +1264,7 @@ export class Room extends DurableObject {
         mn.botBusy = true;
         later(2500 + rnd(4000), () => { if (g.mini !== mn || mn.step !== "answer") return false; const good = mn.choices.indexOf(mn.item[1]); return this.predFinish(rnd(2) === 0 ? good : rnd(mn.choices.length)); });
       } else if (mn.type === "calc" && mn.step === "play") {
-        const bs = [mn.a, mn.b].filter((id) => g.players[id]?.bot && (mn.wrong[id] || 0) < 2), cur = mn.cur;
+        const bs = [mn.a, mn.b].filter((id) => g.players[id]?.bot && !mn.wrong[id]), cur = mn.cur;
         if (bs.length) { mn.botBusy = true; later(2500 + rnd(5500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.cur !== cur) return false; const id = bs[rnd(bs.length)], v = mn.qs[cur].v; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mcalc", v: rnd(100) < 70 ? v : v + 1 + rnd(9) }); }); }
       } else if (mn.type === "fight" && mn.step === "play" && g.players[mn.a]?.bot && g.players[mn.b]?.bot) {
         mn.botBusy = true;
@@ -1407,10 +1416,10 @@ export class Room extends DurableObject {
           pick: fin && d.pick != null ? d.choices[d.pick] : null, list: fin ? Object.entries(d.bets).map(([id, b]) => ({ name: nm(id), bet: b, right: b === d.ok })) : null });
         if (role === "p") { mini.myTurn = g.turn?.pid === pid; mini.meBet = pid in d.bets ? d.bets[pid] : null; }
       } else if (d.type === "calc") {
-        Object.assign(mini, { a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc[d.a] || 0, sb: d.sc[d.b] || 0, cur: d.cur, n: d.qs.length, q: d.step === "play" ? d.qs[d.cur].t : "",
+        Object.assign(mini, { lvl: d.lvl, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc[d.a] || 0, sb: d.sc[d.b] || 0, cur: d.cur, n: d.qs.length, q: d.step === "play" ? d.qs[d.cur].t : "",
           prev: d.prev ? { t: d.prev.t, v: d.prev.v, who: d.prev.who ? nm(d.prev.who) : null } : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
         if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, cur: id === d.b }));
-        if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.meLocked = (d.wrong[pid] || 0) >= 2; }
+        if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.meLocked = !!d.wrong[pid]; }
       } else Object.assign(mini, { text: d.text, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, win: d.win === "tie" ? "tie" : d.win ? nm(d.win) : null });
     }
     let quiz = null;
