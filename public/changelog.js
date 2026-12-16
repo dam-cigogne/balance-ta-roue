@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.9";
+const APP_VERSION = "2.6.0";
 const CHANGELOG = [
+  { v: "2.6.0", d: "16/12/2026", t: "La musique baisse quand la voix parle", n: [
+    "Quand la voix lit une question (quiz, duel) ou une annonce, la musique descend et remonte dès la fin de la phrase (sur iPhone : courte pause puis reprise)",
+  ] },
   { v: "2.5.9", d: "16/12/2026", t: "Écran d'attente avec beaucoup d'inscrits", n: [
     "Avant le départ, le tableau des scores (tous à 0) ne s'affiche plus : il recouvrait le QR quand il y avait du monde",
     "Les inscrits apparaissent en petites puces qui rétrécissent selon leur nombre (jusqu'à 48, puis « +N »)",

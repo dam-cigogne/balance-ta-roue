@@ -1152,23 +1152,27 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   if (viewer) { app.querySelector(".curtain").remove(); document.body.classList.add("viewer"); }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
-  const quiet = (on) => { speaking = on; mix(); };
+  const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
+    if (speaking === on) return; speaking = on; mix();
+    if (music.single && music.live && S?.music && !music.silent) { if (on) music.els[0].pause(); else music.els[0].play().catch(() => {}); }
+  };
   const say = (text) => {
     if (!S?.voice || mute()) return;
     const clean = String(text).replace(/[«»]/g, "").slice(0, 300);
     clearTimeout(speakEnd); quiet(true);
-    speakEnd = setTimeout(() => quiet(false), 1200 + clean.length * 75);
+    speakEnd = setTimeout(() => quiet(false), 2500 + clean.length * 110); // filet de sécurité ; la fin réelle de la voix coupe avant
     if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
     if (!window.speechSynthesis) return quiet(false);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = "fr-FR"; u.rate = 1.02; u.pitch = 1.1; u.volume = 1;
     u.voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith("fr")) || null;
+    u.onend = u.onerror = () => { clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     speechSynthesis.speak(u);
   };
   const mix = () => {
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1));
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1) * (speaking ? 0.2 : 1));
   };
   let settled = true, afterLand = null;
 
