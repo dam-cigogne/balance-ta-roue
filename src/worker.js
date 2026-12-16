@@ -1119,7 +1119,7 @@ export class Room extends DurableObject {
         d.at = Date.now();
         if (g.stage === "mini") {
           if (d.type === "vf") { d.step = "play"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); }
-          else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); // 8 s : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s this.ctx.storage.setAlarm(d.stopAt); }
+          else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); } // 8 s min : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s
           else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
           else d.step = "play";
           return true;

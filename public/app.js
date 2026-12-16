@@ -930,7 +930,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     if (boss && s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") { // règles à l'écran : explique-les, puis lance la partie
       app.querySelectorAll("#spin").forEach((el) => el.remove());
       app.querySelector(".phone")?.insertAdjacentHTML("afterbegin", `<div class="card"><h2>📜 Règles affichées sur la télé</h2><p class="sub">Explique-les à tout le monde. La roue reste bloquée jusqu'à ton signal.</p><button class="hot" id="rulesok">✅ Règles expliquées, on commence</button></div>`);
@@ -1159,6 +1159,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("[data-ct]", (el) => send({ t: "content", k: el.dataset.ct }));
     on("#mimego", () => send({ t: "mime" }));
     on("#rankbtn", () => send({ t: "ranking" }));
+    on("#updbtn", async (el) => { el.textContent = "Recherche…"; try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
     on("#bgbtn", () => bgPop(code, key));
     on("#rulesgo", () => send({ t: "rules" }));
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
@@ -1268,7 +1269,11 @@ function burst(at, d, freq, vol, q = 1) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
   src.connect(f).connect(g).connect(audio.destination); src.start(t, Math.random() * 0.5, d);
 }
-const tick = () => { burst(0, 0.035, 2600, 0.9, 3); burst(0, 0.06, 420, 0.7, 6); }; // languette sur les picots
+let lastClack = 0;
+const tick = () => { // « clac » de la languette sur les picots, bien net et assez fort pour passer au-dessus de la musique
+  const n = performance.now(); if (n - lastClack < 38) return; lastClack = n;
+  burst(0, 0.018, 3400, 1.8, 4); burst(0, 0.05, 1300, 1.5, 8); burst(0, 0.09, 260, 1.2, 5); beep(1900, 0.02, "square", 0.09);
+};
 const drumroll = (sec) => { for (let t = 0; t < sec; t += 0.045) burst(t, 0.07, 190, 0.25 + (0.6 * t) / sec, 0.8); burst(sec, 0.5, 5000, 0.5, 0.7); };
 const applause = (sec = 2.8) => { for (let i = 0; i < sec * 70; i++) { const t = Math.random() * sec; burst(t, 0.03, 900 + Math.random() * 2000, 0.35 * (1 - (t / sec) * 0.7), 1.2); } };
 function horn(at, from, to, d, vol = 0.16) {
@@ -1827,17 +1832,18 @@ async function checkUpdate(manual) {
       b.innerHTML = `🆕 Nouvelle version ${esc(v)} disponible <button id="updgo">Mettre à jour</button><button class="x" id="updx">✕</button>`;
       document.body.append(b);
       b.querySelector("#updgo").onclick = reloadFresh;
-      b.querySelector("#updx").onclick = () => b.remove();
+      b.querySelector("#updx").onclick = () => { updDismissed = true; b.remove(); };
       if (manual && msg) msg.textContent = `Version ${v} disponible (tu as la ${APP_VERSION}).`;
     } else if (manual && msg) msg.textContent = `✅ Tu as la dernière version (v${APP_VERSION}).`;
   } catch { if (manual && msg) msg.textContent = "Impossible de vérifier (pas de connexion ?)."; }
 }
-let autoTried = false;
+let autoTried = false, updDismissed = false;
 const appleUrls = {};
 async function autoUpdate() { // mise à jour automatique quand la partie est au calme (écran, animateur, joueurs)
   try {
     const calm = !S || ["lobby", "idle", "end"].includes(S.stage);
-    if (!calm || autoTried) return;
+    if (!calm) { if (!Q.get("tv") && !updDismissed && !document.getElementById("updbar")) checkUpdate(false); return; } // en pleine partie : pas de rechargement forcé, juste un bandeau (jamais sur la télé)
+    if (autoTried) return;
     const v = await latestVersion();
     if (v && v !== APP_VERSION && sessionStorage.getItem("btr-auto") !== v) { autoTried = true; sessionStorage.setItem("btr-auto", v); await reloadFresh(); }
   } catch {}

@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.13";
+const APP_VERSION = "2.7.14";
 const CHANGELOG = [
+  { v: "2.7.14", d: "16/12/2026", t: "🔄 Mise à jour en pleine partie", n: [
+    "Bouton « Mettre à jour l'appli » dans le panneau animateur, utilisable à tout moment",
+    "Roue : le « clac clac » de la languette est plus net et plus fort, comme une vraie roue",
+    "En pleine partie, un bandeau prévient quand une nouvelle version est disponible (sans recharger tout seul)",
+  ] },
   { v: "2.7.13", d: "16/12/2026", t: "🪑 Chaise musicale expliquée", n: [
     "La voix explique le jeu avant de commencer, puis lance « Attention, soyez prêts ! 3, 2, 1, c'est parti ! »",
     "La musique de la chaise musicale est plus forte",
