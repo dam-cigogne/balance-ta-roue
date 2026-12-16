@@ -497,6 +497,63 @@ function guest(code) {
 
 /* ---------- Duel côté téléphone ---------- */
 let dtext = "";
+/* arrière-plans animés de la télé */
+const BG_THEMES = {
+  plage: { n: "🏖️ Plage", bg: "linear-gradient(#4fc3f7 0%,#b3e5fc 48%,#ffe6a8 62%,#f2c078 100%)", fx: ["☁️", "☀️"], mode: "drift", waves: 1 },
+  neige: { n: "❄️ Neige", bg: "linear-gradient(#0b2a4a,#35638f 60%,#b9d7ee)", fx: ["❄️", "❅", "❆"], mode: "down" },
+  foret: { n: "🌲 Forêt", bg: "linear-gradient(#04170b,#0f4727 55%,#1b6b36)", fx: ["🍃", "✨", "🌿"], mode: "down" },
+  espace: { n: "🌌 Espace", bg: "radial-gradient(circle at 30% 20%,#2a1d5a,#070718 70%)", fx: ["✨", "⭐", "🪐", "☄️"], mode: "twinkle" },
+  fete: { n: "🎉 Fête", bg: "linear-gradient(120deg,#7b1fa2,#e91e63,#ff9800,#2196f3)", fx: ["🎈", "🎊", "✨", "🎉"], mode: "up", hue: 1 },
+  ocean: { n: "🌊 Océan", bg: "linear-gradient(#012a4a,#01579b 55%,#0097c8)", fx: ["🫧", "🐠", "🫧", "🐟"], mode: "up", waves: 1 },
+  automne: { n: "🍂 Automne", bg: "linear-gradient(#3b1a08,#a14a14 55%,#e5a03b)", fx: ["🍂", "🍁", "🍂"], mode: "down" },
+};
+function applyBg(m, code) {
+  const key = (m.bg || "none") + ":" + (m.bgv || 0);
+  let el = document.getElementById("bgfx");
+  if (el?.dataset.k === key) return;
+  el?.remove();
+  document.body.classList.remove("hasbg");
+  if (!m.bg || m.bg === "none") return;
+  el = Object.assign(document.createElement("div"), { id: "bgfx" });
+  el.dataset.k = key;
+  if (m.bg === "photo") el.style.background = `#000 url(/api/bg?r=${code}&v=${m.bgv}) center/cover no-repeat`;
+  else {
+    const t = BG_THEMES[m.bg]; if (!t) return;
+    el.style.background = t.bg; if (t.hue) el.classList.add("hue");
+    let h = "";
+    for (let i = 0; i < 26; i++) {
+      const sz = 3.5 + Math.random() * 5, d = 9 + Math.random() * 14;
+      h += `<i class="${t.mode}" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;font-size:${sz}vh;animation-duration:${d}s;animation-delay:-${Math.random() * d}s">${t.fx[i % t.fx.length]}</i>`;
+    }
+    el.innerHTML = h + (t.waves ? `<div class="waves"></div><div class="waves w2"></div>` : "");
+  }
+  document.body.append(el); document.body.classList.add("hasbg");
+}
+async function sendBg(code, key, file) { // photo de fond : réduite à 1600 px et ≤ 450 Ko
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.8, blob;
+    do { blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", q)); q -= 0.12; } while (blob.size > 450000 && q > 0.2);
+    const r = await fetch(`/api/bg?r=${code}&key=${key}`, { method: "POST", body: blob });
+    if (!r.ok) throw 0;
+    return true;
+  } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
+  finally { URL.revokeObjectURL(url); }
+}
+function bgPop(code, key) {
+  document.getElementById("cpop")?.remove();
+  const d = Object.assign(document.createElement("div"), { id: "cpop" });
+  const cur = S.bg || "none";
+  d.innerHTML = `<div class="cbox"><h1>🎨 Arrière-plan de la télé</h1><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="alt" id="ccancel">Fermer</button></div>`;
+  document.body.append(d);
+  d.querySelectorAll("[data-bg]").forEach((b) => (b.onclick = () => { send({ t: "bg", id: b.dataset.bg }); d.remove(); }));
+  d.querySelector("#ccancel").onclick = () => d.remove();
+  d.querySelector("#bgfile").onchange = async (e) => { const f = e.target.files[0]; if (f && (await sendBg(code, key, f))) d.remove(); };
+}
 /* mini-jeux : vrai ou faux express, chaise musicale du buzz, pari, face à face */
 const MINI_T = { vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face" };
 const miniTimer = `<div class="mimetimer sm" id="mit"></div>`;
@@ -769,7 +826,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
     const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
       ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
+    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
     document.getElementById("abar")?.remove();
     if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
       const A = bossAct();
@@ -993,6 +1050,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     on("[data-ct]", (el) => send({ t: "content", k: el.dataset.ct }));
     on("#mimego", () => send({ t: "mime" }));
     on("#rankbtn", () => send({ t: "ranking" }));
+    on("#bgbtn", () => bgPop(code, key));
     on("#rulesgo", () => send({ t: "rules" }));
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
@@ -1530,6 +1588,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       t0 = performance.now(); motion = "brake"; settled = false;
     }
     mix();
+    applyBg(m, code);
     { // classement complet en grand (bouton de l'animateur)
       let ov = document.getElementById("rankov");
       if (!m.rankAll) ov?.remove();

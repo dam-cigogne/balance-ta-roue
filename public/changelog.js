@@ -3,6 +3,7 @@ const APP_VERSION = "2.7.2";
 const CHANGELOG = [
   { v: "2.7.2", d: "16/12/2026", t: "✏️ Dessin en plein écran", n: [
     "Pendant le dessin, la télé affiche uniquement le dessin en grand (la roue et le tableau reviennent ensuite sur l'écran principal)",
+    "Bouton « 🎨 Arrière-plan de la télé » pour l'animateur : thèmes animés (plage, neige, forêt, espace, fête, océan, automne) ou une photo de son téléphone",
     "Bouton « 🏆 Classement en grand écran » pour l'animateur : tous les joueurs (ou équipes) s'affichent en plein écran sur la télé, jusqu'à ce qu'il referme ou relance la roue",
     "Beaucoup de joueurs : le tableau montre les 5 premiers, le joueur dont c'est le tour s'il est plus loin, et « + N autres joueurs »",
   ] },

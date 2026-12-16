@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS } from "./mimes.js";
 import { VF, DEFIS } from "./minis.js";
+const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne"]; // arrière-plans animés de la télé
 const MINIS = ["vf", "chaise", "pred", "fight"]; // les 4 mini-jeux, activables un par un
 import "../public/gages.js";
 
@@ -86,7 +87,7 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -211,6 +212,7 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/photo") return this.photo(req, url);
     if (url.pathname === "/api/face") return this.face(req, url);
     if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
+    if (url.pathname === "/api/bg") return this.bgFile(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
     if (url.pathname === "/api/catalog") { // liste complète des gages et quiz (réponses comprises) : animateur uniquement
       const g = this.g, key = url.searchParams.get("key");
@@ -240,6 +242,26 @@ export class Room extends DurableObject {
       return json({ ok: true });
     }
     const bytes = await this.ctx.storage.get("photo");
+    if (!bytes) return json({ error: "absente" }, 404);
+    return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
+  }
+
+  // arrière-plan de la télé : photo choisie par l'animateur (le téléphone la réduit avant l'envoi)
+  async bgFile(req, url) {
+    const g = this.g;
+    if (!g) return json({ error: "absente" }, 404);
+    if (req.method === "POST") {
+      if (url.searchParams.get("key") !== g.aKey) return json({ error: "refusé" }, 403);
+      if (Number(req.headers.get("content-length")) > 500000) return json({ error: "trop grande" }, 413);
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      if (bytes.length > 500000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
+      await this.ctx.storage.put("bg", bytes);
+      g.bg = "photo"; g.bgv = Date.now();
+      await this.save();
+      this.broadcast();
+      return json({ ok: true });
+    }
+    const bytes = g.bgv ? await this.ctx.storage.get("bg") : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
@@ -727,6 +749,9 @@ export class Room extends DurableObject {
     if (g.pause && ["spin", "gage", "duel", "mime", "quiz", "mini"].includes(m.t)) return false; // le jeu attend la fin de la pause
     if (["spin", "next", "go", "start", "end"].includes(m.t)) g.showRank = false; // le classement géant se ferme dès que le jeu reprend
     switch (m.t) {
+      case "bg": // thème d'arrière-plan animé (ou photo déjà envoyée) ; « none » = fond habituel
+        if (m.id !== "none" && !BGS.includes(m.id) && !(m.id === "photo" && g.bgv)) return false;
+        g.bg = m.id; return true;
       case "ranking": // classement complet en grand sur la télé (bouton de l'animateur)
         if (!g.bankOnly || g.stage === "lobby") return false;
         g.showRank = !g.showRank; return true;
@@ -1277,6 +1302,7 @@ export class Room extends DurableObject {
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
+    base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
