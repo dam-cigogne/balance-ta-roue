@@ -1,6 +1,12 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.0";
+const APP_VERSION = "2.5.1";
 const CHANGELOG = [
+  { v: "2.5.1", d: "16/12/2026", t: "Pop-up de départ, minuteur de gage, duel « Prêt »", n: [
+    "Solo et équipes : un gros pop-up « On joue à quoi ? » (Gages / Quiz / Mimes) s'affiche à chaque début de partie, il faut choisir avant de commencer",
+    "Gages : l'animateur peut lancer un minuteur (30 s, 1, 2, 3 min ou durée libre), affiché sur la télé et les téléphones, avec tic-tac sur la fin",
+    "Duel : les deux joueurs se préparent, puis « Prêt, c'est parti » ouvre les buzzers",
+    "Parties sans télé : astuce rappelant qu'en paysage la roue passe à gauche et le jeu à droite",
+  ] },
   { v: "2.5.0", d: "16/12/2026", t: "Une vraie logique : roue, « Prêt », écrans", n: [
     "La roue freine d'abord : rien n'est dévoilé ni chronométré tant qu'elle n'est pas arrêtée (télé, téléphones joueurs et animateur)",
     "Mime et quiz : une fois la case révélée, le mimeur (ou le joueur dont c'est le tour, ou l'animateur) appuie sur « Prêt, c'est parti ». Le chrono d'1 minute et les buzz ne démarrent qu'à ce moment-là, annoncés par la télé",

@@ -329,7 +329,7 @@ export class Room extends DurableObject {
     else if (me.role === "tv" && m.t === "audio") { if (!me.ro && g.tvAudio !== !!m.on) { g.tvAudio = !!m.on; changed = true; } } // l'écran dit si son son est débloqué
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
-    else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && this.command(m);
+    else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = (this.group() && me.pid === g.turn?.pid && ["spin", "stop"].includes(m.t) && this.command(m)) || this.guest(ws, me.pid, m);
     if (g.stage !== stage && g.stage !== "photo") { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
     if (changed) { await this.save(); this.broadcast(); this.botTick(); }
@@ -404,7 +404,7 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
-    if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
+    if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
@@ -592,7 +592,14 @@ export class Room extends DurableObject {
       case "resume":
         if (!g.pause) return false;
         g.pause = null; g.show = null; g.slide = false; return true;
+      case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
+        if (!g.bankOnly || g.stage !== "lobby") return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime };
+        if (!c.gage && !c.quiz && !c.mime) return false;
+        g.content = c; g.contentOk = true; return true;
+      }
       case "start":
+        if (g.bankOnly && !g.contentOk) return false;
         if (g.stage !== "lobby" || (!left().length && !(g.bankOnly && Object.keys(g.players).length >= 2))) return false;
         g.stage = "idle"; this.nextTurn();
         if (g.bankOnly) g.rulesN = (g.rulesN || 0) + 1; // les règles s'affichent sur la télé au départ
@@ -605,6 +612,7 @@ export class Room extends DurableObject {
         g.stage = "spinning"; return true;
       case "stop": {
         if (g.stage !== "spinning") return false;
+        g.gtimer = null;
         g.holdUntil = Date.now() + 6500; // la roue freine ~6 s : rien n'est dévoilé ni chronométré avant
         g.land = rnd(10000); // même case d'arrêt sur tous les écrans (télé, téléphones)
         const l = left();
@@ -736,7 +744,7 @@ export class Room extends DurableObject {
         Object.values(g.entries).forEach((e) => (e.used = false));
         Object.values(g.players).forEach((p) => { p.pts = 0; p.jk = 2; });
         g.ts = [0, 0, 0, 0]; g.tn = {}; g.turn = null;
-        Object.assign(g, { score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, usedG: [], usedM: [], cur: null, duel: null, mime: null, quiz: null, stage: "lobby" });
+        Object.assign(g, { contentOk: false, score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, usedG: [], usedM: [], cur: null, duel: null, mime: null, quiz: null, stage: "lobby" });
         return true;
       case "query": // musique demandée par l'animateur
         if (!clean(m.q, 120)) return false;
@@ -806,7 +814,7 @@ export class Room extends DurableObject {
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null;
-        g.duel = { a: this.group() ? g.turn.pid : null, opp, cat, item, choices, step: "buzz", at: Date.now(), who: null, ms: 0, tried: [], win: null };
+        g.duel = { a: this.group() ? g.turn.pid : null, opp, cat, item, choices, step: "ready", at: 0, who: null, ms: 0, tried: [], win: null };
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
@@ -847,11 +855,16 @@ export class Room extends DurableObject {
         g.quiz = { cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
+      case "gtimer": { // minuteur de gage, réglé par l'animateur (0 = arrêt)
+        if (g.stage !== "vote") return false;
+        const sec = Math.max(0, Math.min(3600, m.sec | 0));
+        g.gtimer = sec >= 5 ? { at: Date.now(), tot: sec } : null; return true;
+      }
       case "go": { // top départ : le mime ou le quiz commence vraiment
-        const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : null;
+        const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "duel" ? g.duel : null;
         if (!d || d.step !== "ready" || Date.now() < (g.holdUntil || 0) - 200) return false;
         d.at = Date.now();
-        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); } else d.step = "buzz";
+        if (g.stage === "mime") { d.step = "play"; d.end = d.at + 60e3; this.ctx.storage.setAlarm(d.end); } else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
         return true;
       }
       case "mimeok": return this.mimeValidate(m.i | 0);
@@ -1004,6 +1017,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.mode = g.mode; base.noscreen = !!g.noscreen;
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.testN = g.testN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
     base.tvLive = this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment(); return a?.role === "tv" && !a.ro; });
     const aPid = Object.keys(g.players).find((id) => g.aToken && g.players[id].token === g.aToken); // l'animateur joue aussi : il ne voit que ce que voient les joueurs base.land = g.land || 0; base.target = g.target;
@@ -1026,7 +1040,7 @@ export class Room extends DurableObject {
     if (g.duel) {
       const d = g.duel;
       duel = {
-        q: d.item[0], cat: d.cat, choices: d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
+        q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
         oppName: g.players[d.opp].name, aName: d.a ? g.players[d.a].name : g.name,
         good: d.step === "done" ? d.item[1] : null,
         mode: d.mode || null, hint: d.hint || null, removed: d.removed || [], said: d.said || null, canType: !!g.bankOnly,
