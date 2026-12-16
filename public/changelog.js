@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.6.1";
+const APP_VERSION = "2.6.2";
 const CHANGELOG = [
+  { v: "2.6.2", d: "16/12/2026", t: "Joker : c'est le joueur qui choisit", n: [
+    "Solo et équipes : quand la roue tombe sur Joker, la personne choisit elle-même sur son téléphone (l'animateur peut toujours le faire aussi)",
+    "Tour des joueurs : ordre fixe (ordre d'inscription) au lieu d'un tirage au sort à chaque tour, pour que ce soit toujours logique",
+    "Ses choix : 🎁 Cadeau +2 · ✖️2 Quitte ou double (quiz : points ×2 si juste, −2 si faux) · 🎯 Voler 3 points à quelqu'un (quiz) · ⚔️ Défier quelqu'un en duel de quiz · 🙌 Gage collectif",
+  ] },
   { v: "2.6.1", d: "16/12/2026", t: "Quiz pour tous OU pour le joueur seul", n: [
     "Quand la roue tombe sur Quiz, c'est tiré au sort (solo et équipes) : soit « pour tous » (buzz), soit « pour le joueur seul » : il répond direct, sans buzz, en 10 s (20 s en écrivant), les autres regardent",
     "Pour le joueur seul : bonne réponse +2 (ou +4 en écrivant), mauvaise réponse ou trop lent −1, et la question est finie",

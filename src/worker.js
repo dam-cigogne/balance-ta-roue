@@ -405,6 +405,7 @@ export class Room extends DurableObject {
       return true;
     }
     if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
+    if (m.t === "jk" && g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid) return this.jokerPick(pid, m); // solo / équipes : le joueur choisit lui-même son joker
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
@@ -435,7 +436,9 @@ export class Room extends DurableObject {
     }
     const plays = (id) => g.tn[id] || 0, min = Math.min(...pool.map(plays));
     const c = pool.filter((id) => plays(id) === min);
-    const pid = c[rnd(c.length)];
+    // ordre fixe et lisible : l'ordre d'inscription, en partant du joueur qui vient de jouer
+    const all = Object.keys(g.players), from = Math.max(-1, all.indexOf(g.turn?.pid));
+    const pid = all.slice(from + 1).concat(all.slice(0, from + 1)).find((id) => c.includes(id)) || c[0];
     g.tn[pid] = plays(pid) + 1;
     g.turn = { pid, team };
   }
@@ -474,6 +477,22 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
+  // joker choisi par le joueur : cadeau, gage collectif, défi (duel), quitte ou double, vol de points
+  jokerPick(pid, m) {
+    const g = this.g, p = g.players[pid];
+    const okTarget = (id) => id && id !== pid && g.players[id] && !(g.mode === "teams" && g.players[id].team === p.team);
+    if (m.pick === "gift" || m.pick === "all") return this.command({ t: "bonus", pick: m.pick });
+    if (m.pick === "duel") return okTarget(m.opp) && this.command({ t: "duel", pid: m.opp, joker: true });
+    if (m.pick === "double") { if (!this.command({ t: "quiz" })) return false; g.quiz.solo = true; g.quiz.x2 = true; return true; }
+    if (m.pick === "steal") { if (!okTarget(m.opp) || !this.command({ t: "quiz" })) return false; g.quiz.solo = true; g.quiz.steal = m.opp; return true; }
+    return false;
+  }
+  qWin(pid, typed) { // points d'une bonne réponse (quitte ou double / vol compris)
+    const d = this.g.quiz;
+    if (d.steal && this.g.players[d.steal]) { const t = this.g.players[d.steal], take = Math.min(3, t.pts); this.ptsTo(d.steal, -take); this.ptsTo(pid, 3); return; }
+    this.ptsTo(pid, (typed ? 4 : 2) * (d.x2 ? 2 : 1));
+  }
+
   // quiz ouvert à tous : buzz, choix multiple (+2) ou réponse écrite (+4), 2 jokers par joueur
   quizAction(pid, m) {
     const g = this.g, d = g.quiz, p = g.players[pid];
@@ -504,8 +523,8 @@ export class Room extends DurableObject {
     if (typed) { d.said = clean(m.text, 60); good = mimeMatch(m.text, d.item[1]); }
     else { if (d.mode === "type" || d.removed.includes(m.i | 0)) return false; good = d.choices[m.i | 0] === d.item[1]; d.mode = "qcm"; }
     d.tried.push(pid);
-    if (good) { d.win = pid; d.step = "done"; this.ptsTo(pid, typed ? 4 : 2); return true; }
-    this.ptsTo(pid, -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
+    if (good) { d.win = pid; d.step = "done"; this.qWin(pid, !!typed); return true; }
+    this.ptsTo(pid, d.x2 ? -2 : -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
     if (d.solo) { d.step = "done"; return true; } // quiz pour le joueur seul : fini, sans pénalité de tour
     p.pen = true;
     d.who = null; d.mode = null; d.at = Date.now();
@@ -516,7 +535,7 @@ export class Room extends DurableObject {
     const g = this.g, d = g.quiz;
     if (!d || d.step !== "answer" || !d.who) return false;
     const pid = d.who, p = g.players[pid];
-    d.tried.push(pid); this.ptsTo(pid, -1);
+    d.tried.push(pid); this.ptsTo(pid, d.x2 ? -2 : -1);
     if (d.solo) { d.step = "done"; return true; }
     if (p) p.pen = true;
     d.who = null; d.mode = null; d.at = Date.now();
@@ -810,7 +829,7 @@ export class Room extends DurableObject {
         if (g.stage === "idle") this.nextTurn();
         return true;
       case "duel": {
-        if (g.bankOnly) return this.command({ t: "quiz", cat: m.cat }); // solo / équipes : quiz ouvert à tous
+        if (g.bankOnly && !m.joker) return this.command({ t: "quiz", cat: m.cat }); // solo / équipes : quiz ouvert à tous
         if (g.stage !== "idle" && g.stage !== "bonus") return false;
         // n'importe quel invité inscrit ; au hasard, seulement parmi les connectés
         const online = new Set(this.ctx.getWebSockets().map((s) => s.deserializeAttachment()?.pid));
@@ -1061,7 +1080,7 @@ export class Room extends DurableObject {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
       quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
         good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true,
-        solo: !!d.solo, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
+        solo: !!d.solo, x2: !!d.x2, steal: d.steal ? g.players[d.steal]?.name || null : null, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
       if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
     }
     let duel = null;
@@ -1078,7 +1097,8 @@ export class Room extends DurableObject {
       const mine = all.filter((e) => e.by === pid);
       const inDuel = g.duel?.opp === pid;
       return {
-        ...base, me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
+        ...base, jokerOthers: g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid ? Object.entries(g.players).filter(([id, q]) => id !== pid && !(g.mode === "teams" && q.team === g.players[pid].team)).map(([id, q]) => ({ id, name: q.name })) : null,
+        me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,

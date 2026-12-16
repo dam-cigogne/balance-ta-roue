@@ -26,6 +26,11 @@ const titleOf = (s) => (GROUP(s) ? s.name : (s.mode === "evg" ? "EVG " : "Annive
 /* tableau des scores : équipes (barres colorées) ou classement solo */
 const lastSc = {};
 // inscrits en attente : puces qui rétrécissent quand il y a du monde (jamais de débordement sur le QR)
+let jkPick = null;
+const jokerCard = (s) => jkPick
+  ? `<div class="card"><h2>${jkPick === "duel" ? "⚔️ Qui défies-tu ?" : "🎯 À qui voler des points ?"}</h2><div class="row" style="flex-wrap:wrap">${s.jokerOthers.map((o) => `<button class="alt" data-jo="${o.id}">${esc(o.name)}</button>`).join("")}</div><button class="alt" id="jkback">← Retour</button></div>`
+  : `<div class="card"><h2>🃏 JOKER : à toi de choisir !</h2><button data-jk="gift">🎁 Cadeau : +2 points</button><button data-jk="double">✖️2 Quitte ou double (quiz : ×2 ou −2)</button><button data-jk="steal">🎯 Voler 3 points à quelqu'un (quiz)</button><button data-jk="duel">⚔️ Défier quelqu'un (duel de quiz)</button><button class="alt" data-jk="all">🙌 Gage collectif pour tous</button></div>`;
+const quizTitle = (d, tn) => d.x2 ? `✖️2 Quitte ou double pour ${esc(tn || "")}` : d.steal ? `🎯 ${esc(tn || "")} tente de voler des points à ${esc(d.steal)}` : d.solo ? `❓ Quiz pour ${esc(tn || "")} seulement` : "❓ Quiz pour tous";
 const lobbyChips = (s) => {
   const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48;
   const fs = n <= 8 ? 2.2 : n <= 16 ? 1.8 : n <= 30 ? 1.5 : 1.25;
@@ -345,6 +350,7 @@ function guest(code) {
     else if (s.quiz) body = quizPhone(s.quiz);
     else if (s.mime) body = mimePhone(s.mime, false);
     else if (s.duel) body = duelPhone(s.duel, s.duel.side || "opp", s.duel.oppName);
+    else if (s.stage === "bonus" && s.myTurn && s.jokerOthers) body = jokerCard(s);
     else if (s.stage === "vote" && s.myTurn) body = `<div class="card"><h2>🎯 À toi de faire le gage !</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><p class="sub">Les autres votent.</p></div>`;
     else if (s.stage === "vote") body = `<div class="card"><h2>${esc(turnName(s))} fait le gage</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><div class="row"><button class="${s.voted === true ? "on" : ""}" data-v="1">👍 Réussi</button><button class="hot ${s.voted === false ? "on" : ""}" data-v="0">👎 Raté</button></div></div>`;
     else if (s.stage === "photo") body = `<div class="card"><h2>📸 Photo mystère !</h2><p class="sub">Regarde l'écran 👀</p></div>`;
@@ -390,6 +396,9 @@ function guest(code) {
     on("#gal", () => gallery.click());
     on("#seetv", () => (location.href = s.noscreen ? `/?p=${code}` : `/?tv=${code}&v=${encodeURIComponent(token)}`));
     on("#gspin", () => send({ t: "spin" }));
+    on("[data-jk]", (el) => { const k = el.dataset.jk; if (k === "duel" || k === "steal") { jkPick = k; render(); } else send({ t: "jk", pick: k }); });
+    on("[data-jo]", (el) => { const k = jkPick; jkPick = null; send({ t: "jk", pick: k, opp: el.dataset.jo }); });
+    on("#jkback", () => { jkPick = null; render(); });
     on("#gstop", () => send({ t: "stop" }));
     on("[data-tm]", (b) => send({ t: "team", team: +b.dataset.tm }));
     on("[data-r]", (b) => { send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
@@ -428,8 +437,8 @@ function guest(code) {
 let dtext = "";
 function quizPhone(d) {
   const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice</button>`}${d.mode === "type" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50</button>`}</div><p class="sub">🃏 Jokers restants : ${d.jk ?? 0} / 2</p>`;
-  if (d.step === "ready") return `<div class="card"><h2>${d.solo ? "❓ Quiz pour " + esc(d.turnName || "") + " seulement" : "❓ Quiz pour tous"}</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! ${d.solo ? "La question est pour toi seul(e) : 10 s pour répondre." : "Quand tout le monde est prêt, appuie."}</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">${d.solo ? `${esc(d.turnName || "")} répond seul(e) à cette question : tu regardes !` : `Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.`}</p>`}</div>`;
-  let h = `<div class="card"><h2>${d.solo ? "❓ Quiz solo" : "❓ Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
+  if (d.step === "ready") return `<div class="card"><h2>${quizTitle(d, d.turnName)}</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! ${d.x2 ? "Bonne réponse = points ×2, mauvaise = −2 ! 10 s." : d.steal ? "Bonne réponse = tu voles 3 points ! 10 s." : d.solo ? "La question est pour toi seul(e) : 10 s pour répondre." : "Quand tout le monde est prêt, appuie."}</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">${d.solo ? `${esc(d.turnName || "")} répond seul(e) à cette question : tu regardes !` : `Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.`}</p>`}</div>`;
+  let h = `<div class="card"><h2>${d.x2 ? "✖️2 Quitte ou double" : d.steal ? "🎯 Vol de points" : d.solo ? "❓ Quiz solo" : "❓ Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
   const qt = `<div class="mimetimer sm" id="qt"></div>`;
   if (d.step === "buzz") {
     h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">⚠️ Tu n'auras que 10 s pour répondre. Faux ou trop lent : −1 pt et tu passes la prochaine question.</p>`;
@@ -1210,7 +1219,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (!settled) h = `<h2 class="quote">🎡 La roue ralentit…</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? `${[s.content?.gage !== false && "Gage", s.content?.quiz !== false && "Quiz", s.content?.mime !== false && "Mime"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1")} : la roue décide !` : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}</p>`}`;
     else if (s.stage === "photo") h = `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
-    else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>L'animateur choisit…</h2>`;
+    else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>${s.bankOnly ? esc(turnName(s)) + " choisit…" : "L'animateur choisit…"}</h2>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span>${s.gt ? `<div class="mimetimer" id="gt"></div>` : ""}<div class="card"><div class="quote">${esc(c.text)}</div></div><p>Votez sur vos téléphones : ${c.votes} vote(s)</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
     else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="author">🎁 +2 points</div>` : `<div class="author">🙌 Gage collectif</div><div class="quote">Tous les invités : une chanson pour ${esc(turnName(s))} !</div>`;
@@ -1226,10 +1235,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "quiz" && s.quiz.step === "ready") {
-      h = `<span class="tag">${s.quiz.solo ? "❓ Quiz pour " + esc(turnName(s)) + " seulement" : "❓ Quiz pour tous"}</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
+      h = `<span class="tag">${quizTitle(s.quiz, turnName(s))}</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
     } else if (s.stage === "quiz") {
       const d = s.quiz;
-      h = `<span class="tag">${d.solo ? "❓ Quiz pour " + esc(turnName(s)) + " seulement" : "❓ Quiz pour tous"}</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
+      h = `<span class="tag">${quizTitle(d, turnName(s))}</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">❌ ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">⛔ ${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
       else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><div class="mimetimer" id="qt"></div><p>${d.solo ? "répond seul(e)" : d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
       else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : d.solo ? "❌ Raté !" : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
