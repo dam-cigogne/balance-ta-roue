@@ -416,3 +416,5 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
   body.combo #ctop .side{width:100%;flex:1 1 0;min-height:0;overflow:auto;text-align:center;font-size:min(3.2dvh,2.1vw)}
   body.combo #ctop .side>h2,body.combo #ctop .side .quote{font-size:min(4.4dvh,3vw)}
 }
+
+.amini{margin-top:14px;padding-top:10px;border-top:1px solid #ffffff22;font-size:.8em;opacity:.9}.amini .qr.small{width:12vh;padding:.8vh;margin:6px auto}.amini button{font-size:.95em;padding:8px 14px}

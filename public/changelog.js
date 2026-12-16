@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.4";
+const APP_VERSION = "2.5.5";
 const CHANGELOG = [
+  { v: "2.5.5", d: "16/12/2026", t: "Écran d'attente : le QR sert aux invités", n: [
+    "L'écran du début affiche en grand le QR pour rejoindre la partie (avec le code) et la liste des inscrits, sur fond de musique",
+    "Le QR animateur passe en petit en bas, et seulement tant qu'aucun animateur n'est connecté",
+    "« C'est moi l'animateur » s'ouvre dans un nouvel onglet : la musique d'attente ne s'arrête plus",
+  ] },
   { v: "2.5.4", d: "16/12/2026", t: "La voix lit les questions", n: [
     "Quiz et duel : la voix énonce la question à voix haute au moment où le buzz s'ouvre",
   ] },

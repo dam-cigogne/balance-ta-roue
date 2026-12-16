@@ -1190,9 +1190,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     let h = "";
     document.body.classList.toggle("lobbyon", s.stage === "lobby"); // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
-    else if (s.stage === "lobby" && s.aKey) h = `<h2>🎤 Animateur, scanne en premier</h2><div class="qr">${qr(`${link}&a=${s.aKey}`)}</div><p>Ce téléphone pilote la partie.</p><button class="alt" id="meboss">📱 C'est moi l'animateur : ouvrir ici</button>`;
     else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Scanne et rejoins la partie !" : "Scanne et balance !"}</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
-      <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
+      <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}<div class="chips">${s.last.map((n) => `<span>${esc(n)}</span>`).join("")}</div>${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
     else if (s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
     else if (!settled) h = `<h2 class="quote">🎡 La roue ralentit…</h2>`;
     else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? `${[s.content?.gage !== false && "Gage", s.content?.quiz !== false && "Quiz", s.content?.mime !== false && "Mime"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1")} : la roue décide !` : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}</p>`}`;
@@ -1234,7 +1233,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
     const mb = side.querySelector("#meboss");
-    if (mb) mb.onclick = () => (location.href = `${link}&a=${S.aKey}`);
+    if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;
     if (phase !== shown) { shown = phase; side.classList.remove("in"); void side.offsetWidth; side.classList.add("in"); }
   }
