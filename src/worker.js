@@ -790,9 +790,16 @@ export class Room extends DurableObject {
     const t = free[rnd(free.length)]; g.usedD.push(t); return t;
   }
 
-  calcType(t) { // le joueur qui défie choisit l'épreuve : calcul ou face à face
+  adminDuel(k, a, b) { // l'animateur lance n'importe quel jeu entre deux joueurs au choix (sans toucher aux défis restants)
+    const g = this.g;
+    if (g.stage !== "idle" || g.rulesOpen || !g.players[a] || !g.players[b] || a === b || !(k === "fight" || k in DUEL_KEYS)) return false;
+    g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
+    g.mini = { type: "calc", kind: "calc", step: "ready", at: 0, until: 0, chal: a, adm: true, a, b, opts: Object.keys(g.players).filter((id) => id !== a), lvl: "moyen", qs: calcQs("moyen"), text: this.pickDefi(), win: null, cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 };
+    g.stage = "mini"; return this.calcType(k, true);
+  }
+  calcType(t, force) { // le joueur qui défie choisit l'épreuve : calcul ou face à face
     const d = this.g.mini;
-    if (this.g.stage !== "mini" || !d || !(d.chal || d.auto) || d.step !== "ready" || !this.duels().includes(t)) return false;
+    if (this.g.stage !== "mini" || !d || !(d.chal || d.auto) || d.step !== "ready" || !(force || this.duels().includes(t))) return false;
     if (t === "fight") { d.type = "fight"; return true; }
     if (GAME_K.includes(t)) { d.type = "game"; d.kind = t; d.sc = {}; return true; }
     d.type = "calc"; d.kind = t; d.qs = t === "quiz" ? quizQs() : t === "vf" ? vfQs() : calcQs(d.lvl || "moyen"); return true;
@@ -1365,6 +1372,7 @@ export class Room extends DurableObject {
         if (!c.gage && !c.quiz && !c.mime && !c.draw && MINIS.every((k) => c[k] === false)) return false;
         g.content = c; return true;
       }
+      case "adefi": return this.adminDuel(m.k, m.a, m.b);
       case "mime": { // un joueur mime un mot secret, le premier qui trouve buzze
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
         const cats = Object.keys(MIMES), draw = !!m.draw, cat = draw ? "✏️ Dessin" : cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
@@ -1494,7 +1502,7 @@ export class Room extends DurableObject {
         g.mime.step = "done"; return true;
       case "cancel":
         if (g.stage === "mime") { g.mime = null; g.stage = "idle"; return true; }
-        if (g.stage === "mini") { const c = g.mini?.chal; if (c && g.mini.step === "ready" && g.players[c]) g.players[c].dfl = (g.players[c].dfl ?? 2) + 1; g.mini = null; g.stage = "idle"; return true; } // un défi annulé avant le départ est rendu
+        if (g.stage === "mini") { const c = g.mini?.chal; if (c && !g.mini.adm && g.mini.step === "ready" && g.players[c]) g.players[c].dfl = (g.players[c].dfl ?? 2) + 1; g.mini = null; g.stage = "idle"; return true; } // un défi annulé avant le départ est rendu
         if (g.stage === "quiz") { g.quiz = null; g.stage = "idle"; return true; }
         if (g.stage !== "duel") return false;
         g.duel = null; g.stage = "idle"; return true;

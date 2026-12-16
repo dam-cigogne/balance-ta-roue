@@ -5,6 +5,7 @@ const CHANGELOG = [
     "Le but s'affiche en grand sur la télé : le ballon file dans la lucarne choisie (gauche, centre, droite) et le gardien plonge",
     "Tous les jeux passent en plein écran sur la télé pendant qu'on joue (la roue revient à la fin)",
     "Bataille navale plus claire : consignes, légende, compteur de bateaux touchés",
+    "Animateur : nouveau bouton « Lancer un jeu face à face » pour envoyer n'importe quel jeu entre deux joueurs au choix",
     "Simon en 3 manches (premier à 2) ; le duel Vrai/Faux affiche le bon symbole sur la télé",
     "Correctif Mini-jeux : le tour passe bien au joueur suivant (plus de joueur bloqué)",
     "Effet BUUUT (filet qui tremble, flash) ou ARRÊTÉ ; même animation sur les téléphones",
