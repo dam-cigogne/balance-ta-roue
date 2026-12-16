@@ -1169,8 +1169,9 @@ export class Room extends DurableObject {
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null; g.duel = null;
-        const locked = Object.keys(g.players).filter((id) => g.players[id].pen); // a raté ou laissé filer la question d'avant : passe son tour
+        let locked = Object.keys(g.players).filter((id) => g.players[id].pen); // a raté ou laissé filer la question d'avant : passe son tour
         for (const id of locked) g.players[id].pen = false;
+        if (locked.length >= Object.keys(g.players).length) locked = []; // si tout le monde avait raté, personne n'est bloqué (sinon la question n'aurait aucun joueur)
         g.quiz = { solo: this.group() && !!g.turn && Math.random() < 0.5, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }

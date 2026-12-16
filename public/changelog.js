@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.3";
+const APP_VERSION = "2.9.4";
 const CHANGELOG = [
+  { v: "2.9.4", d: "16/12/2026", t: "🛟 Quiz pour tous : plus de blocage", n: [
+    "Si tout le monde avait raté (ou laissé filer) la question d'avant, plus personne n'est bloqué sur la suivante : avant, la question restait sans joueur",
+  ] },
   { v: "2.9.3", d: "16/12/2026", t: "⚔️ Défis sans animateur", n: [
     "Face à face en défi : plus besoin de l'animateur. Quand l'épreuve est finie, les autres joueurs votent pour le gagnant (s'il n'y a que 2 joueurs, ce sont eux qui votent)",
     "Après un défi, la partie reprend toute seule au bout de quelques secondes",
