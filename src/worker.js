@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS } from "./mimes.js";
 import { VF, DEFIS } from "./minis.js";
+const MINIS = ["vf", "chaise", "pred", "fight"]; // les 4 mini-jeux, activables un par un
 import "../public/gages.js";
 
 const TEAMS = [
@@ -525,7 +526,7 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
-  cont() { return this.g.content || { gage: true, quiz: true, mime: true, mini: true, auto: false }; }
+  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, fight: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
@@ -742,8 +743,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, mini: m.mini !== false };
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.mini) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, fight: !!m.fight };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.fight) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -787,7 +788,7 @@ export class Room extends DurableObject {
           return true;
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(c.mini !== false ? ["mini"] : []);
+          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []);
           const k = kinds[rnd(kinds.length)] || "gage";
           if (k === "quiz" || k === "mime" || k === "draw" || k === "mini") {
             g.stage = "idle";
@@ -973,10 +974,10 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (!g.bankOnly || !["gage", "quiz", "mime", "draw", "mini"].includes(m.k)) return false;
+        if (!g.bankOnly || !["gage", "quiz", "mime", "draw", ...MINIS].includes(m.k)) return false;
         const c = { ...this.cont() };
-        c[m.k] = m.k === "mini" ? c.mini === false : !c[m.k];
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && c.mini === false) return false;
+        c[m.k] = MINIS.includes(m.k) ? c[m.k] === false : !c[m.k];
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && MINIS.every((k) => c[k] === false)) return false;
         g.content = c; return true;
       }
       case "mime": { // un joueur mime un mot secret, le premier qui trouve buzze
@@ -1017,9 +1018,12 @@ export class Room extends DurableObject {
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
         const ids = Object.keys(g.players), tid = g.turn.pid;
         const others = ids.filter((id) => id !== tid && !(g.mode === "teams" && g.players[id].team === g.turn.team));
-        const types = ["vf", "chaise"];
-        if (ids.length >= 2) types.push("pred");
-        if (others.length) types.push("fight");
+        const on = (k) => this.cont()[k] !== false, types = [];
+        if (on("vf")) types.push("vf");
+        if (on("chaise")) types.push("chaise");
+        if (on("pred") && ids.length >= 2) types.push("pred");
+        if (on("fight") && others.length) types.push("fight");
+        if (!types.length) return false;
         let pool = types.filter((t) => t !== g.lastMini);
         if (!pool.length) pool = types;
         const type = types.includes(m.type) ? m.type : pool[rnd(pool.length)];
