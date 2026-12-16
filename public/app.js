@@ -1490,7 +1490,7 @@ let face = null, faceId = 0;
 let quizMode = false; // solo : les cases « souvenir » deviennent des quiz
 let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
 let wheelKinds = ["gage", "quiz", "mime"]; // solo / équipes : ce que montrent les cases de la roue
-const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", mini: "MINI-JEU", anec: "SOUVENIR" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", mini: "🎲", anec: "💬" };
+const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", mini: "MINI-JEU", anec: "SOUVENIR", calc: "CALCUL", vf: "VRAI/FAUX", pen: "PENALTY", ref: "RÉFLEXE", tap: "TAPE-TAPE", rps: "PIERRE\nFEUILLE\nCISEAUX" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", mini: "🎲", anec: "💬", calc: "🧮", vf: "⚡", pen: "⚽", ref: "🚦", tap: "👆", rps: "✊" };
 const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
@@ -1509,8 +1509,10 @@ function buildDisc(evg) {
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
-    x.fillStyle = ink; x.textAlign = "right"; x.font = `${!isPh && !JOK(i) && CELL_LABEL[cellKind(i)].length > 6 ? 33 : 40}px "Titre", sans-serif`;
-    x.fillText(isPh ? (grimW ? "GRIMACE" : "PHOTO") : JOK(i) ? "JOKER" : CELL_LABEL[cellKind(i)], 345, 2);
+    x.fillStyle = ink; x.textAlign = "right";
+    const lab = isPh ? (grimW ? "GRIMACE" : "PHOTO") : JOK(i) ? "JOKER" : CELL_LABEL[cellKind(i)], lines = lab.split("\n");
+    x.font = `${lines.length > 1 ? 26 : !isPh && !JOK(i) && lab.length > 6 ? 33 : 40}px "Titre", sans-serif`;
+    lines.forEach((ln, k) => x.fillText(ln, 345, 2 + (k - (lines.length - 1) / 2) * 29));
     x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? (grimW ? "🤪" : "📸") : JOK(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
@@ -1844,11 +1846,11 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (!old) window.__autoSound?.();
     if (!old && m.stage === "end" && m.winner && !document.getElementById("winners")) showWinners(m, code);
     quizMode = !!m.bankOnly;
-    if (quizMode && m.minis) wheelKinds = ["mini"];
+    if (quizMode && m.minis) wheelKinds = m.duelKinds?.length ? m.duelKinds : ["calc"];
     else if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content?.draw ? ["draw"] : []).concat(["vf", "chaise", "pred"].some((k) => m.content?.[k] !== false) ? ["mini"] : []).concat(m.content && !m.content.draw && ["vf", "chaise", "pred"].every((k) => m.content[k] === false) && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
     if (m.stage === "spinning") { motion = "spin"; settled = true; }
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz" || m.stage === "grimace" || m.stage === "mini")) {
-      const kind = m.stage === "mini" ? "mini" : m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
+      const kind = m.stage === "mini" ? (m.minis && m.mini?.kind ? m.mini.kind : "mini") : m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
       if (kind === "anec") noAnec = false;
       const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOK(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOK(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
       const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOK(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];

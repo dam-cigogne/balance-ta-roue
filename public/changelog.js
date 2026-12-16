@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.10.0";
+const APP_VERSION = "2.10.1";
 const CHANGELOG = [
+  { v: "2.10.1", d: "16/12/2026", t: "🎡 Mini-jeux : le nom du jeu sur la roue", n: [
+    "Dans la partie Mini-jeux, chaque case de la roue porte le nom d'un jeu (Calcul, Quiz, Vrai/Faux, Penalty, Réflexe, Tape-tape, Pierre-feuille-ciseaux) et la roue s'arrête vraiment sur le jeu qui va être joué",
+  ] },
   { v: "2.10.0", d: "16/12/2026", t: "🎮 Nouvelle partie : Mini-jeux", n: [
     "Sur l'accueil, nouveau bouton « 🎮 Mini-jeux (duels, sans gages) » : la roue ne propose que les jeux face à face (calcul, quiz, vrai/faux, penalty, réflexe, tape-tape, pierre-feuille-ciseaux)",
     "Le joueur dont c'est le tour choisit son adversaire (le mieux classé est présélectionné), le gagnant +2, le perdant −2, puis la partie enchaîne toute seule",
