@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.8.2";
+const APP_VERSION = "2.8.3";
 const CHANGELOG = [
+  { v: "2.8.3", d: "16/12/2026", t: "🃏 Jokers du quiz plus clairs", n: [
+    "Les boutons Indice et 50/50 expliquent ce qu'ils font (lettres de la réponse / 2 mauvaises réponses retirées)",
+    "Rappel : 2 jokers par partie, chacun coûte 5 secondes au quiz",
+    "Le 50/50 n'apparaît qu'une fois « Choix multiple » choisi, quand les réponses sont visibles",
+  ] },
   { v: "2.8.2", d: "16/12/2026", t: "✅ Vrai ou faux plus clair", n: [
     "Après un vrai ou faux, chaque joueur voit ce qu'il a répondu (VRAI ou FAUX) avec ✅ ou ❌, et plus seulement les gagnants sur l'écran",
     "Phrase du Mont-Saint-Michel reformulée (Manche, plus de débat Bretagne / Normandie)",
