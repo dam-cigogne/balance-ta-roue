@@ -739,7 +739,7 @@ function miniPhone(d, s, boss) {
       h += `<p class="sub">Calcul ${d.cur + 1} / ${d.n}</p><div class="calcq">${esc(d.q)}</div>${miniTimer}`;
       if (d.prev) h += `<p class="sub">Avant : ${esc(d.prev.t)} = ${d.prev.v} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>`;
       h += boss ? "" : !d.meIn ? `<p class="sub">${esc(d.a)} et ${esc(d.b)} s'affrontent !</p>` : d.meLocked ? `<p class="sub">⛔ Raté ! Un seul essai, attends le prochain calcul…</p>` : `<input id="calcin" inputmode="numeric" pattern="[0-9\-]*" autocomplete="off" placeholder="Ta réponse"><button class="hot" id="calcgo">Valider</button>`;
-    } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}`;
+    } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}<p class="sub">La partie reprend dans un instant…</p>`;
   } else if (d.type === "chaise") {
     if (d.step === "music") h += `<p class="sub">🎵 La musique joue… attends qu'elle s'arrête !</p>` + (boss ? "" : d.meOut ? `<p class="sub">❌ Faux départ (−1) : tu es éliminé de ce tour.</p>` : `<button class="buzz" id="mibuzz">BUZZ</button><p class="sub">⚠️ Buzzer avant l'arrêt = −1 point</p>`) + (d.out.length ? `<p class="sub">Faux départ : ${d.out.map(esc).join(", ")}</p>` : "");
     else if (d.step === "buzz") h += `<div class="author">🛑 STOP !</div>${miniTimer}` + (boss ? "" : d.meOut ? `<p class="sub">❌ Tu as buzzé trop tôt.</p>` : `<button class="buzz" id="mibuzz">BUZZ !</button>`);
@@ -750,14 +750,20 @@ function miniPhone(d, s, boss) {
     else h += `<div class="quote">${esc(d.q)}</div><div class="author">${d.ok ? "✅ Il a trouvé !" : "❌ Raté !"}</div><p class="sub">Réponse : ${esc(d.good)}${d.pick ? " · " + esc(t) + " : " + esc(d.pick) : " · pas de réponse"}</p>${(d.list || []).map((r) => `<p class="sub">${r.right ? "✅ +1" : "❌"} ${esc(r.name)} (${r.bet ? "il trouve" : "il se plante"})</p>`).join("")}`;
   } else {
     h += `<div class="quote">${esc(d.text)}</div><p class="sub">${esc(d.a)} 🥊 ${esc(d.b)}</p>`;
-    if (d.step === "play") h += boss ? `<div class="row"><button class="hot" data-mfight="${d.aPid}">🏆 ${esc(d.a)}</button><button class="hot" data-mfight="${d.bPid}">🏆 ${esc(d.b)}</button></div><button class="alt" data-mfight="tie">🤝 Égalité</button>` : `<p class="sub">C'est parti ! L'animateur désigne le gagnant.</p>`;
+    if (d.chal) {
+      if (d.step === "play") h += miniTimer + (d.meIn ? `<p class="sub">Faites l'épreuve ! Quand c'est fini :</p><button class="hot" data-mfend="1">🗳️ C'est fini, on vote !</button>` : `<p class="sub">Regardez l'épreuve, vous voterez juste après !</p>`);
+      else if (d.step === "vote") h += `<h2>🗳️ Qui a gagné ?</h2>${miniTimer}` + (d.meVoter && !d.meVoted ? `<div class="row"><button class="hot" data-mfv="${d.aPid}">🏆 ${esc(d.a)}</button><button class="hot" data-mfv="${d.bPid}">🏆 ${esc(d.b)}</button></div><button class="alt" data-mfv="tie">🤝 Égalité</button>` : `<p class="sub">${d.meVoted ? "✅ Vote envoyé" : "Les autres votent…"} (${d.nv}/${d.tv})</p>`);
+      else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}<p class="sub">La partie reprend dans un instant…</p>`;
+    } else if (d.step === "play") h += boss ? `<div class="row"><button class="hot" data-mfight="${d.aPid}">🏆 ${esc(d.a)}</button><button class="hot" data-mfight="${d.bPid}">🏆 ${esc(d.b)}</button></div><button class="alt" data-mfight="tie">🤝 Égalité</button>` : `<p class="sub">C'est parti ! L'animateur désigne le gagnant.</p>`;
     else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">+2${d.lose ? " · " + esc(d.lose) + " −2" : ""}</p>` : ""}`;
   }
   return h + `</div>`;
 }
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.("[data-mv],[data-mbet],[data-mans],[data-mfight],[data-mcvs],[data-mcl],[data-mct],#mibuzz,#migo");
+  const b = e.target.closest?.("[data-mv],[data-mbet],[data-mans],[data-mfight],[data-mcvs],[data-mcl],[data-mct],[data-mfend],[data-mfv],#mibuzz,#migo");
   if (!b) return;
+  if (b.dataset.mfend != null) { send({ t: "mfend" }); return; }
+  if (b.dataset.mfv != null) { send({ t: "mfv", w: b.dataset.mfv }); return; }
   if (b.dataset.mct != null) { send({ t: "mct", t2: b.dataset.mct }); return; }
   if (b.dataset.mcl != null) { send({ t: "mcl", l: b.dataset.mcl }); return; }
   if (b.dataset.mcvs != null) { send({ t: "mcvs", pid: b.dataset.mcvs }); return; }
@@ -1662,7 +1668,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       else if (d.type === "calc") h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>` + (d.step === "play" ? `<p>Calcul ${d.cur + 1} / ${d.n}</p><div class="calcq">${esc(d.q)}</div>${miniTimer}${d.prev ? `<p>Avant : ${esc(d.prev.t)} = ${d.prev.v} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
       else if (d.type === "chaise") h += d.step === "music" ? `<div class="author">🎵 Ne buzzez pas…</div><p>${d.out.length ? "Faux départ : " + d.out.map(esc).join(", ") : "Attendez l'arrêt de la musique !"}</p>` : d.step === "buzz" ? `<div class="author">🛑 BUZZEZ !</div>${miniTimer}` : d.win ? `<div class="author">🏆 ${esc(d.win)}</div><p>+3 · ${(d.ms / 1000).toFixed(2)} s</p>` : `<div class="author">Personne !</div>`;
       else if (d.type === "pred") h += d.step === "bet" ? `<h2>${esc(d.turnName)} va-t-il trouver ?</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.bets}/${d.total} paris</p>` : d.step === "answer" ? `<h2>${esc(d.turnName)} répond…</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.choices.map(esc).join(" · ")}</p>` : `<div class="card"><div class="quote">${esc(d.q)}</div></div><div class="author">${d.ok ? "✅ " + esc(d.turnName) + " a trouvé !" : "❌ Raté !"}</div><p>Réponse : ${esc(d.good)}</p><p>${(d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") ? "Bons pronostics : " + (d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") : "Aucun bon pari"}</p>`;
-      else h += `<div class="card"><div class="quote">${esc(d.text)}</div></div>` + (d.step === "play" ? `<p>En piste : ${esc(d.a)} et ${esc(d.b)} !</p>` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>`);
+      else h += `<div class="card"><div class="quote">${esc(d.text)}</div></div>` + (d.step === "play" ? `<p>En piste : ${esc(d.a)} et ${esc(d.b)} !</p>${d.chal ? miniTimer : ""}` : d.step === "vote" ? `<div class="author">🗳️ Votez !</div><p>Qui a gagné entre ${esc(d.a)} et ${esc(d.b)} ? (${d.nv}/${d.tv} votes)</p>${miniTimer}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>`);
     } else if (s.stage === "mime") {
       const d = s.mime, fl = d.found || [];
       h = `<span class="tag">${d.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(d.cat)}</span><h2>${esc(d.mimer)} ${d.draw ? "dessine" : "mime"} !</h2>`;
@@ -1831,6 +1837,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
         else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! La réponse était ${b.good}.`); }
         else if (b.type === "calc" && b.step === "play") sy("Top départ ! Calculez vite !");
         else if (b.type === "calc" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel de calcul, et ${b.lose} perd 2 points !`)); }
+        else if (b.type === "fight" && b.chal && b.step === "vote") sy(`Place au vote ! Qui a gagné entre ${b.a} et ${b.b} ?`);
         else if (b.type === "fight" && b.step === "done") sy(b.win === "tie" ? "Égalité !" : `${b.win} remporte le face à face !`);
         if (a?.type === "chaise" && a.step === "buzz" && b.step !== "buzz" && S?.music && music.live && !music.silent) music.el.play().catch(() => {});
       }

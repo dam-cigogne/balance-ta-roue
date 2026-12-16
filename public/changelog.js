@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.2";
+const APP_VERSION = "2.9.3";
 const CHANGELOG = [
+  { v: "2.9.3", d: "16/12/2026", t: "⚔️ Défis sans animateur", n: [
+    "Face à face en défi : plus besoin de l'animateur. Quand l'épreuve est finie, les autres joueurs votent pour le gagnant (s'il n'y a que 2 joueurs, ce sont eux qui votent)",
+    "Après un défi, la partie reprend toute seule au bout de quelques secondes",
+    "Duel de calcul : le niveau Dur est un peu plus facile",
+  ] },
   { v: "2.9.2", d: "16/12/2026", t: "⚔️ Défis : calcul ou face à face", n: [
     "Le face à face et le duel de calcul ne sortent plus sur la roue : ils sont réservés aux défis entre joueurs",
     "Celui qui défie choisit l'épreuve (calcul avec niveau, ou face à face avec une épreuve tirée au hasard), puis son adversaire",

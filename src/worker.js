@@ -10,7 +10,7 @@ function calcQs(lvl = "moyen") { // 5 calculs de plus en plus durs, selon le niv
   const L = {
     facile: [() => { const a = r(2, 9), b = r(2, 9); return q(`${a} + ${b}`, a + b); }, () => { const a = r(11, 20), b = r(11, 20); return q(`${a} + ${b}`, a + b); }, () => { const a = r(12, 30), b = r(2, 11); return q(`${a} − ${b}`, a - b); }, () => { const a = r(2, 5), b = r(2, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(3, 6), b = r(3, 6), c = r(2, 10); return q(`${a} × ${b} + ${c}`, a * b + c); }],
     moyen: [() => { const a = r(6, 19), b = r(6, 19); return q(`${a} + ${b}`, a + b); }, () => { const a = r(25, 60), b = r(6, 24); return q(`${a} − ${b}`, a - b); }, () => { const a = r(3, 9), b = r(3, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(11, 19), b = r(3, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(2, 9), b = r(2, 9), c = r(5, 30); return q(`${a} × ${b} + ${c}`, a * b + c); }],
-    dur: [() => { const a = r(25, 79), b = r(25, 79); return q(`${a} + ${b}`, a + b); }, () => { const a = r(60, 150), b = r(25, 59); return q(`${a} − ${b}`, a - b); }, () => { const a = r(13, 29), b = r(4, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(11, 15), b = r(11, 15); return q(`${a} × ${b}`, a * b); }, () => { const a = r(3, 9), b = r(11, 19), c = r(10, 40); return q(`${a} × ${b} − ${c}`, a * b - c); }],
+    dur: [() => { const a = r(15, 49), b = r(15, 39); return q(`${a} + ${b}`, a + b); }, () => { const a = r(45, 99), b = r(15, 39); return q(`${a} − ${b}`, a - b); }, () => { const a = r(12, 19), b = r(3, 6); return q(`${a} × ${b}`, a * b); }, () => { const a = r(11, 15), b = r(5, 9); return q(`${a} × ${b}`, a * b); }, () => { const a = r(3, 6), b = r(11, 15), c = r(5, 20); return q(`${a} × ${b} + ${c}`, a * b + c); }],
   };
   return (L[lvl] || L.moyen).map((f) => f());
 }
@@ -486,6 +486,9 @@ export class Room extends DurableObject {
         if (Object.keys(g.players).every((id) => d.ans[id])) this.vfFinish();
         return true;
       }
+      if (m.t === "mfend" && d.type === "fight" && d.chal && d.step === "play" && (pid === d.a || pid === d.b)) return this.fightVoteStart();
+      if (m.t === "mfv" && d.type === "fight" && d.chal && d.step === "vote" && d.voters.includes(pid) && !(pid in d.vt)) { d.vt[pid] = m.w === d.a || m.w === d.b ? m.w : "tie"; return d.voters.every((id) => id in d.vt) ? this.fightTally() : true; }
+      if (m.t === "next" && d.chal === pid && d.step === "done") return this.command({ t: "next" });
       if (m.t === "mcalc" && d.type === "calc" && d.step === "play" && (pid === d.a || pid === d.b) && (d.wrong[pid] || 0) < 1) return this.calcAnswer(pid, m.v);
       if (m.t === "mcvs" && pid === (d.chal || g.turn?.pid)) return this.calcVs(m.pid);
       if (m.t === "mcl" && pid === (d.chal || g.turn?.pid)) return this.calcLvl(m.l);
@@ -705,8 +708,9 @@ export class Room extends DurableObject {
   miniDl() { // prochaine échéance d'un mini-jeu en cours
     const d = this.g.stage === "mini" ? this.g.mini : null;
     if (!d) return 0;
+    if (d.chal && d.step === "done") return d.autoAt || 0;
     if (d.type === "chaise") return d.step === "music" ? d.stopAt : d.step === "buzz" ? d.until : 0;
-    return ["play", "bet", "answer"].includes(d.step) && d.until ? d.until : 0;
+    return ["play", "bet", "answer", "vote"].includes(d.step) && d.until ? d.until : 0;
   }
 
   calcStart(cid) { // défi : un joueur provoque quelqu'un, 2 fois par partie. Après le duel, le tour reprend là où il en était
@@ -719,6 +723,19 @@ export class Room extends DurableObject {
     g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
     g.mini = { type: "calc", step: "ready", at: 0, until: 0, chal: cid, a: cid, b: lead[rnd(lead.length)], opts: others, lvl: "moyen", qs: calcQs("moyen"), text: this.pickDefi(), win: null, cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 };
     g.stage = "mini"; return true;
+  }
+
+  fightVoteStart() { // défi face à face : les autres joueurs votent pour le gagnant (pas d'animateur)
+    const g = this.g, d = g.mini, others = Object.keys(g.players).filter((id) => id !== d.a && id !== d.b);
+    d.step = "vote"; d.vt = {}; d.voters = others.length ? others : [d.a, d.b];
+    d.until = Date.now() + 25000; this.ctx.storage.setAlarm(d.until); return true;
+  }
+
+  fightTally() {
+    const d = this.g.mini, v = Object.values(d.vt), ca = v.filter((x) => x === d.a).length, cb = v.filter((x) => x === d.b).length;
+    d.step = "done"; d.win = ca > cb ? d.a : cb > ca ? d.b : "tie";
+    if (d.win !== "tie") { d.lose = d.win === d.a ? d.b : d.a; this.ptsTo(d.win, 2); this.ptsTo(d.lose, -2); }
+    d.autoAt = Date.now() + 9000; this.ctx.storage.setAlarm(d.autoAt); return true;
   }
 
   pickDefi() {
@@ -763,6 +780,7 @@ export class Room extends DurableObject {
       d.step = "done";
       if (sa === sb) d.win = "tie";
       else { d.win = sa > sb ? d.a : d.b; d.lose = sa > sb ? d.b : d.a; this.ptsTo(d.win, 2); this.ptsTo(d.lose, -2); }
+      if (d.chal) { d.autoAt = now + 9000; this.ctx.storage.setAlarm(d.autoAt); } // le défi est fini : la partie reprend toute seule
       return true;
     }
     d.qat = now; d.until = now + 15000; this.ctx.storage.setAlarm(d.until);
@@ -773,7 +791,10 @@ export class Room extends DurableObject {
     const g = this.g, d = g.mini, now = Date.now();
     if (g.stage !== "mini" || !d) return false;
     if (d.type === "vf" && d.step === "play" && now >= d.until - 300) return this.vfFinish();
+    if (d.chal && d.step === "done" && d.autoAt && now >= d.autoAt - 300) { this.command({ t: "next" }); return true; }
     if (d.type === "calc" && d.step === "play" && now >= d.until - 300) return this.calcNext();
+    if (d.type === "fight" && d.chal && d.step === "play" && now >= d.until - 300) return this.fightVoteStart();
+    if (d.type === "fight" && d.chal && d.step === "vote" && now >= d.until - 300) return this.fightTally();
     if (d.type === "chaise") {
       if (d.step === "music" && now >= d.stopAt - 300) { d.step = "buzz"; d.t0 = now; d.until = now + 8000; this.ctx.storage.setAlarm(d.until); return true; }
       if (d.step === "buzz" && now >= d.until - 300) { d.step = "done"; return true; }
@@ -1224,6 +1245,7 @@ export class Room extends DurableObject {
           if (d.type === "vf") { d.step = "play"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); } // 8 s min : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s
           else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
+          else if (d.type === "fight" && d.chal) { d.step = "play"; d.until = d.at + 60000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "calc") { d.step = "play"; d.cur = 0; d.qat = d.at; d.until = d.at + 15000; this.ctx.storage.setAlarm(d.until); }
           else d.step = "play";
           return true;
@@ -1293,7 +1315,13 @@ export class Room extends DurableObject {
       } else if (mn.type === "calc" && mn.step === "play") {
         const bs = [mn.a, mn.b].filter((id) => g.players[id]?.bot && !mn.wrong[id]), cur = mn.cur;
         if (bs.length) { mn.botBusy = true; later(2500 + rnd(5500), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "play" || mn.cur !== cur) return false; const id = bs[rnd(bs.length)], v = mn.qs[cur].v; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mcalc", v: rnd(100) < 70 ? v : v + 1 + rnd(9) }); }); }
-      } else if (mn.type === "fight" && mn.step === "play" && g.players[mn.a]?.bot && g.players[mn.b]?.bot) {
+      } else if (mn.type === "fight" && mn.chal && mn.step === "play" && (g.players[mn.a]?.bot || g.players[mn.b]?.bot) && !Object.values(g.players).some((p) => !p.bot && p !== g.players[mn.a] && p !== g.players[mn.b])) {
+        mn.botBusy = true;
+        later(4000, () => { mn.botBusy = false; if (g.mini !== mn) return false; return mn.step === "play" ? this.fightVoteStart() : mn.step === "vote"; });
+      } else if (mn.type === "fight" && mn.chal && mn.step === "vote") {
+        const todo = (mn.voters || []).filter((id) => g.players[id]?.bot && !(id in mn.vt));
+        if (todo.length) { mn.botBusy = true; later(1500 + rnd(3000), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "vote") return false; return this.guest({ deserializeAttachment: () => ({}) }, todo[0], { t: "mfv", w: [mn.a, mn.b, "tie"][rnd(3)] }); }); }
+      } else if (mn.type === "fight" && !mn.chal && mn.step === "play" && g.players[mn.a]?.bot && g.players[mn.b]?.bot) {
         mn.botBusy = true;
         later(3500, () => { if (g.mini !== mn || mn.step !== "play") return false; return this.command({ t: "minifight", pid: rnd(3) === 0 ? "tie" : rnd(2) ? mn.a : mn.b }); });
       }
@@ -1430,7 +1458,7 @@ export class Room extends DurableObject {
     let mini = null;
     if (g.mini) {
       const d = g.mini, nm = (id) => g.players[id]?.name || "", n = Object.keys(g.players).length, fin = d.step === "done";
-      mini = { type: d.type, step: d.step, at: d.at, left: d.until && ["play", "bet", "answer", "buzz"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
+      mini = { type: d.type, step: d.step, at: d.at, left: d.until && ["play", "bet", "answer", "buzz", "vote"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
       if (d.type === "vf") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.item[0], truth: fin ? d.item[1] : null, answered: Object.keys(d.ans).length, total: n,
           res: fin ? Object.entries(d.ans).map(([id, a]) => ({ name: nm(id), a: a.a, pts: d.res?.[id] || 0 })) : null });
@@ -1449,7 +1477,8 @@ export class Room extends DurableObject {
         if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.meLocked = !!d.wrong[pid]; }
       } else Object.assign(mini, { lose: d.lose ? nm(d.lose) : null, text: d.text, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, win: d.win === "tie" ? "tie" : d.win ? nm(d.win) : null });
     }
-    if (mini && g.mini?.chal) { const d = g.mini; Object.assign(mini, { chal: true, text: d.text, lvl: d.lvl, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0 }); if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: g.players[id]?.name || "", pts: g.players[id]?.pts || 0, cur: id === d.b })); if (role === "p") mini.myChal = d.chal === pid; }
+    if (mini && g.mini?.chal) { const d = g.mini; if (d.type === "fight") Object.assign(mini, { nv: Object.keys(d.vt || {}).length, tv: (d.voters || []).length }); if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.meVoter = (d.voters || []).includes(pid); mini.meVoted = pid in (d.vt || {}); }
+      Object.assign(mini, { chal: true, text: d.text, lvl: d.lvl, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0 }); if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: g.players[id]?.name || "", pts: g.players[id]?.pts || 0, cur: id === d.b })); if (role === "p") mini.myChal = d.chal === pid; }
     let quiz = null;
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
