@@ -5,6 +5,7 @@ const CHANGELOG = [
     "Face à face en défi : plus besoin de l'animateur. Quand l'épreuve est finie, les autres joueurs votent pour le gagnant (s'il n'y a que 2 joueurs, ce sont eux qui votent)",
     "Après un défi, la partie reprend toute seule au bout de quelques secondes",
     "Duel de calcul : le niveau Dur est un peu plus facile",
+    "Quiz « J'écris la réponse » : la case repart vierge à chaque nouvelle question ou nouvel essai, et un bouton ✖ efface d'un coup",
   ] },
   { v: "2.9.2", d: "16/12/2026", t: "⚔️ Défis : calcul ou face à face", n: [
     "Le face à face et le duel de calcul ne sortent plus sur la roue : ils sont réservés aux défis entre joueurs",

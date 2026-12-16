@@ -500,7 +500,7 @@ function guest(code) {
 }
 
 /* ---------- Duel côté téléphone ---------- */
-let dtext = "";
+let dtext = "", dtextKey = "";
 /* arrière-plans animés de la télé */
 const BG_THEMES = { plage: { n: "🌅 Coucher de soleil" }, neige: { n: "❄️ Neige" }, foret: { n: "🌲 Forêt" }, espace: { n: "🌌 Aurore boréale" }, fete: { n: "🪩 Soirée club" }, ocean: { n: "🌊 Océan" }, automne: { n: "🍂 Automne" }, luxe: { n: "✨ Or et noir" }, noel: { n: "🎄 Noël" }, nouvelan: { n: "🎆 Nouvel An" } };
 const R_ = (a, b) => a + Math.random() * (b - a);
@@ -787,7 +787,7 @@ function quizPhone(d) {
     h += qt;
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
     if (!d.mode) h += `<p class="sub">Comment tu réponds ?</p><button data-md="qcm">🔘 Choix multiple · +2 pts</button><button data-md="type">⌨️ J'écris la réponse · +4 pts</button>` + jokers();
-    else if (d.mode === "type") h += `<input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="dgo">Valider · +4 pts</button>` + jokers();
+    else if (d.mode === "type") h += `<div class="inrow"><input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button class="alt clr" id="dclr" type="button" aria-label="Effacer">✖</button></div><button id="dgo">Valider · +4 pts</button>` + jokers();
     else h += d.choices.map((c, i) => ((d.removed || []).includes(i) ? "" : `<button data-a="${i}">${esc(c)}</button>`)).join("") + jokers();
   } else if (d.step === "answer") h += `<h2>${esc(d.who)} répond…</h2>${qt}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
   else h += `<h2>${d.win ? "🏆 " + esc(d.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
@@ -801,7 +801,7 @@ function duelPhone(d, side, oppName) {
   else if (d.step === "answer" && d.who === side) {
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
     if (d.canType && !d.mode) h += `<p class="sub">Comment tu réponds ?</p><button data-md="qcm">🔘 Choix multiple · +2 pts</button><button data-md="type">⌨️ J'écris la réponse · +4 pts</button>` + jokers();
-    else if (d.mode === "type") h += `<input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="dgo">Valider · +4 pts</button>` + jokers();
+    else if (d.mode === "type") h += `<div class="inrow"><input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button class="alt clr" id="dclr" type="button" aria-label="Effacer">✖</button></div><button id="dgo">Valider · +4 pts</button>` + jokers();
     else h += d.choices.map((c, i) => ((d.removed || []).includes(i) ? "" : `<button data-a="${i}">${esc(c)}</button>`)).join("") + (d.canType ? jokers() : "");
   }
   else if (d.step === "answer") h += `<h2>L'adversaire répond…</h2>${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
@@ -857,8 +857,11 @@ function bindDuel() {
   on("[data-jk]", (el) => send({ t: "joker", k: el.dataset.jk }));
   const dt = app.querySelector("#dtext");
   if (dt) {
+    const qk = [S?.quiz?.q, S?.duel?.q, S?.quiz?.who, S?.duel?.who, (S?.quiz?.tried || S?.duel?.tried || []).length].join("|");
+    if (qk !== dtextKey) { dtextKey = qk; dtext = ""; } // nouvelle question ou nouvel essai : la case repart vierge
     dt.value = dtext; dt.oninput = () => (dtext = dt.value);
-    const go = () => { if (dtext.trim()) { send({ t: "type", text: dtext }); dtext = ""; } };
+    on("#dclr", () => { dtext = ""; dt.value = ""; dt.focus(); });
+    const go = () => { if (dtext.trim()) { send({ t: "type", text: dtext }); dtext = ""; dt.value = ""; } };
     dt.onkeydown = (e) => { if (e.key === "Enter") go(); };
     on("#dgo", go);
     dt.focus();
