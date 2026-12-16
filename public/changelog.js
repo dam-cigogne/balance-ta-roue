@@ -1,7 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.1";
+const APP_VERSION = "2.11.2";
 const CHANGELOG = [
-  { v: "2.11.1", d: "16/12/2026", t: "⚽ Penalty en grand avec animation", n: [
+  { v: "2.11.2", d: "16/12/2026", t: "⚽ Penalty avec gardien, bras de fer en grand, jeux sans clignotement", n: [
     "Le but s'affiche en grand sur la télé : le ballon file dans la lucarne choisie (gauche, centre, droite) et le gardien plonge",
     "Tous les jeux passent en plein écran sur la télé pendant qu'on joue (la roue revient à la fin)",
     "Bataille navale plus claire : consignes, légende, compteur de bateaux touchés",
@@ -9,6 +9,9 @@ const CHANGELOG = [
     "Simon en 3 manches (premier à 2) ; le duel Vrai/Faux affiche le bon symbole sur la télé",
     "Correctif Mini-jeux : le tour passe bien au joueur suivant (plus de joueur bloqué)",
     "Penalty en direct : on voit sur la télé le but pendant que le tireur et le gardien choisissent, puis un petit suspense avant le tir",
+    "Bras de fer en grand : deux bras qui s'affrontent et se déplacent vers le perdant, avec les noms de chaque côté, tremblement quand ça chauffe",
+    "Penalty : vrai gardien (personnage jaune) qui plonge, pelouse et ballon sur le point de penalty ; plus de clignotement sur la télé pendant les jeux rapides (bras de fer, tape-tape)",
+    "Voix : le duel Quiz / Vrai-Faux n'annonce plus « calcul » ; bouton « Lancer ce jeu » avec message si ça ne part pas",
     "Effet BUUUT (filet qui tremble, flash) ou ARRÊTÉ ; même animation sur les téléphones",
   ] },
   { v: "2.11.0", d: "16/12/2026", t: "🎮 7 nouveaux mini-jeux à 2 téléphones", n: [

@@ -733,16 +733,17 @@ function gameExtra(d) {
 }
 const batCell = (i, shots, ships, click) => { const z = shots.find((q) => q[0] === i); const t = z ? (z[1] ? "💥" : "🌊") : ships && ships.includes(i) ? "🚢" : ""; return click && !z ? `<button class="bcell" data-mg="${i}">${t}</button>` : `<span class="bcell ${z ? (z[1] ? "hit" : "miss") : ""}">${t}</span>`; };
 const batGrid = (shots, ships, click) => `<div class="batg">${Array.from({ length: 16 }, (_, i) => batCell(i, shots, ships, click)).join("")}</div>`;
-function gameUi(d, tv) { // les nouveaux jeux : même affichage sur la télé (tout le monde voit en direct) et sur les téléphones (avec les boutons)
+function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la télé (tout le monde voit en direct) et sur les téléphones (avec les boutons)
   const x = d.gx || {}, me = !tv && d.meIn, res = d.ph === "res";
   if (d.kind === "hot") {
     if (tv) return `<div class="hotbomb">💣</div><div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
     return x.meHold ? `<div class="hotbomb">💣</div><button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">💣</div><p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
   }
   if (d.kind === "arm") {
-    const bar = `<div class="armnames"><span>${esc(d.a)}</span><span>${esc(d.b)}</span></div><div class="armbar"><i style="left:${50 + (x.pos || 0)}%">💪</i></div>`;
-    if (d.ph === "wait") return bar + `<div class="author">Prêts ?</div>`;
-    return bar + (me ? `<button class="reflex go tapb" data-tap="1">💪 TAPE !</button>` : `<div class="author">TAPEZ !</div>`) + miniTimer;
+    const pos = x.pos || 0, lead = pos < -8 ? d.a : pos > 8 ? d.b : null, hot = Math.abs(pos) > 32;
+    const scene = `<div class="armscene ${hot ? "hot" : ""}"><div class="armnames"><span class="${pos < -8 ? "lead" : ""}" style="color:#6cb4ff">${esc(d.a)}</span><span class="${pos > 8 ? "lead" : ""}" style="color:#ff8a80">${esc(d.b)}</span></div><div class="armtable"><i class="armgoal l">🏁</i><i class="armgoal r">🏁</i><div class="armmid" style="left:${50 + pos}%;transform:translateX(-50%) rotate(${pos * 0.5}deg)">🤜🤛</div></div><div class="armbar"><b style="width:${50 + pos}%"></b></div><p class="armtxt">${d.ph === "wait" ? "😤 Prêts ?…" : lead ? `🔥 ${esc(lead)} prend l'avantage !` : "⚖️ Égalité parfaite…"}</p></div>`;
+    if (d.ph === "wait") return scene;
+    return scene + (me ? `<button class="reflex go tapb" data-tap="1">💪 TAPE TAPE TAPE !</button>` : tv ? "" : boss ? `<p class="sub">🎮 Pour jouer depuis ce téléphone, touche « Mon écran joueur » en bas</p>` : "") + miniTimer;
   }
   if (d.kind === "s5") {
     if (d.ph === "wait") return `<div class="author">⏱️ Prêts ?</div><p class="sub">Un chrono démarre… arrête-le à 5 secondes pile !</p>`;
@@ -788,7 +789,7 @@ function penScene(d) { // but en plein écran, en direct : le tireur et le gardi
   const msg = res ? (shot == null ? `<div class="penmsg miss">😬 ${esc(l.shooter)} n'a pas tiré !</div>` : l.goal ? `<div class="penmsg goal">⚽ BUUUT !</div>` : `<div class="penmsg save">🧤 ARRÊTÉ !</div>`) : "";
   const susp = res && shot != null ? `<div class="pensusp">😰 Suspense…</div>` : "";
   const who = !res ? `<div class="penwho"><span class="${x.ps ? "ok" : ""}">⚽ ${esc(d.shooter || "")} ${x.ps ? "a choisi ✅" : "choisit…"}</span><span class="${x.pk ? "ok" : ""}">🧤 ${esc(x.kp || "")} ${x.pk ? "est prêt ✅" : "hésite…"}</span></div>` : "";
-  return `<div class="penscene ${cls}"><div class="pengoal"><div class="pennet"></div><div class="penkeeper">🧤</div></div><div class="penball"><span>⚽</span></div>${susp}${msg}<div class="penflash"></div></div>${who}` + (res ? `<p class="sub">${esc(l.shooter)} tire ${DIRS[l.shot] ?? ""}${l.dive != null ? " · " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}</p>` : `${d.role ? "" : ""}${miniTimer}`);
+  return `<div class="penscene ${cls}"><div class="pengrass"></div><div class="pengoal"><div class="pennet"></div><div class="penkeeper"><svg viewBox="0 0 100 120"><path d="M30 70 L24 112 M70 70 L76 112" stroke="#1d3f9a" stroke-width="13" stroke-linecap="round"/><ellipse cx="22" cy="114" rx="11" ry="5" fill="#222"/><ellipse cx="78" cy="114" rx="11" ry="5" fill="#222"/><rect x="28" y="30" width="44" height="46" rx="12" fill="#fdd835"/><path d="M34 38 L10 12 M66 38 L90 12" stroke="#fdd835" stroke-width="12" stroke-linecap="round"/><circle cx="8" cy="10" r="10" fill="#ff7043"/><circle cx="92" cy="10" r="10" fill="#ff7043"/><circle cx="50" cy="17" r="13" fill="#f5c9a0"/><path d="M37 14 Q50 -2 63 14 Q50 8 37 14Z" fill="#3b2a1a"/><circle cx="45" cy="18" r="1.8" fill="#222"/><circle cx="55" cy="18" r="1.8" fill="#222"/><path d="M45 24 Q50 27 55 24" stroke="#222" stroke-width="1.6" fill="none"/></svg></div></div><div class="penball"><span>⚽</span></div>${susp}${msg}<div class="penflash"></div></div>${who}` + (res ? `<p class="sub">${esc(l.shooter)} tire ${DIRS[l.shot] ?? ""}${l.dive != null ? " · " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}</p>` : `${d.role ? "" : ""}${miniTimer}`);
 }
 function gameTv(d) {
   const sc = `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
@@ -828,7 +829,7 @@ function miniPhone(d, s, boss) {
         else if (!d.meIn) h += `<p class="sub">${esc(d.a)} et ${esc(d.b)} s'affrontent !</p><div class="reflex ${d.ph === "go" ? "go" : "wait"}">${d.ph === "go" ? "TAPE !" : "Attends…"}</div>`;
         else h += `<button class="reflex ${d.ph === "go" ? "go" : "wait"}" data-mg="0">${d.ph === "go" ? "🟢 TAPE !" : "🔴 Attends…"}</button><p class="sub">${d.ph === "go" ? "Vite !" : "Ne tape pas trop tôt !"}</p>`;
       } else if (NEWK.includes(d.kind)) {
-        h += gameUi(d, false);
+        h += gameUi(d, false, boss);
       } else if (d.kind === "pen") {
         h += `<p class="sub">Tir ${Math.min(d.rd + (d.ph === "res" ? 0 : 1), 10)}</p>`;
         if (d.ph === "res") h += penScene(d);
@@ -1370,7 +1371,7 @@ const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons
     document.querySelector("#agk")?.addEventListener("change", (e) => (AG.k = e.target.value));
     document.querySelector("#aga")?.addEventListener("change", (e) => (AG.a = e.target.value));
     document.querySelector("#agb")?.addEventListener("change", (e) => (AG.b = e.target.value));
-    on("#aggo", () => send({ t: "adefi", k: AG.k, a: AG.a, b: AG.b }));
+    on("#aggo", (el) => { send({ t: "adefi", k: AG.k, a: AG.a, b: AG.b }); el.textContent = "⏳ Lancement…"; setTimeout(() => { const e = document.querySelector("#aggo"); if (e && S?.stage === "idle") e.textContent = "⚠️ Pas démarré : appuie sur « Mettre à jour l'appli » (en bas) puis réessaie"; }, 2000); });
     on("#rankbtn", () => send({ t: "ranking" }));
     on("#updbtn", async (el) => { el.textContent = "Recherche…"; send({ t: "tvreload" }); try { const v = await latestVersion(); if (v && v !== APP_VERSION) { el.textContent = "Mise à jour…"; await reloadFresh(); } else el.textContent = `✅ Tu as la dernière version (v${APP_VERSION})`; } catch { el.textContent = "Impossible de vérifier (connexion ?)"; } setTimeout(() => { if (el.isConnected && !el.textContent.startsWith("Mise")) el.textContent = "🔄 Mettre à jour l'appli"; }, 4000); });
     on("#bgbtn", () => bgPop(code, key));
@@ -1808,7 +1809,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
-    app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && s.mini?.step === "play" && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
+    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && s.mini?.step === "play" && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;
@@ -1958,7 +1959,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       const a = old.mini, b = m.mini, tt = m.turn?.name || "";
       if (!a || a.step !== b.step || (a.type !== b.type && !b.chal)) {
         const sy = (t) => say(t);
-        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.`, game: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies, puis dis quand tu es prêt.` : `Mini-jeu ! ${tt}, choisis ton adversaire, puis dis quand tu es prêt.`, calc: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies et le niveau, puis dis quand tu es prêt.` : `Duel de calcul ! ${tt}, choisis qui tu provoques, puis dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else if (b.chal) { flash("ATTENTION !", ["⚠️", "⚔️"]); beep(1000, 0.25, "square", 0.35); setTimeout(() => beep(700, 0.25, "square", 0.35), 260); f(); } else { flash(miniT(b).slice(2), ["🎲", "✨"]); f(); } }
+        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.`, game: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies, puis dis quand tu es prêt.` : `${miniT(b).replace(/^\S+\s/, "")} ! ${tt}, choisis ton adversaire, puis dis quand tu es prêt.`, calc: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies et le niveau, puis dis quand tu es prêt.` : `${miniT(b).replace(/^\S+\s/, "")} ! ${tt}, choisis qui tu provoques, puis dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else if (b.chal) { flash("ATTENTION !", ["⚠️", "⚔️"]); beep(1000, 0.25, "square", 0.35); setTimeout(() => beep(700, 0.25, "square", 0.35), 260); f(); } else { flash(miniT(b).slice(2), ["🎲", "✨"]); f(); } }
         else if (b.type === "vf" && b.step === "play") sy(`Vrai ou faux ? ${b.text}`);
         else if (b.type === "vf" && b.step === "done") { b.truth ? applause() : sadTrombone(); sy(b.truth ? "C'était vrai !" : "C'était faux !"); }
         else if (b.type === "chaise" && b.step === "music") sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !");

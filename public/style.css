@@ -574,3 +574,35 @@ body:has(canvas.drawpad[data-edit="1"]) .react{position:static}
 .penscene.pshot .penball{filter:drop-shadow(0 0 0 transparent)}
 .penwho{display:flex;gap:2vw;justify-content:center;flex-wrap:wrap;margin:6px 0;font-family:"Titre",system-ui,sans-serif}.penwho span{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1)}.penwho .ok{background:rgba(60,255,143,.25)}
 .tv .penwho{font-size:min(3.4vh,4vw)}
+
+.armscene{margin:8px 0}
+.armscene .armnames{display:flex;justify-content:space-between;font-family:"Titre",system-ui,sans-serif;font-size:1.5em;margin:0 0 6px}.armscene .armnames .lead{text-shadow:0 0 16px currentColor;transform:scale(1.18);transition:transform .2s}
+.tv .armscene .armnames{font-size:min(8vh,6vw)}
+.armtable{position:relative;height:5.5em;border-radius:16px;background:linear-gradient(90deg,rgba(30,136,229,.45),rgba(60,60,70,.4) 50%,rgba(229,57,53,.45));border:3px solid rgba(255,255,255,.25);overflow:hidden}
+.tv .armtable{height:min(26vh,34vw)}
+.armgoal{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;font-size:2em;opacity:.8}.armgoal.l{left:2%}.armgoal.r{right:2%}.tv .armgoal{font-size:min(8vh,7vw)}
+.armmid{position:absolute;top:50%;margin-top:-.62em;font-size:3.6em;line-height:1.2;transition:left .12s linear,transform .12s linear;filter:drop-shadow(0 4px 6px #0008)}.tv .armmid{font-size:min(16vh,14vw);margin-top:-.62em}
+.armscene.hot .armmid{animation:armshake .12s infinite}
+@keyframes armshake{50%{margin-top:calc(-.62em + 5px)}}
+.armscene .armbar{height:14px;border-radius:7px;background:#e53935;margin:10px 0 4px;overflow:hidden;position:relative;box-shadow:none}.armscene .armbar b{display:block;height:100%;background:#1e88e5;transition:width .12s}
+.armtxt{font-family:"Titre",system-ui,sans-serif;font-size:1.2em;margin:4px 0}.tv .armtxt{font-size:min(6vh,5vw)}
+.tv .armscene .armbar,.tv.drawfull .armscene .armbar{height:min(2.4vh,18px)}
+.tv .armscene{width:100%}
+body:not(.combo) .tv.drawfull.minifull .tvpad{width:min(96vw,170vh)}
+
+/* penalty : joli gardien, pelouse, traînée du ballon */
+.pengrass{position:absolute;left:0;right:0;bottom:0;height:24%;background:repeating-linear-gradient(90deg,#2e7d32 0 9%,#388e3c 9% 18%);border-top:4px solid rgba(255,255,255,.5);border-radius:0 0 14px 14px}
+.pengrass::after{content:"";position:absolute;left:50%;bottom:22%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;opacity:.7}
+.pengoal{inset:3% 6% 24% 6%}
+.penkeeper{height:78%;width:auto;aspect-ratio:100/120;font-size:0;left:50%;bottom:0;transform-origin:50% 55%}.tv .penkeeper{height:78%;font-size:0}
+.penkeeper svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 4px rgba(0,0,0,.45))}
+@keyframes keepwait{from{transform:translateX(-70%)}to{transform:translateX(-30%)}}
+@keyframes kd0{to{left:18%;transform:translateX(-50%) rotate(-78deg) translateY(-8%)}}
+@keyframes kd1{to{left:50%;transform:translateX(-50%) scale(1.15) translateY(-14%)}}
+@keyframes kd2{to{left:82%;transform:translateX(-50%) rotate(78deg) translateY(-8%)}}
+.penball{bottom:3%;z-index:4;filter:drop-shadow(0 6px 5px rgba(0,0,0,.5))}
+.pshot .penball::after{content:"";position:absolute;left:50%;top:50%;width:.15em;height:0;background:linear-gradient(rgba(255,255,255,.7),transparent);opacity:0}
+@keyframes ball0{to{left:19%;bottom:60%;transform:translateX(-50%) scale(.5) rotate(-720deg)}}
+@keyframes ball1{to{left:50%;bottom:46%;transform:translateX(-50%) scale(.5) rotate(720deg)}}
+@keyframes ball2{to{left:81%;bottom:60%;transform:translateX(-50%) scale(.5) rotate(720deg)}}
+.tv.minifull .side.in>*{animation:none!important}

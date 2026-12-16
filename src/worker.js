@@ -792,8 +792,8 @@ export class Room extends DurableObject {
 
   adminDuel(k, a, b) { // l'animateur lance n'importe quel jeu entre deux joueurs au choix (sans toucher aux défis restants)
     const g = this.g;
-    if (g.stage !== "idle" || g.rulesOpen || !g.players[a] || !g.players[b] || a === b || !(k === "fight" || k in DUEL_KEYS)) return false;
-    g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
+    if (g.stage !== "idle" || !g.players[a] || !g.players[b] || a === b || !(k === "fight" || k in DUEL_KEYS)) return false;
+    g.rulesOpen = false; g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
     g.mini = { type: "calc", kind: "calc", step: "ready", at: 0, until: 0, chal: a, adm: true, a, b, opts: Object.keys(g.players).filter((id) => id !== a), lvl: "moyen", qs: calcQs("moyen"), text: this.pickDefi(), win: null, cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 };
     g.stage = "mini"; return this.calcType(k, true);
   }
