@@ -5,6 +5,7 @@ const CHANGELOG = [
     "Face à face en défi : plus besoin de l'animateur. Quand l'épreuve est finie, les autres joueurs votent pour le gagnant (s'il n'y a que 2 joueurs, ce sont eux qui votent)",
     "Après un défi, la partie reprend toute seule au bout de quelques secondes",
     "Duel de calcul : le niveau Dur est un peu plus facile",
+    "Quiz : le chrono ne se perd plus pendant le choix « Choix multiple / J'écris » : les 10 s (ou 20 s en écrivant) démarrent une fois le choix fait",
     "Quiz « J'écris la réponse » : la case repart vierge à chaque nouvelle question ou nouvel essai, et un bouton ✖ efface d'un coup",
   ] },
   { v: "2.9.2", d: "16/12/2026", t: "⚔️ Défis : calcul ou face à face", n: [

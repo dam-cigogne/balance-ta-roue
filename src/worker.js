@@ -603,7 +603,7 @@ export class Room extends DurableObject {
     }
     if (d.step !== "answer" || d.who !== pid) return false;
     if (Date.now() > d.until + 1500) return this.quizTimeout();
-    if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; if (m.mode === "type") { d.until = Date.now() + 20000; this.ctx.storage.setAlarm(d.until); } return true; } // écrire demande plus de temps (+4 pts)
+    if (m.t === "mode" && ["qcm", "type"].includes(m.mode) && !d.mode) { d.mode = m.mode; d.until = Date.now() + (m.mode === "type" ? 20000 : 10000); this.ctx.storage.setAlarm(d.until); return true; } // écrire demande plus de temps (+4 pts)
     if (m.t === "joker" && (p.jk ?? 2) > 0) {
       if (m.k === "hint" && !d.hint) {
         const ans = String(d.item[1]), letters = ans.replace(/[^\p{L}\p{N}]/gu, "").length, show = Math.max(1, Math.ceil(letters / 3));
