@@ -606,3 +606,4 @@ body:not(.combo) .tv.drawfull.minifull .tvpad{width:min(96vw,170vh)}
 @keyframes ball1{to{left:50%;bottom:46%;transform:translateX(-50%) scale(.5) rotate(720deg)}}
 @keyframes ball2{to{left:81%;bottom:60%;transform:translateX(-50%) scale(.5) rotate(720deg)}}
 .tv.minifull .side.in>*{animation:none!important}
+.batg,.tttg,.simon,.oddgrid{width:100%;box-sizing:border-box}.bcell,.tc,.oc,.sc{min-width:0;min-height:0}.batg .bcell{min-height:44px}

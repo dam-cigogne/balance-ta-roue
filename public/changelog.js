@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.2";
+const APP_VERSION = "2.11.3";
 const CHANGELOG = [
+  { v: "2.11.3", d: "16/12/2026", t: "🚢 Correctif bataille navale", n: [
+    "La grille pour placer ses bateaux s'affichait toute petite : elle est maintenant en pleine largeur et les cases se touchent bien (idem Simon, morpion, intrus)",
+  ] },
   { v: "2.11.2", d: "16/12/2026", t: "⚽ Penalty avec gardien, bras de fer en grand, jeux sans clignotement", n: [
     "Le but s'affiche en grand sur la télé : le ballon file dans la lucarne choisie (gauche, centre, droite) et le gardien plonge",
     "Tous les jeux passent en plein écran sur la télé pendant qu'on joue (la roue revient à la fin)",
