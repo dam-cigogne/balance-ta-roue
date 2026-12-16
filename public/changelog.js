@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.4";
+const APP_VERSION = "2.7.5";
 const CHANGELOG = [
+  { v: "2.7.5", d: "16/12/2026", t: "🎨 Fonds plus élégants", n: [
+    "Nouveaux arrière-plans animés, plus soignés et sans emoji : coucher de soleil sur la mer, neige, forêt avec lucioles, aurore boréale, soirée club, océan, automne, or et noir",
+  ] },
   { v: "2.7.4", d: "16/12/2026", t: "🎨 Fond : liste compacte", n: [
     "Choix du fond sur téléphone : thèmes en 2 colonnes, aperçu toujours visible en haut, plus de contenu coupé",
   ] },

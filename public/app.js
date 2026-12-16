@@ -498,27 +498,76 @@ function guest(code) {
 /* ---------- Duel côté téléphone ---------- */
 let dtext = "";
 /* arrière-plans animés de la télé */
-const BG_THEMES = {
-  plage: { n: "🏖️ Plage", bg: "linear-gradient(#4fc3f7 0%,#b3e5fc 48%,#ffe6a8 62%,#f2c078 100%)", fx: ["☁️", "☀️"], mode: "drift", waves: 1 },
-  neige: { n: "❄️ Neige", bg: "linear-gradient(#0b2a4a,#35638f 60%,#b9d7ee)", fx: ["❄️", "❅", "❆"], mode: "down" },
-  foret: { n: "🌲 Forêt", bg: "linear-gradient(#04170b,#0f4727 55%,#1b6b36)", fx: ["🍃", "✨", "🌿"], mode: "down" },
-  espace: { n: "🌌 Espace", bg: "radial-gradient(circle at 30% 20%,#2a1d5a,#070718 70%)", fx: ["✨", "⭐", "🪐", "☄️"], mode: "twinkle" },
-  fete: { n: "🎉 Fête", bg: "linear-gradient(120deg,#7b1fa2,#e91e63,#ff9800,#2196f3)", fx: ["🎈", "🎊", "✨", "🎉"], mode: "up", hue: 1 },
-  ocean: { n: "🌊 Océan", bg: "linear-gradient(#012a4a,#01579b 55%,#0097c8)", fx: ["🫧", "🐠", "🫧", "🐟"], mode: "up", waves: 1 },
-  automne: { n: "🍂 Automne", bg: "linear-gradient(#3b1a08,#a14a14 55%,#e5a03b)", fx: ["🍂", "🍁", "🍂"], mode: "down" },
+const BG_THEMES = { plage: { n: "🌅 Coucher de soleil" }, neige: { n: "❄️ Neige" }, foret: { n: "🌲 Forêt" }, espace: { n: "🌌 Aurore boréale" }, fete: { n: "🪩 Soirée club" }, ocean: { n: "🌊 Océan" }, automne: { n: "🍂 Automne" }, luxe: { n: "✨ Or et noir" } };
+const R_ = (a, b) => a + Math.random() * (b - a);
+const grad = (x, y0, y1, stops) => { const g = x.createLinearGradient(0, y0, 0, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+const glow = (x, px, py, r, c0, c1) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
+const beams = (x, t, W, H, n, rgb, a) => { for (let i = 0; i < n; i++) { const bx = W * (0.05 + (0.9 * i) / n) + Math.sin(t * 0.18 + i * 1.7) * 50, al = a * (0.55 + 0.45 * Math.sin(t * 0.45 + i * 2.1)); x.fillStyle = `rgba(${rgb},${al})`; x.beginPath(); x.moveTo(bx, 0); x.lineTo(bx + 70, 0); x.lineTo(bx + 300 + Math.sin(t * 0.2 + i) * 60, H); x.lineTo(bx + 100, H); x.fill(); } };
+const BGX = { // arrière-plans animés dessinés en canvas (sobres, lumineux, sans emoji)
+  plage: { init: () => ({}), draw(x, t, W, H) {
+    x.fillStyle = grad(x, 0, H * 0.64, [[0, "#141f4f"], [0.4, "#b94a68"], [0.78, "#f59c58"], [1, "#ffd88c"]]); x.fillRect(0, 0, W, H);
+    const sx = W * 0.5, sy = H * 0.6; glow(x, sx, sy, H * 0.62, "rgba(255,240,190,.95)", "rgba(255,150,90,0)");
+    x.fillStyle = "#fff4c8"; x.beginPath(); x.arc(sx, sy, H * 0.065, 0, 7); x.fill();
+    for (let l = 0; l < 6; l++) { const y0 = H * (0.63 + l * 0.065); x.beginPath(); x.moveTo(0, H); for (let px = 0; px <= W; px += 12) x.lineTo(px, y0 + Math.sin(px * 0.011 + t * (0.5 + l * 0.13) + l * 2) * (2 + l * 2.6)); x.lineTo(W, H); x.closePath(); x.fillStyle = `rgba(${28 - l * 3},${52 + l * 9},${105 + l * 9},${0.6 + l * 0.07})`; x.fill(); }
+    for (let i = 0; i < 28; i++) { const yy = H * 0.635 + i * H * 0.011, ww = (30 + i * 7) * (0.55 + 0.45 * Math.sin(t * 1.8 + i * 1.3)); x.fillStyle = `rgba(255,228,160,${0.5 - i * 0.016})`; x.fillRect(sx - ww / 2 + Math.sin(t * 1.3 + i) * 7, yy, ww, 1.6); }
+  } },
+  neige: { init: (W, H) => ({ p: Array.from({ length: 150 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(0.8, 3.8), s: R_(0, 6.3) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#050f20"], [0.6, "#16335a"], [1, "#6f98ba"]]); x.fillRect(0, 0, W, H);
+    glow(x, W * 0.5, H * 1.05, H * 0.8, "rgba(190,225,255,.35)", "rgba(190,225,255,0)");
+    for (const p of st.p) { p.y += (10 + p.r * 14) * dt; p.x += (Math.sin(t * 0.5 + p.s) * 14 + 9) * dt; if (p.y > H + 6) { p.y = -6; p.x = R_(0, W); } if (p.x > W + 6) p.x = -6; x.fillStyle = `rgba(255,255,255,${0.35 + p.r / 7})`; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); if (p.r > 3) { x.fillStyle = "rgba(255,255,255,.12)"; x.beginPath(); x.arc(p.x, p.y, p.r * 2.4, 0, 7); x.fill(); } }
+  } },
+  foret: { init: (W, H) => ({ tr: [0, 1, 2].map((l) => Array.from({ length: 12 + l * 4 }, () => ({ x: R_(-30, W + 30), h: R_(0.28, 0.5) * H * (1 + l * 0.15), w: R_(60, 110) }))), ff: Array.from({ length: 34 }, () => ({ x: R_(0, W), y: R_(H * 0.3, H), s: R_(0, 6.3), v: R_(6, 18) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#04120a"], [0.55, "#0d3a22"], [1, "#1b6a3a"]]); x.fillRect(0, 0, W, H);
+    beams(x, t, W, H, 6, "200,255,205", 0.06);
+    st.tr.forEach((layer, l) => { x.fillStyle = `rgba(2,${14 + l * 6},${8 + l * 3},${0.6 + l * 0.17})`; for (const p of layer) { const bx = p.x + Math.sin(t * 0.3 + p.x) * (2 + l), by = H + 10; x.beginPath(); x.moveTo(bx, by - p.h); x.lineTo(bx + p.w / 2, by); x.lineTo(bx - p.w / 2, by); x.fill(); } });
+    for (const f of st.ff) { f.y -= f.v * dt * 0.5; f.x += Math.sin(t * 0.8 + f.s) * 14 * dt; if (f.y < H * 0.2) { f.y = H; f.x = R_(0, W); } glow(x, f.x, f.y, 14, `rgba(255,240,150,${0.5 + 0.5 * Math.sin(t * 2 + f.s)})`, "rgba(255,240,150,0)"); }
+  } },
+  espace: { init: (W, H) => ({ s: Array.from({ length: 170 }, () => ({ x: R_(0, W), y: R_(0, H * 0.75), r: R_(0.4, 1.7), o: R_(0, 6.3) })), sh: null }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#02060f"], [0.7, "#071a2a"], [1, "#0b2b30"]]); x.fillRect(0, 0, W, H);
+    for (const s of st.s) { x.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * Math.abs(Math.sin(t * 0.9 + s.o))})`; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill(); }
+    x.globalCompositeOperation = "lighter";
+    [["60,255,160", 0.3, 0], ["40,220,220", 0.26, 1.7], ["90,170,255", 0.2, 3.1]].forEach(([c, a, ph], l) => { const top = H * (0.18 + l * 0.07), hh = H * 0.3; x.beginPath(); for (let px = 0; px <= W; px += 8) { const y = top + Math.sin(px * 0.006 + t * 0.3 + ph) * 38 + Math.sin(px * 0.014 + t * 0.55 + ph) * 16; px ? x.lineTo(px, y) : x.moveTo(px, y); } for (let px = W; px >= 0; px -= 8) x.lineTo(px, top + hh + Math.sin(px * 0.01 + t * 0.4 + ph) * 30); x.closePath(); x.fillStyle = grad(x, top - 40, top + hh + 40, [[0, `rgba(${c},0)`], [0.25, `rgba(${c},${a})`], [1, `rgba(${c},0)`]]); x.fill(); });
+    x.globalCompositeOperation = "source-over";
+    if (!st.sh && Math.random() < dt * 0.15) st.sh = { x: R_(W * 0.2, W * 0.9), y: R_(0, H * 0.3), l: 0 };
+    if (st.sh) { st.sh.l += dt * 1.6; x.strokeStyle = `rgba(255,255,255,${1 - st.sh.l})`; x.lineWidth = 1.6; x.beginPath(); x.moveTo(st.sh.x - st.sh.l * 160, st.sh.y + st.sh.l * 70); x.lineTo(st.sh.x - st.sh.l * 160 + 60, st.sh.y + st.sh.l * 70 - 26); x.stroke(); if (st.sh.l >= 1) st.sh = null; }
+    x.fillStyle = "#010509"; x.beginPath(); x.moveTo(0, H); for (let px = 0; px <= W; px += 40) x.lineTo(px, H * 0.9 - Math.abs(Math.sin(px * 0.013)) * H * 0.12 - Math.sin(px * 0.03) * 8); x.lineTo(W, H); x.fill();
+  } },
+  fete: { init: (W, H) => ({ b: Array.from({ length: 26 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(14, 52), h: [20, 45, 190, 340][Math.floor(R_(0, 4))], o: R_(0, 6.3) })) }), draw(x, t, W, H, st) {
+    x.fillStyle = grad(x, 0, H, [[0, "#07070d"], [1, "#12121c"]]); x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 6; i++) { const ox = W * (0.08 + i * 0.17), ang = Math.sin(t * 0.7 + i * 1.3) * 0.55, hue = [20, 190, 45, 340, 190, 20][i]; x.fillStyle = `hsla(${hue},100%,60%,.16)`; x.beginPath(); x.moveTo(ox - 6, 0); x.lineTo(ox + 6, 0); x.lineTo(ox + Math.tan(ang) * H + 90, H); x.lineTo(ox + Math.tan(ang) * H - 90, H); x.fill(); }
+    for (const b of st.b) { const a = 0.1 + 0.12 * Math.abs(Math.sin(t * 0.8 + b.o)); glow(x, b.x + Math.sin(t * 0.3 + b.o) * 16, b.y + Math.cos(t * 0.25 + b.o) * 12, b.r, `hsla(${b.h},100%,65%,${a + 0.12})`, `hsla(${b.h},100%,60%,0)`); }
+    x.globalCompositeOperation = "source-over";
+  } },
+  ocean: { init: (W, H) => ({ bb: Array.from({ length: 46 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(2, 9), v: R_(14, 40), s: R_(0, 6.3) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#0a5f94"], [0.35, "#03396a"], [1, "#010f24"]]); x.fillRect(0, 0, W, H);
+    beams(x, t, W, H, 7, "150,230,255", 0.07);
+    for (const b of st.bb) { b.y -= b.v * dt; b.x += Math.sin(t + b.s) * 10 * dt; if (b.y < -10) { b.y = H + 10; b.x = R_(0, W); } x.strokeStyle = "rgba(210,245,255,.4)"; x.lineWidth = 1.2; x.beginPath(); x.arc(b.x, b.y, b.r, 0, 7); x.stroke(); x.fillStyle = "rgba(255,255,255,.12)"; x.fill(); }
+    x.fillStyle = "rgba(190,240,255,.1)"; for (let l = 0; l < 3; l++) { x.beginPath(); x.moveTo(0, 0); for (let px = 0; px <= W; px += 12) x.lineTo(px, 18 + l * 14 + Math.sin(px * 0.012 + t * (0.8 + l * 0.2) + l) * 8); x.lineTo(W, 0); x.fill(); }
+  } },
+  automne: { init: (W, H) => ({ l: Array.from({ length: 46 }, () => ({ x: R_(0, W), y: R_(0, H), s: R_(7, 17), a: R_(0, 6.3), v: R_(18, 48), c: ["#c4561a", "#e08a2b", "#9c3410", "#f0c24a"][Math.floor(R_(0, 4))], o: R_(0, 6.3) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#2a1005"], [0.55, "#8c3c12"], [1, "#e1a23e"]]); x.fillRect(0, 0, W, H);
+    beams(x, t, W, H, 5, "255,215,140", 0.07);
+    for (const p of st.l) { p.y += p.v * dt; p.x += Math.sin(t * 0.7 + p.o) * 26 * dt + 10 * dt; p.a += dt * 1.2; if (p.y > H + 20) { p.y = -20; p.x = R_(0, W); } x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.scale(1, 0.55 + 0.45 * Math.sin(t + p.o)); x.fillStyle = p.c; x.beginPath(); x.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, 7); x.fill(); x.restore(); }
+  } },
+  luxe: { init: (W, H) => ({ b: Array.from({ length: 56 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(5, 30), v: R_(5, 20), o: R_(0, 6.3) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#040404"], [1, "#1c1507"]]); x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = "lighter";
+    for (const b of st.b) { b.y -= b.v * dt; if (b.y < -40) { b.y = H + 40; b.x = R_(0, W); } glow(x, b.x, b.y, b.r, `rgba(255,205,90,${0.12 + 0.12 * Math.abs(Math.sin(t * 0.7 + b.o))})`, "rgba(255,205,90,0)"); }
+    const sw = ((t * 90) % (W + 600)) - 300; x.fillStyle = "rgba(255,220,140,.07)"; x.beginPath(); x.moveTo(sw, 0); x.lineTo(sw + 120, 0); x.lineTo(sw - 160, H); x.lineTo(sw - 280, H); x.fill();
+    x.globalCompositeOperation = "source-over";
+  } },
 };
 function buildBg(id, photoUrl) { // calque d'arrière-plan (utilisé en vrai sur la télé et en aperçu sur le téléphone)
   const el = Object.assign(document.createElement("div"), { className: "bgl" });
   if (id === "photo") { el.style.background = `#000 url(${photoUrl}) center/cover no-repeat`; return el; }
-  const t = BG_THEMES[id];
-  if (!t) { el.style.background = "#000"; return el; }
-  el.style.background = t.bg; if (t.hue) el.classList.add("hue");
-  let h = "";
-  for (let i = 0; i < 26; i++) {
-    const sz = 3.5 + Math.random() * 5, d = 9 + Math.random() * 14;
-    h += `<i class="${t.mode}" style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;font-size:${sz}vh;animation-duration:${d}s;animation-delay:-${Math.random() * d}s">${t.fx[i % t.fx.length]}</i>`;
-  }
-  el.innerHTML = h + (t.waves ? `<div class="waves"></div><div class="waves w2"></div>` : "");
+  const T = BGX[id];
+  if (!T) { el.style.background = "#000"; return el; }
+  const c = Object.assign(document.createElement("canvas"), { width: 960, height: 540, className: "bgc" }), x = c.getContext("2d"), st = T.init(960, 540);
+  el.append(c);
+  let last = performance.now(); const t0 = last;
+  const loop = (now) => { if (!c.isConnected) return; if (now - last >= 32) { T.draw(x, (now - t0) / 1000, 960, 540, st, Math.min(0.1, (now - last) / 1000)); last = now; } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
   return el;
 }
 function applyBg(m, code) {
