@@ -1397,8 +1397,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
     }
     if (m.mime && old?.mime && m.mime.step === "play" && old.mime.step === "ready") { flash("C'est parti !", ["⏱", "🎭"]); fanfare(); say("C'est parti ! Une minute. Écrivez vos réponses sur vos téléphones !"); }
-    if (m.duel && old?.duel && m.duel.step === "buzz" && old.duel.step === "ready") { flash("C'est parti !", ["⚡", "🧠"]); fanfare(); say("Buzzez le plus vite possible !"); }
-    if (m.quiz && old?.quiz && m.quiz.step === "buzz" && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say("Buzzez le plus vite possible !"); }
+    if (m.duel && old?.duel && m.duel.step === "buzz" && old.duel.step === "ready") { flash("C'est parti !", ["⚡", "🧠"]); fanfare(); say(`Question : ${m.duel.q || ""} Buzzez !`); }
+    if (m.quiz && old?.quiz && m.quiz.step === "buzz" && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""} Buzzez !`); }
     if (m.mime && old?.mime) {
       if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
       if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `Le mot était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }

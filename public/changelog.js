@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.5.3";
+const APP_VERSION = "2.5.4";
 const CHANGELOG = [
+  { v: "2.5.4", d: "16/12/2026", t: "La voix lit les questions", n: [
+    "Quiz et duel : la voix énonce la question à voix haute au moment où le buzz s'ouvre",
+  ] },
   { v: "2.5.3", d: "16/12/2026", t: "Quiz : fini le buzz « pour réfléchir après »", n: [
     "Après un buzz, tu as 10 s pour répondre (20 s si tu choisis d'écrire, +5 s par joker) : compte à rebours visible sur ton téléphone et sur la télé",
     "Trop lent ou mauvaise réponse : −1 point, et tu passes la question suivante (le buzz est bloqué pour toi)",
