@@ -38,9 +38,9 @@ const mimeMatch = (typed, word) => {
   const keys = (x) => x.split(" ").filter((k) => k && !STOP.has(k));
   const wk = keys(w), tk = keys(t);
   if (!wk.length || !tk.length) return false;
-  const total = wk.reduce((n, k) => n + k.length, 0);
-  const got = wk.filter((k) => tk.some((x) => near(x, k))).reduce((n, k) => n + k.length, 0);
-  return got / total >= 0.6;
+  const total = wk.reduce((n, k) => n + k.length, 0), tc = t.replace(/ /g, "");
+  const got = wk.filter((k) => tk.some((x) => near(x, k)) || (k.length >= 4 && tc.includes(k))).reduce((n, k) => n + k.length, 0); // « cow boy », « cowboy sur un cheval »… comptent aussi
+  return got / total >= 0.5; // indulgent : l'essentiel du mot suffit
 };
 const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
