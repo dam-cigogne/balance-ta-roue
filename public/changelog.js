@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.8";
+const APP_VERSION = "2.7.9";
 const CHANGELOG = [
+  { v: "2.7.9", d: "16/12/2026", t: "🔁 Chacun son tour", n: [
+    "Un joueur dont le téléphone se met en veille quelques secondes ne perd plus sa place : fini les tours qui s'enchaînent pour le même joueur",
+  ] },
   { v: "2.7.8", d: "16/12/2026", t: "🔊 Voix bien audible", n: [
     "Quand la voix lit une question, la musique baisse beaucoup plus (et ne remonte plus par erreur entre deux phrases)",
     "Relecture des Vrai ou faux : 11 affirmations discutables remplacées par des certitudes (ex. les bananes)",

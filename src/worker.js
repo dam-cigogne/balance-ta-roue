@@ -502,7 +502,8 @@ export class Room extends DurableObject {
     const g = this.g;
     if (!this.group()) return;
     const on = new Set(this.ctx.getWebSockets().map((s) => s.deserializeAttachment()?.pid));
-    let pool = Object.keys(g.players).filter((id) => on.has(id) || g.players[id].bot);
+    const now = Date.now(); // un téléphone qui se met en veille quelques instants garde sa place dans l'ordre des tours
+    let pool = Object.keys(g.players).filter((id) => on.has(id) || g.players[id].bot || now - (g.gone?.[id] || 0) < 300000);
     if (!pool.length) pool = Object.keys(g.players);
     if (!pool.length) { g.turn = null; return; }
     let team = null;
@@ -1426,5 +1427,5 @@ export class Room extends DurableObject {
     }
   }
 
-  webSocketClose(ws, code) { try { ws.close(1000); } catch {} this.broadcast(); }
+  webSocketClose(ws, code) { try { const pid = ws.deserializeAttachment()?.pid; if (pid && this.g) (this.g.gone ||= {})[pid] = Date.now(); } catch {} try { ws.close(1000); } catch {} this.broadcast(); }
 }
