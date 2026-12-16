@@ -8,6 +8,7 @@ const CHANGELOG = [
     "Animateur : nouveau bouton « Lancer un jeu face à face » pour envoyer n'importe quel jeu entre deux joueurs au choix",
     "Simon en 3 manches (premier à 2) ; le duel Vrai/Faux affiche le bon symbole sur la télé",
     "Correctif Mini-jeux : le tour passe bien au joueur suivant (plus de joueur bloqué)",
+    "Penalty en direct : on voit sur la télé le but pendant que le tireur et le gardien choisissent, puis un petit suspense avant le tir",
     "Effet BUUUT (filet qui tremble, flash) ou ARRÊTÉ ; même animation sur les téléphones",
   ] },
   { v: "2.11.0", d: "16/12/2026", t: "🎮 7 nouveaux mini-jeux à 2 téléphones", n: [

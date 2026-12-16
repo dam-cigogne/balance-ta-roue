@@ -957,7 +957,7 @@ export class Room extends DurableObject {
   gameRes(w, extra = {}) { // fin d'une manche / d'un tir : on montre le résultat 2,5 s puis on enchaîne
     const d = this.g.mini, now = Date.now();
     if (w) d.sc[w] = (d.sc[w] || 0) + 1;
-    d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : 3500); this.ctx.storage.setAlarm(d.until);
+    d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : d.kind === "pen" ? 5600 : 3500); this.ctx.storage.setAlarm(d.until);
     const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
     const need = { ref: 2, rps: 2, simon: 2, odd: 3, ttt: 2 }[d.kind], cap = { ref: 5, rps: 7, simon: 5, odd: 5, ttt: 5 }[d.kind];
     d.fin = need ? sa >= need || sb >= need || d.rd >= cap : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
@@ -1722,6 +1722,7 @@ export class Room extends DurableObject {
         const k = d.kind, x = {}, fin = d.step === "done";
         if (k === "hot") Object.assign(x, { holder: nm(d.holder), meHold: pid === d.holder, passes: d.passes || 0, boom: fin && d.boomed ? nm(d.boomed) : null });
         else if (k === "arm") x.pos = d.pos || 0;
+        else if (k === "pen") Object.assign(x, { ps: d.shot != null, pk: d.dive != null, kp: nm(d.keeper) });
         else if (k === "s5") Object.assign(x, { sa: d.a in (d.st || {}), sb: d.b in (d.st || {}), meStopped: pid in (d.st || {}), ta: fin || d.ph === "res" ? d.st?.[d.a] ?? null : null, tb: fin || d.ph === "res" ? d.st?.[d.b] ?? null : null });
         else if (k === "simon") Object.assign(x, { len: d.len, seq: d.ph === "show" ? d.seq : null, pa: d.prog?.[d.a] || 0, pb: d.prog?.[d.b] || 0, da: !!d.done?.[d.a], db: !!d.done?.[d.b], fa: !!d.fail?.[d.a], fb: !!d.fail?.[d.b], meFin: !!(d.done?.[pid] || d.fail?.[pid]) });
         else if (k === "odd") Object.assign(x, { og: d.og || null, meWrong: !!d.wrong?.[pid] });

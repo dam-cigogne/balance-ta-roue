@@ -782,11 +782,13 @@ setInterval(() => { // chrono « 5 secondes » (visible 2 s puis caché) et anim
   const m = S?.mini;
   if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { const t = document.querySelector(`.simon [data-sc="${c}"]`); if (t) { t.classList.add("lit"); beep(330 + c * 110, 0.25, "sine", 0.3); setTimeout(() => t.classList.remove("lit"), 520); } }, 600 + i * 800); }); } }
 }, 60);
-function penScene(d) { // but en plein écran : le ballon file dans la lucarne choisie, le gardien plonge
-  const l = d.last, res = d.ph === "res" && l, shot = res ? l.shot : null, dive = res ? l.dive : null;
+function penScene(d) { // but en plein écran, en direct : le tireur et le gardien choisissent, suspense, puis le ballon part dans la lucarne
+  const l = d.last, res = d.ph === "res" && l, shot = res ? l.shot : null, dive = res ? l.dive : null, x = d.gx || {};
   const cls = res ? (shot == null ? "pnone" : `pshot s${shot} ${l.goal ? "pgoal" : "psave"} dv${dive == null ? 1 : dive}`) : "pwait";
   const msg = res ? (shot == null ? `<div class="penmsg miss">😬 ${esc(l.shooter)} n'a pas tiré !</div>` : l.goal ? `<div class="penmsg goal">⚽ BUUUT !</div>` : `<div class="penmsg save">🧤 ARRÊTÉ !</div>`) : "";
-  return `<div class="penscene ${cls}"><div class="pengoal"><div class="pennet"></div><div class="penkeeper">🧤</div></div><div class="penball"><span>⚽</span></div>${msg}<div class="penflash"></div></div>` + (res ? `<p class="sub">${esc(l.shooter)} tire ${DIRS[l.shot] ?? ""}${l.dive != null ? " · " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}</p>` : `<p class="sub">${esc(d.shooter || "")} tire, l'autre plonge…</p>${miniTimer}`);
+  const susp = res && shot != null ? `<div class="pensusp">😰 Suspense…</div>` : "";
+  const who = !res ? `<div class="penwho"><span class="${x.ps ? "ok" : ""}">⚽ ${esc(d.shooter || "")} ${x.ps ? "a choisi ✅" : "choisit…"}</span><span class="${x.pk ? "ok" : ""}">🧤 ${esc(x.kp || "")} ${x.pk ? "est prêt ✅" : "hésite…"}</span></div>` : "";
+  return `<div class="penscene ${cls}"><div class="pengoal"><div class="pennet"></div><div class="penkeeper">🧤</div></div><div class="penball"><span>⚽</span></div>${susp}${msg}<div class="penflash"></div></div>${who}` + (res ? `<p class="sub">${esc(l.shooter)} tire ${DIRS[l.shot] ?? ""}${l.dive != null ? " · " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}</p>` : `${d.role ? "" : ""}${miniTimer}`);
 }
 function gameTv(d) {
   const sc = `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;

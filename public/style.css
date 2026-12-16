@@ -563,3 +563,14 @@ body:has(canvas.drawpad[data-edit="1"]) .react{position:static}
 .tv.drawfull .armbar{height:min(7vh,56px)}.tv.drawfull .armbar i{font-size:min(11vh,90px)}
 .tv.drawfull .hotbomb{font-size:min(60vh,50vw)}.tv.drawfull .s5c{font-size:min(30vw,38vh)}
 .tv.drawfull .calcscore{font-size:min(5vh,7vw)}
+
+/* penalty : suspense avant le tir */
+.pshot .penball{animation-delay:1.5s!important}.pshot .penkeeper{animation-delay:1.5s!important}
+.psave .penball span{animation-delay:2.2s!important}
+.pgoal .pennet{animation-delay:2.15s!important}.pgoal .penflash{animation-delay:2.1s!important}
+.penmsg{animation-delay:2.15s!important}.pnone .penmsg{animation-delay:.2s!important}
+.pensusp{position:absolute;left:0;right:0;top:40%;text-align:center;font-family:"Titre",system-ui,sans-serif;font-size:min(8vw,2.4em);z-index:4;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.6);animation:susp 1.5s ease-in-out forwards}.tv .pensusp{font-size:min(6vw,11vh)}
+@keyframes susp{0%,85%{opacity:1;transform:scale(1)}40%{transform:scale(1.15)}100%{opacity:0}}
+.penscene.pshot .penball{filter:drop-shadow(0 0 0 transparent)}
+.penwho{display:flex;gap:2vw;justify-content:center;flex-wrap:wrap;margin:6px 0;font-family:"Titre",system-ui,sans-serif}.penwho span{padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1)}.penwho .ok{background:rgba(60,255,143,.25)}
+.tv .penwho{font-size:min(3.4vh,4vw)}
