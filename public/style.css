@@ -438,6 +438,7 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 .tv.drawfull .side>h2{font-size:min(4vh,6vw)}
 .tv.drawfull .mimetimer{font-size:min(6vh,10vw);margin:0}
 .tv.drawfull .tvpad{width:min(68vh,94vw);max-width:none;margin:0}
+body:not(.combo) .tv.drawfull .tvpad{width:min(73vh,96vw)}body:not(.combo) .tv.drawfull .side>h2{font-size:min(3.2vh,5vw)}body:not(.combo) .tv.drawfull .mimetimer{font-size:min(5vh,9vw)}body:not(.combo) .tv.drawfull .side{font-size:min(2.2vh,3.2vw);gap:.4vh}
 .tv.drawfull .quote{font-size:min(5vh,8vw)}
 .tv.drawfull{display:flex;flex-direction:column}.tv.drawfull .side{width:100%}
 .tm.more{opacity:.75;justify-content:center;font-size:.85em;padding:.4vh 1vw}

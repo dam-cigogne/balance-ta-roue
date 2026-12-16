@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.11";
+const APP_VERSION = "2.7.12";
 const CHANGELOG = [
+  { v: "2.7.12", d: "16/12/2026", t: "🖼️ Dessin plus grand", n: [
+    "Sur la télé, le carré de dessin est agrandi (environ 8 % de plus)",
+  ] },
   { v: "2.7.11", d: "16/12/2026", t: "📜 Règles : la voix attend", n: [
     "Pendant l'affichage des règles, la voix ne désigne plus le premier joueur : elle l'annonce quand l'animateur valide « Règles expliquées »",
   ] },
