@@ -1275,7 +1275,7 @@ function burst(at, d, freq, vol, q = 1) {
   src.connect(f).connect(g).connect(bus()); src.start(t, Math.random() * 0.5, d);
 }
 let lastClack = 0;
-const tick = () => { // « clac » de la languette sur les picots, bien net et assez fort pour passer au-dessus de la musique
+const wheelClick = () => { // « clac » de la languette sur les picots, bien net et assez fort pour passer au-dessus de la musique
   const n = performance.now(); if (n - lastClack < 38) return; lastClack = n;
   burst(0, 0.018, 3400, 1.8, 4); burst(0, 0.05, 1300, 1.5, 8); burst(0, 0.09, 260, 1.2, 5); beep(1900, 0.02, "square", 0.09);
 };
@@ -1513,7 +1513,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]] }[S.cur?.kind || (["mime", "quiz", "duel"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
-    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; tick(); }
+    if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; kick = 1; wheelClick(); }
     drawWheel(now);
     requestAnimationFrame(loop);
   })(prev);

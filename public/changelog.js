@@ -3,6 +3,7 @@ const APP_VERSION = "2.7.17";
 const CHANGELOG = [
   { v: "2.7.17", d: "16/12/2026", t: "🔊 Voix plus claire", n: [
     "Pendant que la voix parle, les bruitages (fanfare, applaudissements, clacs de la roue) baissent aussi, pas seulement la musique",
+    "Roue : le « clac clac » de la languette ne sonnait jamais (bug) : il est enfin audible",
     "Voix un peu plus posée et choix de la voix française la plus nette disponible",
   ] },
   { v: "2.7.16", d: "16/12/2026", t: "🎵 Musique plus stable", n: [
