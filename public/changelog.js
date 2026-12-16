@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.0";
+const APP_VERSION = "2.9.1";
 const CHANGELOG = [
+  { v: "2.9.1", d: "16/12/2026", t: "⚔️ Défis entre joueurs", n: [
+    "Solo et équipes : en haut du téléphone, le bouton « ⚔️ Défi » permet à n'importe qui de défier quelqu'un en duel de calcul pendant une pause (quand la roue attend), 2 fois par joueur et par partie",
+    "Grand écran d'alerte sur la télé : « ATTENTION — DÉFI ! » avec le nom et la photo du joueur qui défie, pendant qu'il choisit son adversaire et le niveau",
+    "Gagnant +2, perdant −2 ; ensuite la partie reprend avec la personne qui devait tourner la roue",
+  ] },
   { v: "2.9.0", d: "16/12/2026", t: "🧮 Duel de calcul", n: [
     "Nouveau mini-jeu dans la roue : 5 calculs (5+5, 3+8… puis de plus en plus durs), le plus rapide à donner le bon résultat marque le point",
     "Le joueur dont c'est le tour choisit qui il provoque (le mieux classé est proposé par défaut, avec les points affichés) et le niveau : facile, moyen ou dur",

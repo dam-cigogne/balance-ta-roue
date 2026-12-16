@@ -447,7 +447,7 @@ function guest(code) {
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
     body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
-    app.innerHTML = `<div class="phone"><h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
+    app.innerHTML = `<div class="phone">${s.canChal ? `<button class="chalfab" id="chalbtn">⚔️ Défi · ${s.dfl}</button>` : ""}<h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
     if (t) { t.oninput = () => (draft = t.value); if (focused) { t.focus(); t.setSelectionRange(draft.length, draft.length); } }
     const idea = app.querySelector("#idea");
@@ -460,6 +460,7 @@ function guest(code) {
     on("#gal", () => gallery.click());
     on("#seetv", () => (location.href = s.noscreen ? `/?p=${code}` : `/?tv=${code}&v=${encodeURIComponent(token)}`));
     on("#gspin", () => send({ t: "spin" }));
+    on("#chalbtn", () => confirm(`Lancer un défi de calcul contre quelqu'un ? Le gagnant +2, le perdant −2. Il te reste ${s.dfl} défi${s.dfl > 1 ? "s" : ""} pour la partie.`) && send({ t: "chal" }));
     { const gi = app.querySelector("#grimpic"); if (gi) gi.onchange = async () => { if (gi.files[0]) await sendPhoto(code, "", gi.files[0], `/api/grim?r=${code}&t=${encodeURIComponent(token)}`); }; }
     on("[data-jk]", (el) => { const k = el.dataset.jk; if (k === "duel" || k === "steal") { jkPick = k; render(); } else send({ t: "jk", pick: k }); });
     on("[data-jo]", (el) => { const k = jkPick; jkPick = null; send({ t: "jk", pick: k, opp: el.dataset.jo }); });
@@ -717,11 +718,11 @@ function bgPop(code, key) { // choix du fond avec aperçu (et recadrage de la ph
 const MINI_T = { vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face", calc: "🧮 Duel de calcul" };
 const miniTimer = `<div class="mimetimer sm" id="mit"></div>`;
 function miniPhone(d, s, boss) {
-  const me = !boss && s.myTurn, t = d.turnName || s.turn?.name || "";
+  const me = !boss && (d.chal ? d.myChal : s.myTurn), t = d.chal ? d.a : d.turnName || s.turn?.name || "";
   let h = `<div class="card"><h2>${MINI_T[d.type]}</h2>`;
   if (d.step === "ready") {
     const how = { vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +3. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2.`, calc: "5 calculs : le plus rapide à donner le bon résultat marque le point (un seul essai par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
-    h += `<p class="sub">${how}</p>`;
+    h += `<p class="sub">${d.chal ? "⚔️ DÉFI de " + esc(d.a) + " ! " : ""}${how}</p>`;
     if (d.type === "calc") h += (me || boss ? `<p class="sub">🎚️ Niveau</p><div class="pills">${[["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]].map(([k, v]) => `<button class="alt ${d.lvl === k ? "on" : ""}" data-mcl="${k}">${v}</button>`).join("")}</div><p class="sub">🎯 Qui tu provoques ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>` : "") + `<p class="sub">🧮 ${esc(d.a)} contre ${esc(d.b)}</p>`;
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
@@ -1650,7 +1651,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     } else if (s.stage === "mini") {
       const d = s.mini;
       h = `<span class="tag">${MINI_T[d.type]}</span>`;
-      if (d.step === "ready") h += `<h2>${d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " 🧮 " + esc(d.b) : esc(d.turnName)}</h2><p>${{ calc: "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", fight: esc(d.text) }[d.type]}</p>`;
+      if (d.step === "ready") h += `<h2>${d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? (d.chal ? "" : esc(d.a) + " 🧮 " + esc(d.b)) : esc(d.turnName)}</h2>${d.chal ? `<div class="chalwarn">⚠️ ATTENTION ⚠️</div><div class="chalbig">DÉFI !</div><div class="chalwho">${d.aFace ? `<img class="chalface" src="/api/face?r=${code}&p=${d.aPid}&v=${d.aFace}" alt="">` : `<div class="chalface">${esc(d.a.slice(0, 1).toUpperCase())}</div>`}<b>${esc(d.a)}</b></div><p>défie ${esc(d.b)}… niveau ${esc(d.lvl)}</p>` : ""}<p>${{ calc: "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", fight: esc(d.text) }[d.type]}</p>`;
       else if (d.type === "vf") h += d.step === "play" ? `<div class="card"><div class="quote">${esc(d.text)}</div></div>${miniTimer}<p>${d.answered}/${d.total} ont répondu</p>` : `<div class="card"><div class="quote">${esc(d.text)}</div></div><div class="author">${d.truth ? "✅ VRAI" : "❌ FAUX"}</div><p>${(d.res || []).map((r) => (r.pts ? "✅ " : "❌ ") + esc(r.name) + " (" + (r.a ? "VRAI" : "FAUX") + ")" + (r.pts ? " +" + r.pts : "")).join(" · ") || "Personne n'a répondu"}</p>`;
       else if (d.type === "calc") h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>` + (d.step === "play" ? `<p>Calcul ${d.cur + 1} / ${d.n}</p><div class="calcq">${esc(d.q)}</div>${miniTimer}${d.prev ? `<p>Avant : ${esc(d.prev.t)} = ${d.prev.v} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
       else if (d.type === "chaise") h += d.step === "music" ? `<div class="author">🎵 Ne buzzez pas…</div><p>${d.out.length ? "Faux départ : " + d.out.map(esc).join(", ") : "Attendez l'arrêt de la musique !"}</p>` : d.step === "buzz" ? `<div class="author">🛑 BUZZEZ !</div>${miniTimer}` : d.win ? `<div class="author">🏆 ${esc(d.win)}</div><p>+3 · ${(d.ms / 1000).toFixed(2)} s</p>` : `<div class="author">Personne !</div>`;
@@ -1814,7 +1815,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       const a = old.mini, b = m.mini, tt = m.turn?.name || "";
       if (!a || a.step !== b.step || a.type !== b.type) {
         const sy = (t) => say(t);
-        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.`, calc: `Duel de calcul ! ${tt}, choisis qui tu provoques, puis dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else { flash(MINI_T[b.type].slice(2), ["🎲", "✨"]); f(); } }
+        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.`, calc: b.chal ? `Attention ! ${b.a} lance un défi de calcul ! ${b.a}, choisis qui tu défies et le niveau, puis dis quand tu es prêt.` : `Duel de calcul ! ${tt}, choisis qui tu provoques, puis dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else if (b.chal) { flash("ATTENTION !", ["⚠️", "⚔️"]); beep(1000, 0.25, "square", 0.35); setTimeout(() => beep(700, 0.25, "square", 0.35), 260); f(); } else { flash(MINI_T[b.type].slice(2), ["🎲", "✨"]); f(); } }
         else if (b.type === "vf" && b.step === "play") sy(`Vrai ou faux ? ${b.text}`);
         else if (b.type === "vf" && b.step === "done") { b.truth ? applause() : sadTrombone(); sy(b.truth ? "C'était vrai !" : "C'était faux !"); }
         else if (b.type === "chaise" && b.step === "music") sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !");
