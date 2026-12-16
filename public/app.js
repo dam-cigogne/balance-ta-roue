@@ -65,7 +65,7 @@ function connect(code, helloFn, handler) {
     const m = JSON.parse(e.data);
     if (m.t === "gone") { forget(location.pathname + location.search); return message("Cette partie n'existe plus."); }
     if (m.t === "denied") return message(m.why);
-    if (m.t === "dr" || m.t === "drclear") { applyDr(m); redrawPads(); return; }
+    if (m.t === "dr" || m.t === "drclear") { applyDr(m); if (!paintQ) paintQ = requestAnimationFrame(() => { paintQ = 0; redrawPads(); }); return; } // un seul repaint par image, même si les traits arrivent en rafale
     if (m.t === "state") syncDraw(m);
     if (m.mode) document.body.dataset.theme = m.mode;
     if (m.t === "state" && m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); }
@@ -101,6 +101,7 @@ function paintPad(c) {
     x.stroke();
   }
 }
+let paintQ = 0;
 const redrawPads = () => document.querySelectorAll("canvas.drawpad").forEach(paintPad);
 function applyDr(m) {
   if (m.t === "drclear") drawS.strokes = [];
@@ -1590,7 +1591,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       h = `<span class="tag">${d.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(d.cat)}</span><h2>${esc(d.mimer)} ${d.draw ? "dessine" : "mime"} !</h2>`;
       if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? "2 minutes" : "1 minute"} au chrono. Les autres écrivent leur réponse sur leur téléphone !</p>`;
       else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
-      else h += `${d.draw ? padHtml(false, true) : ""}<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
+      else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
       ${s.board.map((t, i) => `<div>${["🥇", "🥈", "🥉", "4️⃣"][i]} ${t.ico || ""} ${esc(t.name)} · ${t.score ?? t.pts} pt(s)</div>`).join("")}<button onclick="location.href='/'">Nouvelle partie</button>`;
@@ -1598,7 +1599,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
-    app.querySelector(".tv")?.classList.toggle("drawfull", s.stage === "mime" && !!s.mime?.draw && s.mime.step !== "ready" && !(s.hold > 0)); // dessin : le dessin prend tout l'écran, la roue et le tableau reviennent ensuite
+    app.querySelector(".tv")?.classList.toggle("drawfull", s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;
