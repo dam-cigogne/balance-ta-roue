@@ -552,6 +552,7 @@ export class Room extends DurableObject {
     const on = new Set(this.ctx.getWebSockets().map((s) => s.deserializeAttachment()?.pid));
     const now = Date.now(); // un téléphone qui se met en veille quelques instants garde sa place dans l'ordre des tours
     let pool = Object.keys(g.players).filter((id) => on.has(id) || g.players[id].bot || now - (g.gone?.[id] || 0) < 300000);
+    if (g.minis) pool = Object.keys(g.players); // partie Mini-jeux : tout le monde tourne la roue chacun son tour
     if (!pool.length) pool = Object.keys(g.players);
     if (!pool.length) { g.turn = null; return; }
     let team = null;
@@ -951,7 +952,7 @@ export class Room extends DurableObject {
     if (w) d.sc[w] = (d.sc[w] || 0) + 1;
     d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : 3500); this.ctx.storage.setAlarm(d.until);
     const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
-    const need = { ref: 2, rps: 2, simon: 1, odd: 3, ttt: 2 }[d.kind], cap = { ref: 5, rps: 7, simon: 7, odd: 5, ttt: 5 }[d.kind];
+    const need = { ref: 2, rps: 2, simon: 2, odd: 3, ttt: 2 }[d.kind], cap = { ref: 5, rps: 7, simon: 5, odd: 5, ttt: 5 }[d.kind];
     d.fin = need ? sa >= need || sb >= need || d.rd >= cap : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
     d.last = { w, ...extra }; return true;
   }

@@ -523,3 +523,43 @@ body:has(canvas.drawpad[data-edit="1"]) .react{position:static}
 .bcell.hit{background:rgba(229,57,53,.55)}.bcell.miss{background:rgba(255,255,255,.12)}
 .batsm .batg{max-width:170px}.batsm .bcell{font-size:1.1em}
 .batrow{display:flex;gap:3vw;justify-content:center}.batrow>div{flex:1}
+
+.penscene{position:relative;width:min(100%,520px);aspect-ratio:16/10;margin:8px auto;overflow:hidden}
+.tv .penscene{width:min(62vw,100vh*1.1);max-height:60vh}
+.pengoal{position:absolute;inset:4% 6% 22% 6%;border:10px solid #fff;border-bottom:none;border-radius:10px 10px 0 0;background:rgba(10,40,20,.55);box-shadow:0 0 30px rgba(255,255,255,.25)}
+.pennet{position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 14px),repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 14px)}
+.penkeeper{position:absolute;left:50%;bottom:0;font-size:min(16vw,90px);transform:translateX(-50%);transform-origin:50% 100%;line-height:1}.tv .penkeeper{font-size:min(14vw,22vh)}
+.penscene.pwait .penkeeper{animation:keepwait .5s ease-in-out infinite alternate}
+@keyframes keepwait{from{transform:translateX(-62%)}to{transform:translateX(-38%)}}
+.penball{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);font-size:min(10vw,56px);line-height:1;z-index:3}.tv .penball{font-size:min(8vw,12vh)}
+.penball span{display:block}
+.pshot.s0 .penball{animation:ball0 .7s cubic-bezier(.2,.7,.3,1) forwards}
+.pshot.s1 .penball{animation:ball1 .7s cubic-bezier(.2,.7,.3,1) forwards}
+.pshot.s2 .penball{animation:ball2 .7s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes ball0{to{left:17%;bottom:62%;transform:translateX(-50%) scale(.55) rotate(-540deg)}}
+@keyframes ball1{to{left:50%;bottom:42%;transform:translateX(-50%) scale(.55) rotate(540deg)}}
+@keyframes ball2{to{left:83%;bottom:62%;transform:translateX(-50%) scale(.55) rotate(540deg)}}
+.psave .penball span{animation:bounce .6s .7s ease-in forwards}
+@keyframes bounce{to{transform:translate(0,260%) scale(1.2) rotate(300deg);opacity:0}}
+.pshot.dv0 .penkeeper{animation:kd0 .6s ease-out forwards}.pshot.dv1 .penkeeper{animation:kd1 .6s ease-out forwards}.pshot.dv2 .penkeeper{animation:kd2 .6s ease-out forwards}
+@keyframes kd0{to{left:17%;transform:translateX(-50%) rotate(-75deg) translateY(-30%)}}
+@keyframes kd1{to{left:50%;transform:translateX(-50%) scale(1.25) translateY(-20%)}}
+@keyframes kd2{to{left:83%;transform:translateX(-50%) rotate(75deg) translateY(-30%)}}
+.pgoal .pennet{animation:netshake .6s .65s 2}
+@keyframes netshake{25%{transform:scale(1.06,1.04)}50%{transform:scale(.97)}75%{transform:scale(1.04)}}
+.penflash{position:absolute;inset:0;pointer-events:none;opacity:0}
+.pgoal .penflash{background:radial-gradient(circle,#fff 0,rgba(255,220,80,.6) 40%,transparent 70%);animation:flash .8s .6s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+.penmsg{position:absolute;left:0;right:0;top:36%;text-align:center;font-family:"Titre",system-ui,sans-serif;font-size:min(10vw,3.2em);z-index:5;opacity:0;text-shadow:0 4px 0 rgba(0,0,0,.5);animation:msgpop .5s .65s cubic-bezier(.3,1.6,.5,1) forwards}.tv .penmsg{font-size:min(9vw,15vh)}
+.penmsg.goal{color:#3cff8f}.penmsg.save{color:#ffb74d}.penmsg.miss{color:#fff;top:44%}
+@keyframes msgpop{from{opacity:0;transform:scale(.2) rotate(-8deg)}to{opacity:1;transform:scale(1) rotate(-4deg)}}
+
+.batmsg{font-family:"Titre",system-ui,sans-serif;font-size:1.15em;margin:6px 0;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.08)}.batmsg.on{background:rgba(60,255,143,.2);border:2px solid #3cff8f}
+.tv.drawfull .side{align-items:center;text-align:center}
+.tv.drawfull .penscene{width:min(94vw,150vh);max-height:72vh}
+.tv.drawfull .tttg{max-width:min(70vh,70vw)}.tv.drawfull .simon{max-width:min(68vh,80vw)}
+.tv.drawfull .oddgrid{max-width:min(88vh,80vw)}.tv.drawfull .oc{font-size:min(7.6vh,6vw)}
+.tv.drawfull .batg{max-width:min(48vh,36vw)}.tv.drawfull .bcell{font-size:min(7vh,5vw)}
+.tv.drawfull .armbar{height:min(7vh,56px)}.tv.drawfull .armbar i{font-size:min(11vh,90px)}
+.tv.drawfull .hotbomb{font-size:min(60vh,50vw)}.tv.drawfull .s5c{font-size:min(30vw,38vh)}
+.tv.drawfull .calcscore{font-size:min(5vh,7vw)}

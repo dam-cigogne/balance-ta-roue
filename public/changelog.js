@@ -1,6 +1,14 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.0";
+const APP_VERSION = "2.11.1";
 const CHANGELOG = [
+  { v: "2.11.1", d: "16/12/2026", t: "⚽ Penalty en grand avec animation", n: [
+    "Le but s'affiche en grand sur la télé : le ballon file dans la lucarne choisie (gauche, centre, droite) et le gardien plonge",
+    "Tous les jeux passent en plein écran sur la télé pendant qu'on joue (la roue revient à la fin)",
+    "Bataille navale plus claire : consignes, légende, compteur de bateaux touchés",
+    "Simon en 3 manches (premier à 2) ; le duel Vrai/Faux affiche le bon symbole sur la télé",
+    "Correctif Mini-jeux : le tour passe bien au joueur suivant (plus de joueur bloqué)",
+    "Effet BUUUT (filet qui tremble, flash) ou ARRÊTÉ ; même animation sur les téléphones",
+  ] },
   { v: "2.11.0", d: "16/12/2026", t: "🎮 7 nouveaux mini-jeux à 2 téléphones", n: [
     "🔥 Patate chaude · 💪 Bras de fer · ⏱️ Stop à 5 secondes · 🎨 Simon · 🔍 Trouve l'intrus · ⭕ Morpion · 🚢 Bataille navale",
     "Tout se voit en direct sur la télé : la bombe qui passe, la barre du bras de fer, les couleurs de Simon, la grille de l'intrus, le morpion et les tirs de la bataille navale",
