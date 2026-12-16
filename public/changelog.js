@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.10.1";
+const APP_VERSION = "2.11.0";
 const CHANGELOG = [
+  { v: "2.11.0", d: "16/12/2026", t: "🎮 7 nouveaux mini-jeux à 2 téléphones", n: [
+    "🔥 Patate chaude · 💪 Bras de fer · ⏱️ Stop à 5 secondes · 🎨 Simon · 🔍 Trouve l'intrus · ⭕ Morpion · 🚢 Bataille navale",
+    "Tout se voit en direct sur la télé : la bombe qui passe, la barre du bras de fer, les couleurs de Simon, la grille de l'intrus, le morpion et les tirs de la bataille navale",
+    "Dispo dans les défis et dans la partie Mini-jeux (roue avec le nom du jeu) ; on active ou coupe chaque jeu dans « Au programme »",
+  ] },
   { v: "2.10.1", d: "16/12/2026", t: "🎡 Mini-jeux : le nom du jeu sur la roue", n: [
     "Dans la partie Mini-jeux, chaque case de la roue porte le nom d'un jeu (Calcul, Quiz, Vrai/Faux, Penalty, Réflexe, Tape-tape, Pierre-feuille-ciseaux) et la roue s'arrête vraiment sur le jeu qui va être joué",
   ] },

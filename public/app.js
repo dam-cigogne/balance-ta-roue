@@ -462,7 +462,7 @@ function guest(code) {
     on("#gal", () => gallery.click());
     on("#seetv", () => (location.href = s.noscreen ? `/?p=${code}` : `/?tv=${code}&v=${encodeURIComponent(token)}`));
     on("#gspin", () => send({ t: "spin" }));
-    on("#chalbtn", () => confirm(`Lancer un défi ? Tu choisis l'adversaire et l'épreuve (calcul, quiz, penalty, tape-tape…). Le gagnant +2, le perdant −2. Il te reste ${s.dfl} défi${s.dfl > 1 ? "s" : ""} pour la partie.`) && send({ t: "chal" }));
+    on("#chalbtn", () => confirm(`Lancer un défi ? Tu choisis l'adversaire et l'épreuve (calcul, quiz, penalty, morpion…). Le gagnant +2, le perdant −2. Il te reste ${s.dfl} défi${s.dfl > 1 ? "s" : ""} pour la partie.`) && send({ t: "chal" }));
     { const gi = app.querySelector("#grimpic"); if (gi) gi.onchange = async () => { if (gi.files[0]) await sendPhoto(code, "", gi.files[0], `/api/grim?r=${code}&t=${encodeURIComponent(token)}`); }; }
     on("[data-jk]", (el) => { const k = el.dataset.jk; if (k === "duel" || k === "steal") { jkPick = k; render(); } else send({ t: "jk", pick: k }); });
     on("[data-jo]", (el) => { const k = jkPick; jkPick = null; send({ t: "jk", pick: k, opp: el.dataset.jo }); });
@@ -718,19 +718,80 @@ function bgPop(code, key) { // choix du fond avec aperçu (et recadrage de la ph
 }
 /* mini-jeux : vrai ou faux express, chaise musicale du buzz, pari, face à face */
 const RPS = ["✊", "✋", "✌️"];
-const GAMEHOW = { tap: "10 secondes pour taper le plus de fois possible sur ton bouton. Celui qui tape le plus gagne +2, le perdant perd 2 points !", rps: "Pierre, feuille, ciseaux : choisis en secret, on dévoile en même temps. Premier à 2 manches (égalité = on rejoue). Le gagnant +2, le perdant perd 2 points !", pen: "Chacun son tour : l'un tire, l'autre plonge. Tu choisis gauche, centre ou droite. Si le gardien plonge du même côté, c'est arrêté ! 3 tirs chacun, le meilleur gagne +2 et le perdant perd 2 points.", ref: "Reste prêt : l'écran passe au vert au hasard, tape le premier ! Taper trop tôt = manche perdue. Premier à 2 manches. Le gagnant +2, le perdant perd 2 points." };
+const NEWK = ["hot", "arm", "s5", "simon", "odd", "ttt", "bat"];
+const GAMEHOW = { hot: "Une bombe 💣 passe d'un téléphone à l'autre : quand tu l'as, tape vite pour la renvoyer ! Celui qui la tient quand elle explose perd. Le gagnant +2, le perdant perd 2 points.", arm: "Bras de fer : tape, tape, tape ! Chaque tap pousse la barre vers l'adversaire. Le premier à la pousser tout au bout (ou le plus avancé au bout de 20 s) gagne +2, le perdant perd 2 points.", s5: "Un chrono démarre puis disparaît : arrête-le à 5 secondes pile, sans le voir ! Le plus proche de 5,00 s gagne +2, le perdant perd 2 points.", simon: "Une suite de couleurs s'allume : regarde bien, puis rejoue-la dans le même ordre ! La suite s'allonge à chaque manche. Le premier à réussir quand l'autre se trompe gagne +2, le perdant perd 2 points.", odd: "Une grille d'émojis presque tous identiques : touche celui qui est différent, le premier ! Un seul essai par manche. Premier à 3 manches : +2, le perdant perd 2 points.", ttt: "Morpion : aligne 3 croix ou 3 ronds, chacun son tour (10 s pour jouer). Premier à 2 parties : +2, le perdant perd 2 points.", bat: "Bataille navale rapide : cache 3 bateaux sur la grille 4×4, puis tirez chacun votre tour. Le premier à couler les 3 bateaux adverses gagne +2, le perdant perd 2 points.", tap: "10 secondes pour taper le plus de fois possible sur ton bouton. Celui qui tape le plus gagne +2, le perdant perd 2 points !", rps: "Pierre, feuille, ciseaux : choisis en secret, on dévoile en même temps. Premier à 2 manches (égalité = on rejoue). Le gagnant +2, le perdant perd 2 points !", pen: "Chacun son tour : l'un tire, l'autre plonge. Tu choisis gauche, centre ou droite. Si le gardien plonge du même côté, c'est arrêté ! 3 tirs chacun, le meilleur gagne +2 et le perdant perd 2 points.", ref: "Reste prêt : l'écran passe au vert au hasard, tape le premier ! Taper trop tôt = manche perdue. Premier à 2 manches. Le gagnant +2, le perdant perd 2 points." };
 const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
 let tapN = 0, tapT = 0;
+const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
+function gameExtra(d) {
+  const x = d.gx || {};
+  if (d.kind === "hot" && x.boom) return `<p class="sub">💥 La patate a explosé chez ${esc(x.boom)} !</p>`;
+  if (d.kind === "s5") return `<p class="sub">${esc(d.a)} : ${t5(x.ta)} · ${esc(d.b)} : ${t5(x.tb)}</p>`;
+  if (d.kind === "bat" && x.shipsA) return `<p class="sub">Tous les bateaux sont dévoilés sur la télé</p>`;
+  return "";
+}
+const batCell = (i, shots, ships, click) => { const z = shots.find((q) => q[0] === i); const t = z ? (z[1] ? "💥" : "🌊") : ships && ships.includes(i) ? "🚢" : ""; return click && !z ? `<button class="bcell" data-mg="${i}">${t}</button>` : `<span class="bcell ${z ? (z[1] ? "hit" : "miss") : ""}">${t}</span>`; };
+const batGrid = (shots, ships, click) => `<div class="batg">${Array.from({ length: 16 }, (_, i) => batCell(i, shots, ships, click)).join("")}</div>`;
+function gameUi(d, tv) { // les nouveaux jeux : même affichage sur la télé (tout le monde voit en direct) et sur les téléphones (avec les boutons)
+  const x = d.gx || {}, me = !tv && d.meIn, res = d.ph === "res";
+  if (d.kind === "hot") {
+    if (tv) return `<div class="hotbomb">💣</div><div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
+    return x.meHold ? `<div class="hotbomb">💣</div><button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">💣</div><p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
+  }
+  if (d.kind === "arm") {
+    const bar = `<div class="armnames"><span>${esc(d.a)}</span><span>${esc(d.b)}</span></div><div class="armbar"><i style="left:${50 + (x.pos || 0)}%">💪</i></div>`;
+    if (d.ph === "wait") return bar + `<div class="author">Prêts ?</div>`;
+    return bar + (me ? `<button class="reflex go tapb" data-tap="1">💪 TAPE !</button>` : `<div class="author">TAPEZ !</div>`) + miniTimer;
+  }
+  if (d.kind === "s5") {
+    if (d.ph === "wait") return `<div class="author">⏱️ Prêts ?</div><p class="sub">Un chrono démarre… arrête-le à 5 secondes pile !</p>`;
+    return `<div class="s5c" id="s5c">0.00</div><p class="sub">${esc(d.a)} ${x.sa ? "✅" : "⏳"} · ${esc(d.b)} ${x.sb ? "✅" : "⏳"}</p>` + (me && !x.meStopped ? `<button class="reflex go" data-mg="0">⏱️ STOP !</button>` : me ? `<p class="sub">✅ Arrêté, attends l'autre…</p>` : "");
+  }
+  if (d.kind === "simon") {
+    const can = me && d.ph === "in" && !x.meFin, st = (p, dn, f) => (dn ? "✅" : f ? "❌" : p + "/" + x.len);
+    const tiles = [0, 1, 2, 3].map((i) => `<button class="sc sc${i}" data-sc="${i}" ${can ? `data-mg="${i}"` : "disabled"}></button>`).join("");
+    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub">👀 Regarde bien la suite de ${x.len} couleurs !</p>` : `<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
+  }
+  if (d.kind === "odd") {
+    const og = x.og; if (!og) return "";
+    const can = me && d.ph === "play" && !x.meWrong;
+    const cells = Array.from({ length: 30 }, (_, i) => { const e = i === og.p ? og.o : og.b; return can ? `<button class="oc" data-mg="${i}">${e}</button>` : `<span class="oc ${res && i === og.p ? "hit" : ""}">${e}</span>`; }).join("");
+    return `<p class="sub">Manche ${Math.min(d.rd + (res ? 0 : 1), 5)} · touche celui qui est différent !</p><div class="oddgrid">${cells}</div>${x.meWrong ? `<p class="sub">⛔ Raté ! Un seul essai par manche…</p>` : ""}` + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
+  }
+  if (d.kind === "ttt") {
+    const bd = x.bd || Array(9).fill(0);
+    const cells = bd.map((v, i) => { const m = v === 1 ? "❌" : v === 2 ? "⭕" : ""; return !tv && x.meTurn && d.ph === "play" && !v ? `<button class="tc" data-mg="${i}">${m}</button>` : `<span class="tc ${(x.line || []).includes(i) ? "win" : ""}">${m}</span>`; }).join("");
+    return `<div class="tttg">${cells}</div><p class="sub">${esc(d.a)} ❌ · ${esc(d.b)} ⭕</p>` + (res ? `<div class="author">${gameLast(d)}</div>` : `<div class="author">Au tour de ${esc(x.tt || "")} ${x.tt === d.a ? "❌" : "⭕"}</div>${miniTimer}`);
+  }
+  if (d.kind === "bat") {
+    if (d.ph === "place") {
+      if (me && x.mine) return `<p class="sub">⚓ Place tes 3 bateaux (touche pour poser / retirer) : ${x.mine.length}/3</p>${batGrid([], x.mine, true)}${x.mine.length === 3 ? `<p class="sub">✅ Prêt, on attend l'autre…</p>` : ""}${miniTimer}`;
+      return `<div class="author">⚓ Placement des bateaux…</div><p class="sub">${esc(d.a)} ${x.ra}/3 · ${esc(d.b)} ${x.rb}/3</p>${miniTimer}`;
+    }
+    const mineShots = x.side === "a" ? x.sa : x.sb, oppShots = x.side === "a" ? x.sb : x.sa;
+    if (me && x.mine) return `<div class="author">${x.meTurn ? "🎯 À toi de tirer !" : "⏳ " + esc(x.tt || "") + " tire…"}</div>${batGrid(mineShots, null, x.meTurn && d.ph === "play")}<p class="sub">🛡️ Tes bateaux</p><div class="batsm">${batGrid(oppShots, x.mine, false)}</div>${d.ph === "play" ? miniTimer : ""}`;
+    return `<div class="author">🎯 Tour de ${esc(x.tt || "")}</div><div class="batrow"><div><p class="sub">Tirs de ${esc(d.a)}</p>${batGrid(x.sa || [], x.shipsB, false)}</div><div><p class="sub">Tirs de ${esc(d.b)}</p>${batGrid(x.sb || [], x.shipsA, false)}</div></div>${d.step === "play" ? miniTimer : ""}`;
+  }
+  return "";
+}
+let s5k = "", s5t = 0, smk = "";
+setInterval(() => { // chrono « 5 secondes » (visible 2 s puis caché) et animation de la suite de Simon
+  const e = document.getElementById("s5c");
+  if (e && S?.mini) { const k = "" + S.mini.at; if (k !== s5k) { s5k = k; s5t = performance.now(); } const el = (performance.now() - s5t) / 1000; e.textContent = el < 2 ? el.toFixed(2) : "?.??"; }
+  const m = S?.mini;
+  if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { const t = document.querySelector(`.simon [data-sc="${c}"]`); if (t) { t.classList.add("lit"); beep(330 + c * 110, 0.25, "sine", 0.3); setTimeout(() => t.classList.remove("lit"), 520); } }, 600 + i * 800); }); } }
+}, 60);
 function gameTv(d) {
   const sc = `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
-  if (d.step !== "play") return sc + `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`;
+  if (d.step !== "play") return sc + `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>${gameExtra(d)}` + (d.kind === "bat" && d.gx?.shipsA ? `<div class="batrow"><div>${batGrid(d.gx.sa || [], d.gx.shipsB, false)}</div><div>${batGrid(d.gx.sb || [], d.gx.shipsA, false)}</div></div>` : "");
+  if (NEWK.includes(d.kind)) return sc + gameUi(d, true);
   if (d.kind === "ref") return sc + (d.ph === "res" ? `<div class="author">${gameLast(d)}</div>` : `<div class="reflexTv ${d.ph === "go" ? "go" : "wait"}">${d.ph === "go" ? "TAPE !" : "Attends…"}</div>`);
   if (d.kind === "tap") return sc + (d.ph === "wait" ? `<div class="goalTv">👆</div><div class="author">Prêts ?</div>` : `<div class="goalTv">👆</div><div class="author">TAPEZ TAPEZ TAPEZ !</div>${miniTimer}`);
   if (d.kind === "rps") return sc + (d.ph === "res" ? `<div class="goalTv">${RPS[d.last?.pa] ?? "❔"} ⚔️ ${RPS[d.last?.pb] ?? "❔"}</div><div class="author">${gameLast(d)}</div>` : `<div class="goalTv">✊✋✌️</div><p>Choisissez en secret sur vos téléphones…</p>${miniTimer}`);
   return sc + (d.ph === "res" ? `<div class="goalTv">${d.last ? (d.last.shot == null ? "😬" : d.last.goal ? "⚽" : "🧤") : ""}</div><div class="author">${gameLast(d)}</div>` : `<div class="goalTv">🥅</div><p>${esc(d.shooter || "")} tire, l'autre plonge…</p>${miniTimer}`);
 }
-function gameLast(d) { const l = d.last; if (!l) return ""; if (d.kind === "rps") return `${RPS[l.pa] ?? "❔"} ${esc(d.a)} · ${RPS[l.pb] ?? "❔"} ${esc(d.b)}<br>${l.w ? "🏆 " + esc(l.w) + " gagne la manche" : "🤝 Égalité, on rejoue"}`; if (d.kind === "ref") return l.fs ? `😬 ${esc(l.fs)} a tapé trop tôt !` : l.w ? `🏆 ${esc(l.w)} · ${(l.ms / 1000).toFixed(2)} s` : "Personne n'a tapé"; return l.shot == null ? `😬 ${esc(l.shooter)} n'a pas tiré !` : l.goal ? `⚽ BUT ! ${esc(l.shooter)} tire ${DIRS[l.shot]}${l.dive != null ? ", " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}` : `🧤 ARRÊTÉ ! ${esc(l.shooter)} tire ${DIRS[l.shot]}, ${esc(l.keeper)} plonge ${DIRS[l.dive]}`; }
-const miniT = (d) => (d.type === "game" && { pen: "⚽ Duel de penalty", ref: "⚡ Duel de réflexe", tap: "👆 Duel de tape-tape", rps: "✊ Pierre-feuille-ciseaux" }[d.kind]) || (d.type === "calc" && { quiz: "❓ Duel de quiz", vf: "⚡ Duel vrai ou faux" }[d.kind]) || MINI_T[d.type];
+function gameLast(d) { const l = d.last; if (!l) return ""; if (d.kind === "simon") return l.w ? `🏆 ${esc(l.w)} a réussi la suite de ${l.len} !` : "🤝 Égalité sur cette suite"; if (d.kind === "odd") return l.w ? `✅ ${esc(l.w)} a trouvé l'intrus !` : "😅 Personne n'a trouvé"; if (d.kind === "ttt") return l.w ? `🏆 ${esc(l.w)} gagne la partie` : "🤝 Match nul"; if (d.kind === "rps") return `${RPS[l.pa] ?? "❔"} ${esc(d.a)} · ${RPS[l.pb] ?? "❔"} ${esc(d.b)}<br>${l.w ? "🏆 " + esc(l.w) + " gagne la manche" : "🤝 Égalité, on rejoue"}`; if (d.kind === "ref") return l.fs ? `😬 ${esc(l.fs)} a tapé trop tôt !` : l.w ? `🏆 ${esc(l.w)} · ${(l.ms / 1000).toFixed(2)} s` : "Personne n'a tapé"; return l.shot == null ? `😬 ${esc(l.shooter)} n'a pas tiré !` : l.goal ? `⚽ BUT ! ${esc(l.shooter)} tire ${DIRS[l.shot]}${l.dive != null ? ", " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}` : `🧤 ARRÊTÉ ! ${esc(l.shooter)} tire ${DIRS[l.shot]}, ${esc(l.keeper)} plonge ${DIRS[l.dive]}`; }
+const miniT = (d) => (d.type === "game" && { pen: "⚽ Duel de penalty", ref: "⚡ Duel de réflexe", tap: "👆 Duel de tape-tape", rps: "✊ Pierre-feuille-ciseaux", hot: "🔥 Patate chaude", arm: "💪 Bras de fer", s5: "⏱️ Stop à 5 secondes", simon: "🎨 Simon", odd: "🔍 Trouve l'intrus", ttt: "⭕ Morpion", bat: "🚢 Bataille navale" }[d.kind]) || (d.type === "calc" && { quiz: "❓ Duel de quiz", vf: "⚡ Duel vrai ou faux" }[d.kind]) || MINI_T[d.type];
 const MINI_T = { vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face", calc: "🧮 Duel de calcul" };
 const miniTimer = `<div class="mimetimer sm" id="mit"></div>`;
 function miniPhone(d, s, boss) {
@@ -741,8 +802,8 @@ function miniPhone(d, s, boss) {
     h += `<p class="sub">${d.chal ? "⚔️ DÉFI de " + esc(d.a) + " ! " : ""}${how}</p>`;
     if (d.chal || d.auto) {
       const pills = (arr, key, cur) => `<div class="pills">${arr.map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-${key}="${k}">${v}</button>`).join("")}</div>`;
-      if (me || boss) h += (d.chal ? `<p class="sub">⚔️ Quelle épreuve ?</p>` + pills([["calc", "🧮 Calcul"], ["quiz", "❓ Quiz"], ["vf", "⚡ Vrai/Faux"], ["pen", "⚽ Penalty"], ["ref", "⚡ Réflexe"], ["tap", "👆 Tape-tape"], ["rps", "✊ Pierre-feuille-ciseaux"], ["fight", "🥊 Gage jugé"]].filter(([k]) => !d.kinds || d.kinds.includes(k)), "mct", d.type === "fight" ? "fight" : d.kind || "calc") : "") + (d.type === "calc" && (d.kind || "calc") === "calc" ? `<p class="sub">🎚️ Niveau</p>` + pills([["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]], "mcl", d.lvl) : "") + `<p class="sub">🎯 ${d.chal ? "Qui tu défies" : "Choisis ton adversaire"} ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>`;
-      h += `<p class="sub">${d.type === "calc" ? {calc:"🧮",quiz:"❓",vf:"⚡"}[d.kind||"calc"] : d.type === "game" ? {pen:"⚽",ref:"⚡",tap:"👆",rps:"✊"}[d.kind] : "🥊"} ${esc(d.a)} contre ${esc(d.b)}</p>`;
+      if (me || boss) h += (d.chal ? `<p class="sub">⚔️ Quelle épreuve ?</p>` + pills([["calc", "🧮 Calcul"], ["quiz", "❓ Quiz"], ["vf", "⚡ Vrai/Faux"], ["pen", "⚽ Penalty"], ["ref", "⚡ Réflexe"], ["tap", "👆 Tape-tape"], ["rps", "✊ Pierre-feuille-ciseaux"], ["hot", "🔥 Patate chaude"], ["arm", "💪 Bras de fer"], ["s5", "⏱️ Stop à 5 s"], ["simon", "🎨 Simon"], ["odd", "🔍 Intrus"], ["ttt", "⭕ Morpion"], ["bat", "🚢 Bataille navale"], ["fight", "🥊 Gage jugé"]].filter(([k]) => !d.kinds || d.kinds.includes(k)), "mct", d.type === "fight" ? "fight" : d.kind || "calc") : "") + (d.type === "calc" && (d.kind || "calc") === "calc" ? `<p class="sub">🎚️ Niveau</p>` + pills([["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]], "mcl", d.lvl) : "") + `<p class="sub">🎯 ${d.chal ? "Qui tu défies" : "Choisis ton adversaire"} ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>`;
+      h += `<p class="sub">${d.type === "calc" ? {calc:"🧮",quiz:"❓",vf:"⚡"}[d.kind||"calc"] : d.type === "game" ? {pen:"⚽",ref:"⚡",tap:"👆",rps:"✊",hot:"🔥",arm:"💪",s5:"⏱️",simon:"🎨",odd:"🔍",ttt:"⭕",bat:"🚢"}[d.kind] : "🥊"} ${esc(d.a)} contre ${esc(d.b)}</p>`;
     }
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
@@ -757,6 +818,8 @@ function miniPhone(d, s, boss) {
         if (d.ph === "res") h += `<div class="author">${gameLast(d)}</div>`;
         else if (!d.meIn) h += `<p class="sub">${esc(d.a)} et ${esc(d.b)} s'affrontent !</p><div class="reflex ${d.ph === "go" ? "go" : "wait"}">${d.ph === "go" ? "TAPE !" : "Attends…"}</div>`;
         else h += `<button class="reflex ${d.ph === "go" ? "go" : "wait"}" data-mg="0">${d.ph === "go" ? "🟢 TAPE !" : "🔴 Attends…"}</button><p class="sub">${d.ph === "go" ? "Vite !" : "Ne tape pas trop tôt !"}</p>`;
+      } else if (NEWK.includes(d.kind)) {
+        h += gameUi(d, false);
       } else if (d.kind === "pen") {
         h += `<p class="sub">Tir ${Math.min(d.rd + (d.ph === "res" ? 0 : 1), 10)}</p>`;
         if (d.ph === "res") h += `<div class="author">${gameLast(d)}</div>`;
@@ -771,7 +834,7 @@ function miniPhone(d, s, boss) {
         else h += `<p class="sub">${esc(d.a)} et ${esc(d.b)} choisissent…</p>`;
         if (d.ph !== "res") h += miniTimer;
       }
-    } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}<p class="sub">La partie reprend dans un instant…</p>`;
+    } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}${gameExtra(d)}<p class="sub">La partie reprend dans un instant…</p>`;
   } else if (d.type === "calc") {
     h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
     if (d.step === "play") {
@@ -988,7 +1051,7 @@ function remote(code, role, key) {
     };
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
-    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"]].filter(() => !s.minis).map(([k, v]) => `<button class="alt ${(k === "draw" ? s.content?.draw === true : s.content?.[k] !== false) ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>${s.bankOnly ? `<h2>⚔️ Défis face à face</h2><p class="sub">Les épreuves que les joueurs peuvent choisir quand ils en lancent un (au moins une).</p><div class="pills">${[["dc", "🧮 Calcul", s.content?.dc !== false], ["dq", "❓ Quiz", s.content?.dq !== false], ["dv", "⚡ Vrai/Faux", s.content?.dv !== false], ["dp", "⚽ Penalty (tir / plongeon)", s.content?.dp !== false], ["dr", "⚡ Réflexe (premier à taper)", s.content?.dr !== false], ["dt", "👆 Tape-tape (10 s)", s.content?.dt !== false], ["ds", "✊ Pierre-feuille-ciseaux", s.content?.ds !== false], ["df", "🥊 Gage jugé par vote (blagues…)", s.content?.df === true]].map(([k, v, on]) => `<button class="alt ${on ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>` : ""}</div>`;
+    const contentCard = () => `<div class="card"><h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"]].filter(() => !s.minis).map(([k, v]) => `<button class="alt ${(k === "draw" ? s.content?.draw === true : s.content?.[k] !== false) ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>${s.bankOnly ? `<h2>⚔️ Défis face à face</h2><p class="sub">Les épreuves que les joueurs peuvent choisir quand ils en lancent un (au moins une).</p><div class="pills">${[["dc", "🧮 Calcul", s.content?.dc !== false], ["dq", "❓ Quiz", s.content?.dq !== false], ["dv", "⚡ Vrai/Faux", s.content?.dv !== false], ["dp", "⚽ Penalty (tir / plongeon)", s.content?.dp !== false], ["dr", "⚡ Réflexe (premier à taper)", s.content?.dr !== false], ["dt", "👆 Tape-tape (10 s)", s.content?.dt !== false], ["ds", "✊ Pierre-feuille-ciseaux", s.content?.ds !== false], ["dh", "🔥 Patate chaude", s.content?.dh !== false], ["da", "💪 Bras de fer", s.content?.da !== false], ["d5", "⏱️ Stop à 5 secondes", s.content?.d5 !== false], ["dm", "🎨 Simon", s.content?.dm !== false], ["do", "🔍 Trouve l'intrus", s.content?.do !== false], ["dx", "⭕ Morpion", s.content?.dx !== false], ["db", "🚢 Bataille navale", s.content?.db !== false], ["df", "🥊 Gage jugé par vote (blagues…)", s.content?.df === true]].map(([k, v, on]) => `<button class="alt ${on ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>` : ""}</div>`;
 const soundCard = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons</h2><p class="sub">Sans télé, c'est ton téléphone qui joue la musique, les sons et la voix : touche le bouton une fois, puis garde le volume du téléphone assez haut. Les invités n'ont pas de son.</p><button id="phonesound">🔊 Activer sur ce téléphone</button></div>` : `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">Le son sort de l'écran (télé, projecteur), pas des téléphones. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
     const modeCard = () => `<div class="card"><h2>📺 Écran ou pas ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">📺 Avec écran<br><small>télé / projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">📱 Sans écran<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
     const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
@@ -1490,7 +1553,7 @@ let face = null, faceId = 0;
 let quizMode = false; // solo : les cases « souvenir » deviennent des quiz
 let noAnec = false; // plus de souvenirs : leurs cases deviennent des gages
 let wheelKinds = ["gage", "quiz", "mime"]; // solo / équipes : ce que montrent les cases de la roue
-const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", mini: "MINI-JEU", anec: "SOUVENIR", calc: "CALCUL", vf: "VRAI/FAUX", pen: "PENALTY", ref: "RÉFLEXE", tap: "TAPE-TAPE", rps: "PIERRE\nFEUILLE\nCISEAUX" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", mini: "🎲", anec: "💬", calc: "🧮", vf: "⚡", pen: "⚽", ref: "🚦", tap: "👆", rps: "✊" };
+const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", mini: "MINI-JEU", anec: "SOUVENIR", calc: "CALCUL", vf: "VRAI/FAUX", pen: "PENALTY", ref: "RÉFLEXE", tap: "TAPE-TAPE", rps: "PIERRE\nFEUILLE\nCISEAUX", hot: "PATATE\nCHAUDE", arm: "BRAS\nDE FER", s5: "STOP\n5 SEC", simon: "SIMON", odd: "INTRUS", ttt: "MORPION", bat: "BATAILLE\nNAVALE" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", mini: "🎲", anec: "💬", calc: "🧮", vf: "⚡", pen: "⚽", ref: "🚦", tap: "👆", rps: "✊", hot: "🔥", arm: "💪", s5: "⏱️", simon: "🎨", odd: "🔍", ttt: "⭕", bat: "🚢" };
 const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
 /* le disque est dessiné une seule fois puis tourné à chaque image */
@@ -1889,7 +1952,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);
         else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! La réponse était ${b.good}.`); }
         else if (b.type === "calc" && b.step === "play") sy(b.kind === "calc" ? "Top départ ! Calculez vite !" : "Top départ ! Répondez vite !");
-        else if (b.type === "game" && b.step === "play") sy({ ref: "Réflexe ! Attendez le vert…", tap: "Tape-tape ! Préparez vos doigts…", rps: "Pierre, feuille, ciseaux ! Choisissez en secret." }[b.kind] || "Penalty ! Tirez et plongez !");
+        else if (b.type === "game" && b.step === "play") sy({ hot: "Patate chaude ! Renvoyez la bombe vite !", arm: "Bras de fer ! Tapez, tapez, tapez !", s5: "Stop à cinq secondes ! Regardez le chrono, puis arrêtez-le à l'aveugle.", simon: "Simon ! Regardez bien la suite de couleurs.", odd: "Trouve l'intrus ! Le plus rapide marque.", ttt: "Morpion ! Alignez trois symboles.", bat: "Bataille navale ! Placez vos bateaux.", ref: "Réflexe ! Attendez le vert…", tap: "Tape-tape ! Préparez vos doigts…", rps: "Pierre, feuille, ciseaux ! Choisissez en secret." }[b.kind] || "Penalty ! Tirez et plongez !");
         else if (b.type === "game" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
         else if (b.type === "calc" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
         else if (b.type === "fight" && b.chal && b.step === "vote") sy(`Place au vote ! Qui a gagné entre ${b.a} et ${b.b} ?`);
@@ -2142,8 +2205,8 @@ function showRules(m) {
   const MR = { vf: '⚡ <b>Vrai ou faux</b> : bonne réponse <b class="pos">+1</b>, la plus rapide <b class="pos">+2</b>', chaise: '🪑 <b>Chaise musicale</b> : le 1er à buzzer à l\'arrêt <b class="pos">+1</b>, trop tôt <b class="neg">−1</b>', pred: '🔮 <b>Pari</b> : bon pronostic <b class="pos">+1</b>, le joueur <b class="pos">+2</b> s\'il trouve' };
   const mr = Object.keys(MR).filter((k) => c[k] !== false);
   if (mr.length) rows.push(`<div class="rrow"><b>🎲 Mini-jeux</b><span>${mr.map((k) => MR[k]).join(" · ")}</span></div>`);
-  if (m.minis) rows.push(`<div class="rrow"><b>🎮 Mini-jeux</b><span>La roue choisit un jeu (calcul, quiz, vrai/faux, penalty, réflexe, tape-tape, pierre-feuille-ciseaux). Tu choisis ton adversaire. Le gagnant <b class="pos">+2</b>, le perdant <b class="neg">−2</b></span></div>`);
-  else if (m.mode === "solo" || m.mode === "teams") rows.push(`<div class="rrow"><b>⚔️ Défi</b><span>Pendant une pause, chacun peut en lancer <b>2</b> dans la partie : tu choisis ton adversaire et l'épreuve (calcul, quiz, penalty, tape-tape…). Le gagnant <b class="pos">+2</b>, le perdant <b class="neg">−2</b></span></div>`);
+  if (m.minis) rows.push(`<div class="rrow"><b>🎮 Mini-jeux</b><span>La roue choisit un jeu (14 jeux : calcul, quiz, morpion, bataille navale, patate chaude…). Tu choisis ton adversaire. Le gagnant <b class="pos">+2</b>, le perdant <b class="neg">−2</b></span></div>`);
+  else if (m.mode === "solo" || m.mode === "teams") rows.push(`<div class="rrow"><b>⚔️ Défi</b><span>Pendant une pause, chacun peut en lancer <b>2</b> dans la partie : tu choisis ton adversaire et l'épreuve (calcul, quiz, penalty, morpion…). Le gagnant <b class="pos">+2</b>, le perdant <b class="neg">−2</b></span></div>`);
   if (c.draw) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (${durTxt(m.ds || 90)})</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne plus que les devineurs : <b class="pos">+4</b> dès qu'une personne trouve, puis <b class="pos">+1</b> par autre</span></div>`);
   if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
