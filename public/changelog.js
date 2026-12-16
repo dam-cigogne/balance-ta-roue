@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.16";
+const APP_VERSION = "2.7.17";
 const CHANGELOG = [
+  { v: "2.7.17", d: "16/12/2026", t: "🔊 Voix plus claire", n: [
+    "Pendant que la voix parle, les bruitages (fanfare, applaudissements, clacs de la roue) baissent aussi, pas seulement la musique",
+    "Voix un peu plus posée et choix de la voix française la plus nette disponible",
+  ] },
   { v: "2.7.16", d: "16/12/2026", t: "🎵 Musique plus stable", n: [
     "Musique : fin des bruits bizarres et des retours en arrière (deux fondus qui se battaient, boucle de secours qui continuait sous la vraie musique)",
     "« Bienvenue ! » ne s'affiche plus à chaque rechargement de la télé",

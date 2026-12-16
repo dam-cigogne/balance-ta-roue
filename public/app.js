@@ -1255,11 +1255,13 @@ function flash(text, emoji) {
 const REACTS = ["👏", "😂", "😱", "❤️", "🔥"];
 /* ---------- Télé ---------- */
 let audio;
+let sfxBus = null; // tous les bruitages passent par là : on les baisse d'un coup quand la voix parle
+const bus = () => { if (!sfxBus || sfxBus.context !== audio) { sfxBus = audio.createGain(); sfxBus.connect(audio.destination); } return sfxBus; };
 function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
   if (!audio) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
   o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d);
+  o.connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
 const jingle = (ok) => (ok ? [523, 659, 784, 1047] : [330, 262, 196]).forEach((f, i) => setTimeout(() => beep(f, 0.3), i * 130));
 /* bruitages fabriqués sur place : souffle filtré (cliquet, tambour, applaudissements), cuivres */
@@ -1270,7 +1272,7 @@ function burst(at, d, freq, vol, q = 1) {
   const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), t = audio.currentTime + at;
   src.buffer = hiss; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-  src.connect(f).connect(g).connect(audio.destination); src.start(t, Math.random() * 0.5, d);
+  src.connect(f).connect(g).connect(bus()); src.start(t, Math.random() * 0.5, d);
 }
 let lastClack = 0;
 const tick = () => { // « clac » de la languette sur les picots, bien net et assez fort pour passer au-dessus de la musique
@@ -1285,7 +1287,7 @@ function horn(at, from, to, d, vol = 0.16) {
   o.type = "sawtooth"; o.frequency.setValueAtTime(from, t); o.frequency.linearRampToValueAtTime(to, t + d);
   f.type = "lowpass"; f.frequency.value = 1500;
   g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-  o.connect(f).connect(g).connect(audio.destination); o.start(t); o.stop(t + d);
+  o.connect(f).connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
 const sadTrombone = () => [[233, 220], [220, 207], [207, 196], [196, 150]].forEach(([a, b], i) => horn(i * 0.38, a, b, i === 3 ? 1.1 : 0.34, 0.22));
 const fanfare = () => [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48], [659, 0.68], [784, 0.82]].forEach(([f, t]) => { horn(t, f, f, t > 0.8 ? 0.9 : 0.2); horn(t, f / 2, f / 2, t > 0.8 ? 0.9 : 0.2); });
@@ -1476,6 +1478,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   let speaking = false, speakEnd = null;
   const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
     if (speaking === on) return; speaking = on; mix();
+  try { if (audio) bus().gain.setTargetAtTime(on ? 0.2 : 1, audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) baissés pendant la voix
     if (music.single && music.live && S?.music && !music.silent) { if (on) music.els[0].pause(); else music.els[0].play().catch(() => {}); }
   };
   let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
@@ -1488,8 +1491,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     if (!window.speechSynthesis) return quiet(false);
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "fr-FR"; u.rate = 1.02; u.pitch = 1.1; u.volume = 1;
-    u.voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith("fr")) || null;
+    u.lang = "fr-FR"; u.rate = 0.98; u.pitch = 1.05; u.volume = 1;
+    const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr")); u.voice = fr.find((v) => /premium|enhanced|amélie|thomas|audrey|google/i.test(v.name)) || fr[0] || null; // voix française la plus nette disponible
     curU = u;
     u.onend = u.onerror = () => { if (curU !== u) return; clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     speechSynthesis.speak(u);
