@@ -136,7 +136,7 @@ const forget = (url) => store.set("btr-games", JSON.stringify(games().filter((g)
 const remember = (m) => {
   const url = location.pathname + location.search, old = games().find((g) => g.url === url);
   if (old && old.title === titleOf(m)) return;
-  store.set("btr-games", JSON.stringify([{ url, title: titleOf(m), role: m.role, date: new Date().toLocaleDateString("fr-FR") }, ...games().filter((g) => g.url !== url)].slice(0, 12)));
+  store.set("btr-games", JSON.stringify([{ url, title: titleOf(m), role: m.role, date: new Date().toLocaleDateString("fr-FR"), time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }, ...games().filter((g) => g.url !== url)].slice(0, 12)));
 };
 /* jauge : une bouteille de champagne qui se remplit, le bouchon saute à l'objectif */
 let gScore = null, gFrom = 0, gAt = 0;
@@ -327,7 +327,7 @@ function home() {
   let mode = "anniv";
   app.innerHTML = `<div class="phone">
     <img class="logo" src="/logo.png" alt="Balance ta Roue"><p class="sub">La soirée où tes potes balancent… sans signer.</p>
-    ${games().length ? `<div class="card"><h2>💾 Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">▶ ${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
+    ${games().length ? `<div class="card"><h2>💾 Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">▶ ${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}${g.time ? " à " + esc(g.time) : ""}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
     <div class="card"><h2>Créer une partie sur la télé</h2>
       <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
       <div class="row"><button class="alt" data-m="teams">👥 Équipes</button><button class="alt" data-m="solo">🙋 Solo (chacun pour soi)</button></div>

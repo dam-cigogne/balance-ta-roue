@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.14";
+const APP_VERSION = "2.7.15";
 const CHANGELOG = [
+  { v: "2.7.15", d: "16/12/2026", t: "🕐 Heures dans Mes parties", n: [
+    "La liste « Mes parties » affiche aussi l'heure (dernière ouverture de la partie)",
+  ] },
   { v: "2.7.14", d: "16/12/2026", t: "🔄 Mise à jour en pleine partie", n: [
     "Bouton « Mettre à jour l'appli » dans le panneau animateur, utilisable à tout moment",
     "Roue : le « clac clac » de la languette est plus net et plus fort, comme une vraie roue",
