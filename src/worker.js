@@ -886,7 +886,7 @@ export class Room extends DurableObject {
         g.land = rnd(10000); // même case d'arrêt sur tous les écrans (télé, téléphones)
         const l = left();
         // case joker : 2 fois maximum par partie
-        if ((g.bonus || 0) < 2 && g.spins > 0 && rnd(8) === 0 && (!g.bankOnly || this.cont().gage)) {
+        if ((g.bonus || 0) < 2 && g.spins > 0 && rnd(8) === 0 && !g.bankOnly) { // solo / équipes : pas de case joker, les défis entre joueurs la remplacent
           g.bonus = (g.bonus || 0) + 1;
           g.cur = { kind: "bonus", votes: {} };
           g.stage = "bonus";

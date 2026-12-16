@@ -1423,6 +1423,7 @@ function confetti() {
 }
 
 const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11], PHOTOS = [7, 15];
+const JOK = (i) => !quizMode && JOKERS.includes(i); // solo / équipes : plus de case joker, les défis la remplacent
 let photoOn = false; // des photos à dévoiler : deux cases PHOTO sur la roue
 let angle = 0, motion = "rest", from, to, t0, lastSeg = 0, pa = 0, pv = 0, pLast = 0, // pa/pv : la languette est un ressort que les picots repoussent
    disc = null, discKey = "", initial = "★";
@@ -1452,14 +1453,14 @@ function buildDisc(evg) {
   ];
   for (let i = 0; i < N; i++) {
     const isPh = photoOn && PHOTOS.includes(i), grimW = quizMode;
-    const [[c1, c2], ink] = isPh ? [["#ff9ec7", "#c2185b"], "#fff"] : JOKERS.includes(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
+    const [[c1, c2], ink] = isPh ? [["#ff9ec7", "#c2185b"], "#fff"] : JOK(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
     const g = x.createRadialGradient(0, 0, 90, 0, 0, 432); g.addColorStop(0, c1); g.addColorStop(1, c2);
     x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
     x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
     x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
-    x.fillStyle = ink; x.textAlign = "right"; x.font = `${!isPh && !JOKERS.includes(i) && CELL_LABEL[cellKind(i)].length > 6 ? 33 : 40}px "Titre", sans-serif`;
-    x.fillText(isPh ? (grimW ? "GRIMACE" : "PHOTO") : JOKERS.includes(i) ? "JOKER" : CELL_LABEL[cellKind(i)], 345, 2);
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? (grimW ? "🤪" : "📸") : JOKERS.includes(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
+    x.fillStyle = ink; x.textAlign = "right"; x.font = `${!isPh && !JOK(i) && CELL_LABEL[cellKind(i)].length > 6 ? 33 : 40}px "Titre", sans-serif`;
+    x.fillText(isPh ? (grimW ? "GRIMACE" : "PHOTO") : JOK(i) ? "JOKER" : CELL_LABEL[cellKind(i)], 345, 2);
+    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? (grimW ? "🤪" : "📸") : JOK(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
     x.restore();
     x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
   }
@@ -1796,8 +1797,8 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz" || m.stage === "grimace" || m.stage === "mini")) {
       const kind = m.stage === "mini" ? "mini" : m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
       if (kind === "anec") noAnec = false;
-      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOKERS.includes(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOKERS.includes(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
-      const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOKERS.includes(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
+      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOK(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOK(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
+      const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOK(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
       const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
       t0 = performance.now(); motion = "brake"; settled = false;
@@ -2083,7 +2084,7 @@ function showRules(m) {
   if (c.draw) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (${durTxt(m.ds || 90)})</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne plus que les devineurs : <b class="pos">+4</b> dès qu'une personne trouve, puis <b class="pos">+1</b> par autre</span></div>`);
   if (c.mime !== false) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
-  rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
+  if (m.mode !== "solo" && m.mode !== "teams") rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
   const d = document.createElement("div");
   d.className = "rules";
   d.innerHTML = `<div class="rbox"><h1>📜 Les règles</h1>${rows.join("")}<p class="sub">L'animateur vous explique les règles… la partie démarre ensuite !</p></div>`;

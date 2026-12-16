@@ -6,6 +6,7 @@ const CHANGELOG = [
     "Celui qui défie choisit l'épreuve (calcul avec niveau, ou face à face avec une épreuve tirée au hasard), puis son adversaire",
     "Face à face en défi : l'animateur désigne le gagnant (+2), le perdant perd 2 points",
     "Les règles affichées sur la télé expliquent les défis",
+    "Solo et équipes : plus de case Joker sur la roue, les défis la remplacent (elle reste pour Anniversaire et EVG/EVJF)",
   ] },
   { v: "2.9.1", d: "16/12/2026", t: "⚔️ Défis entre joueurs", n: [
     "Solo et équipes : en haut du téléphone, le bouton « ⚔️ Défi » permet à n'importe qui de défier quelqu'un en duel de calcul pendant une pause (quand la roue attend), 2 fois par joueur et par partie",
