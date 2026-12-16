@@ -1486,7 +1486,7 @@ function tv(code, host = document.getElementById("app"), akey = "") {
   };
   const mix = () => {
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.vol ?? 1) * (speaking ? 0.06 : 1));
+    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (speaking ? 0.06 : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
   };
   let settled = true, afterLand = null;
 
@@ -1716,10 +1716,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       const a = old.mini, b = m.mini, tt = m.turn?.name || "";
       if (!a || a.step !== b.step || a.type !== b.type) {
         const sy = (t) => say(t);
-        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else { flash(MINI_T[b.type].slice(2), ["🎲", "✨"]); f(); } }
+        if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else { flash(MINI_T[b.type].slice(2), ["🎲", "✨"]); f(); } }
         else if (b.type === "vf" && b.step === "play") sy(`Vrai ou faux ? ${b.text}`);
         else if (b.type === "vf" && b.step === "done") { b.truth ? applause() : sadTrombone(); sy(b.truth ? "C'était vrai !" : "C'était faux !"); }
-        else if (b.type === "chaise" && b.step === "music") sy("La musique joue ! Ne buzzez pas avant l'arrêt !");
+        else if (b.type === "chaise" && b.step === "music") sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !");
         else if (b.type === "chaise" && b.step === "buzz") { music.els.forEach((e) => e.pause()); beep(880, 0.25, "square", 0.4); flash("STOP !", ["🛑"]); }
         else if (b.type === "chaise" && b.step === "done") sy(b.win ? `${b.win} a buzzé le premier !` : "Personne n'a buzzé !");
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);

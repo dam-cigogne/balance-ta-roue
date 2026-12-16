@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.12";
+const APP_VERSION = "2.7.13";
 const CHANGELOG = [
+  { v: "2.7.13", d: "16/12/2026", t: "🪑 Chaise musicale expliquée", n: [
+    "La voix explique le jeu avant de commencer, puis lance « Attention, soyez prêts ! 3, 2, 1, c'est parti ! »",
+    "La musique de la chaise musicale est plus forte",
+  ] },
   { v: "2.7.12", d: "16/12/2026", t: "🖼️ Dessin plus grand", n: [
     "Sur la télé, le carré de dessin est agrandi (environ 8 % de plus)",
   ] },
