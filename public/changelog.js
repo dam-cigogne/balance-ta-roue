@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.9.8";
+const APP_VERSION = "2.10.0";
 const CHANGELOG = [
+  { v: "2.10.0", d: "16/12/2026", t: "🎮 Nouvelle partie : Mini-jeux", n: [
+    "Sur l'accueil, nouveau bouton « 🎮 Mini-jeux (duels, sans gages) » : la roue ne propose que les jeux face à face (calcul, quiz, vrai/faux, penalty, réflexe, tape-tape, pierre-feuille-ciseaux)",
+    "Le joueur dont c'est le tour choisit son adversaire (le mieux classé est présélectionné), le gagnant +2, le perdant −2, puis la partie enchaîne toute seule",
+    "Dans « Au programme », on peut couper les jeux qu'on ne veut pas. D'autres mini-jeux pourront être ajoutés à cette partie",
+  ] },
   { v: "2.9.8", d: "16/12/2026", t: "👆 Défis : Tape-tape et Pierre-feuille-ciseaux", n: [
     "👆 Tape-tape : 10 secondes pour taper le plus de fois possible sur son bouton, les compteurs montent en direct sur la télé",
     "✊ Pierre-feuille-ciseaux : choix en secret puis révélation en même temps, premier à 2 manches (égalité = on rejoue)",
