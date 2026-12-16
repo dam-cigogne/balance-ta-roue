@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.8.1";
+const APP_VERSION = "2.8.2";
 const CHANGELOG = [
+  { v: "2.8.2", d: "16/12/2026", t: "✅ Vrai ou faux plus clair", n: [
+    "Après un vrai ou faux, chaque joueur voit ce qu'il a répondu (VRAI ou FAUX) avec ✅ ou ❌, et plus seulement les gagnants sur l'écran",
+    "Phrase du Mont-Saint-Michel reformulée (Manche, plus de débat Bretagne / Normandie)",
+  ] },
   { v: "2.8.1", d: "16/12/2026", t: "🔄 Mise à jour de l'écran", n: [
     "Le bouton « Mettre à jour l'appli » de l'animateur met aussi à jour l'écran de la télé (appli Android ou navigateur)",
   ] },

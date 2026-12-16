@@ -6,7 +6,7 @@ export const VF = [
   ["L'Australie est plus large que la Lune.", true], ["Les requins ont des os.", false], ["Les tomates sont des fruits.", true],
   ["Napoléon était très petit pour son époque.", false], ["Le mont Everest est la montagne la plus haute en partant de sa base.", false], ["Les dauphins dorment avec la moitié du cerveau.", true],
   ["Le verre est un liquide très lent.", false], ["Le Sahara est le plus grand désert chaud du monde.", true], ["Les fourmis ne dorment jamais.", false],
-  ["La Tour Eiffel grandit un peu en été.", true], ["Le Mont-Saint-Michel se trouve en Bretagne.", false], ["Les empreintes digitales des jumeaux identiques sont identiques.", false],
+  ["La Tour Eiffel grandit un peu en été.", true], ["Le Mont-Saint-Michel est dans le département de la Manche.", true], ["Les empreintes digitales des jumeaux identiques sont identiques.", false],
   ["Le cœur d'une crevette est dans sa tête.", true], ["On utilise seulement 10 % de notre cerveau.", false], ["Les escargots ont des dents.", true],
   ["Les dromadaires ont une seule bosse.", true], ["Le cœur humain a quatre cavités.", true], ["Les girafes ont plus de vertèbres du cou que les humains.", false],
   ["Un nuage peut peser plus de 100 tonnes.", true], ["Les manchots vivent au pôle Nord.", false], ["La Russie est traversée par 11 fuseaux horaires.", true],
