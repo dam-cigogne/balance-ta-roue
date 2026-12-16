@@ -463,3 +463,4 @@ body.hasbg{background:none}
 #cpop .bgpop .cpills{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}#cpop .bgpop .cpills button{margin:0;padding:12px 4px;font-size:1.1rem}#cpop .bgpop .bgprev{height:22dvh}#cpop .bgpop h1{font-size:1.4rem}
 .bgc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .bgl::after{background:rgba(0,0,0,.18)!important}
+#cpop .bgpop .bgprev{height:auto;aspect-ratio:16/9;touch-action:none}.bgcrop{display:block;width:100%;height:100%;cursor:grab}#bgzoom{width:100%;margin:4px 0 8px}

@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS } from "./mimes.js";
 import { VF, DEFIS } from "./minis.js";
-const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe"]; // arrière-plans animés de la télé
+const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe", "noel", "nouvelan"]; // arrière-plans animés de la télé
 const MINIS = ["vf", "chaise", "pred", "fight"]; // les 4 mini-jeux, activables un par un
 import "../public/gages.js";
 

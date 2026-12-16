@@ -498,7 +498,7 @@ function guest(code) {
 /* ---------- Duel côté téléphone ---------- */
 let dtext = "";
 /* arrière-plans animés de la télé */
-const BG_THEMES = { plage: { n: "🌅 Coucher de soleil" }, neige: { n: "❄️ Neige" }, foret: { n: "🌲 Forêt" }, espace: { n: "🌌 Aurore boréale" }, fete: { n: "🪩 Soirée club" }, ocean: { n: "🌊 Océan" }, automne: { n: "🍂 Automne" }, luxe: { n: "✨ Or et noir" } };
+const BG_THEMES = { plage: { n: "🌅 Coucher de soleil" }, neige: { n: "❄️ Neige" }, foret: { n: "🌲 Forêt" }, espace: { n: "🌌 Aurore boréale" }, fete: { n: "🪩 Soirée club" }, ocean: { n: "🌊 Océan" }, automne: { n: "🍂 Automne" }, luxe: { n: "✨ Or et noir" }, noel: { n: "🎄 Noël" }, nouvelan: { n: "🎆 Nouvel An" } };
 const R_ = (a, b) => a + Math.random() * (b - a);
 const grad = (x, y0, y1, stops) => { const g = x.createLinearGradient(0, y0, 0, y1); stops.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
 const glow = (x, px, py, r, c0, c1) => { const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, c0); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); };
@@ -557,6 +557,22 @@ const BGX = { // arrière-plans animés dessinés en canvas (sobres, lumineux, s
     const sw = ((t * 90) % (W + 600)) - 300; x.fillStyle = "rgba(255,220,140,.07)"; x.beginPath(); x.moveTo(sw, 0); x.lineTo(sw + 120, 0); x.lineTo(sw - 160, H); x.lineTo(sw - 280, H); x.fill();
     x.globalCompositeOperation = "source-over";
   } },
+  noel: { init: (W, H) => ({ p: Array.from({ length: 110 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(0.8, 3.2), s: R_(0, 6.3) })), tr: Array.from({ length: 9 }, (_, i) => ({ x: (i + 0.5) * (W / 9) + R_(-20, 20), h: R_(0.3, 0.5) * H, w: R_(80, 130), l: Array.from({ length: 9 }, () => ({ u: R_(-0.4, 0.4), v: R_(0.1, 0.95), o: R_(0, 6.3), c: ["#ff4b4b", "#ffd24a", "#ffffff", "#4be08f"][Math.floor(R_(0, 4))] })) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#06140f"], [0.6, "#0d3324"], [1, "#145238"]]); x.fillRect(0, 0, W, H);
+    glow(x, W * 0.5, H * 0.35, H * 0.7, "rgba(255,200,110,.10)", "rgba(255,200,110,0)");
+    for (const p of st.tr) { const by = H + 8; x.fillStyle = "#03110b"; x.beginPath(); x.moveTo(p.x, by - p.h); x.lineTo(p.x + p.w / 2, by); x.lineTo(p.x - p.w / 2, by); x.fill(); for (const b of p.l) { const bx = p.x + b.u * p.w * b.v * 1.2, by2 = by - p.h * (1 - b.v), a = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.6 + b.o)); glow(x, bx, by2, 9, b.c + Math.round(a * 255).toString(16).padStart(2, "0"), b.c + "00"); } }
+    for (const p of st.p) { p.y += (12 + p.r * 12) * dt; p.x += Math.sin(t * 0.5 + p.s) * 10 * dt; if (p.y > H + 6) { p.y = -6; p.x = R_(0, W); } x.fillStyle = `rgba(255,255,255,${0.4 + p.r / 6})`; x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill(); }
+    for (let g = 0; g < 2; g++) { x.strokeStyle = "rgba(20,60,40,.9)"; x.lineWidth = 2.5; x.beginPath(); for (let px = 0; px <= W; px += 10) { const y = 14 + g * 22 + Math.abs(Math.sin((px / W) * Math.PI * (3 + g))) * 46; px ? x.lineTo(px, y) : x.moveTo(px, y); } x.stroke(); for (let px = 12; px < W; px += 38) { const y = 14 + g * 22 + Math.abs(Math.sin((px / W) * Math.PI * (3 + g))) * 46 + 5, c = ["#ff4b4b", "#ffd24a", "#7be0ff", "#4be08f"][(Math.floor(px / 38) + g) % 4], a = 0.35 + 0.65 * Math.abs(Math.sin(t * 2 + px * 0.05 + g)); glow(x, px, y, 13, c + Math.round(a * 255).toString(16).padStart(2, "0"), c + "00"); x.fillStyle = c; x.beginPath(); x.arc(px, y, 3, 0, 7); x.fill(); } }
+  } },
+  nouvelan: { init: (W, H) => ({ f: [], nx: 0.4, b: Array.from({ length: 30 }, () => ({ x: R_(0, W), y: R_(0, H), r: R_(10, 36), o: R_(0, 6.3) })) }), draw(x, t, W, H, st, dt) {
+    x.fillStyle = grad(x, 0, H, [[0, "#02030a"], [1, "#0b1530"]]); x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = "lighter";
+    for (const b of st.b) glow(x, b.x, b.y, b.r, `rgba(255,205,100,${0.05 + 0.05 * Math.abs(Math.sin(t * 0.6 + b.o))})`, "rgba(255,205,100,0)");
+    st.nx -= dt; if (st.nx <= 0) { st.nx = R_(0.5, 1.5); const bx = R_(W * 0.1, W * 0.9), by = R_(H * 0.12, H * 0.5), col = ["255,215,90", "255,255,255", "255,90,90", "110,220,255", "120,255,170"][Math.floor(R_(0, 5))], n = 70; st.f.push({ fl: 0.25, x: bx, y: by }); for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + R_(-0.05, 0.05), v = R_(50, 190); st.f.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0, life: R_(1.1, 1.9), c: col }); } }
+    st.f = st.f.filter((p) => { if (p.fl !== undefined) { p.fl -= dt; glow(x, p.x, p.y, 90, `rgba(255,255,255,${Math.max(0, p.fl * 1.4)})`, "rgba(255,255,255,0)"); return p.fl > 0; } p.l += dt; p.vy += 70 * dt; p.vx *= 0.985; p.vy *= 0.985; const ox = p.x, oy = p.y; p.x += p.vx * dt; p.y += p.vy * dt; const a = Math.max(0, 1 - p.l / p.life); x.strokeStyle = `rgba(${p.c},${a})`; x.lineWidth = 1.8; x.beginPath(); x.moveTo(ox - p.vx * 0.04, oy - p.vy * 0.04); x.lineTo(p.x, p.y); x.stroke(); return p.l < p.life; });
+    x.globalCompositeOperation = "source-over";
+    x.fillStyle = "#01030a"; x.beginPath(); x.moveTo(0, H); for (let px = 0; px <= W; px += 30) x.lineTo(px, H * 0.93 - Math.abs(Math.sin(px * 0.021)) * H * 0.05 - (px % 120 < 30 ? H * 0.05 : 0)); x.lineTo(W, H); x.fill();
+  } },
 };
 function buildBg(id, photoUrl) { // calque d'arrière-plan (utilisé en vrai sur la télé et en aperçu sur le téléphone)
   const el = Object.assign(document.createElement("div"), { className: "bgl" });
@@ -582,34 +598,62 @@ function applyBg(m, code) {
   el.append(buildBg(m.bg, `/api/bg?r=${code}&v=${m.bgv}`));
   document.body.append(el); document.body.classList.add("hasbg");
 }
-async function sendBg(code, key, file) { // photo de fond : réduite à 1600 px et ≤ 450 Ko
-  const url = URL.createObjectURL(file);
+async function postBg(code, key, c) { // photo de fond recadrée (1600×900) : ≤ 450 Ko
   try {
-    const img = new Image(); img.src = url; await img.decode();
-    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    let q = 0.8, blob;
+    let q = 0.82, blob;
     do { blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", q)); q -= 0.12; } while (blob.size > 450000 && q > 0.2);
     const r = await fetch(`/api/bg?r=${code}&key=${key}`, { method: "POST", body: blob });
     if (!r.ok) throw 0;
     return true;
   } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
-  finally { URL.revokeObjectURL(url); }
 }
-function bgPop(code, key) { // choix du fond avec aperçu avant de valider
+function bgPop(code, key) { // choix du fond avec aperçu (et recadrage de la photo) avant de valider
   document.getElementById("cpop")?.remove();
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
   const cur = S.bg || "none";
-  let pick = null, file = null, fileUrl = null;
-  d.innerHTML = `<div class="cbox bgpop"><h1>🎨 Arrière-plan de la télé</h1><div class="bgprev" id="bgprev"></div><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="hot" id="bguse" disabled>Choisis un fond pour le voir ici</button><button class="alt" id="ccancel">Fermer</button></div>`;
+  let pick = null, img = null, fileUrl = null, cr = { z: 1, cx: 0.5, cy: 0.5 }, canvas = null;
+  d.innerHTML = `<div class="cbox bgpop"><h1>🎨 Arrière-plan de la télé</h1><div class="bgprev" id="bgprev"></div><div id="bgcrop" hidden><p class="sub">👆 Glisse la photo pour la déplacer, pince ou utilise le curseur pour zoomer</p><input type="range" id="bgzoom" min="1" max="4" step="0.02" value="1"></div><div class="cpills">${[["none", "⬛ Aucun"], ...Object.entries(BG_THEMES).map(([k, t]) => [k, t.n]), ...(S.bgv ? [["photo", "🖼️ Ma photo"]] : [])].map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-bg="${k}">${v}</button>`).join("")}</div><label class="file big alt">📷 Choisir une photo de mon téléphone<input type="file" accept="image/*" id="bgfile" hidden></label><button class="hot" id="bguse" disabled>Choisis un fond pour le voir ici</button><button class="alt" id="ccancel">Fermer</button></div>`;
   document.body.append(d);
-  const prev = d.querySelector("#bgprev"), use = d.querySelector("#bguse");
-  const show = (id, url) => { prev.replaceChildren(buildBg(id, url)); use.disabled = false; use.textContent = id === "none" ? "✅ Retirer le fond" : "✅ Utiliser ce fond sur la télé"; };
-  d.querySelectorAll("[data-bg]").forEach((b) => (b.onclick = () => { pick = b.dataset.bg; file = null; d.querySelectorAll("[data-bg]").forEach((x) => x.classList.toggle("on", x === b)); show(pick, `/api/bg?r=${code}&v=${S.bgv}`); }));
+  const prev = d.querySelector("#bgprev"), use = d.querySelector("#bguse"), cropBox = d.querySelector("#bgcrop"), zoom = d.querySelector("#bgzoom");
+  const paint = (x, W, H) => { // dessine la zone recadrée de la photo dans un canvas W×H
+    const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * cr.z, vw = W / s, vh = H / s;
+    const sx = Math.min(Math.max(cr.cx * img.naturalWidth - vw / 2, 0), img.naturalWidth - vw), sy = Math.min(Math.max(cr.cy * img.naturalHeight - vh / 2, 0), img.naturalHeight - vh);
+    cr.cx = (sx + vw / 2) / img.naturalWidth; cr.cy = (sy + vh / 2) / img.naturalHeight;
+    x.drawImage(img, sx, sy, vw, vh, 0, 0, W, H);
+  };
+  const repaint = () => canvas && paint(canvas.getContext("2d"), canvas.width, canvas.height);
+  const show = (id, url) => { cropBox.hidden = true; canvas = null; prev.replaceChildren(buildBg(id, url)); use.disabled = false; use.textContent = id === "none" ? "✅ Retirer le fond" : "✅ Utiliser ce fond sur la télé"; };
+  d.querySelectorAll("[data-bg]").forEach((b) => (b.onclick = () => { pick = b.dataset.bg; img = null; d.querySelectorAll("[data-bg]").forEach((x) => x.classList.toggle("on", x === b)); show(pick, `/api/bg?r=${code}&v=${S.bgv}`); }));
   d.querySelector("#ccancel").onclick = () => { if (fileUrl) URL.revokeObjectURL(fileUrl); d.remove(); };
-  d.querySelector("#bgfile").onchange = (e) => { const f = e.target.files[0]; if (!f) return; file = f; pick = "photo"; if (fileUrl) URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); d.querySelectorAll("[data-bg]").forEach((x) => x.classList.remove("on")); show("photo", fileUrl); };
-  use.onclick = async () => { if (!pick) return; if (file) { use.disabled = true; use.textContent = "Envoi…"; if (!(await sendBg(code, key, file))) { use.disabled = false; return; } } else send({ t: "bg", id: pick }); if (fileUrl) URL.revokeObjectURL(fileUrl); d.remove(); };
+  d.querySelector("#bgfile").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (fileUrl) URL.revokeObjectURL(fileUrl);
+    fileUrl = URL.createObjectURL(f);
+    try { img = new Image(); img.src = fileUrl; await img.decode(); } catch { alert("Photo illisible, essaies-en une autre."); img = null; return; }
+    pick = "photo"; cr = { z: 1, cx: 0.5, cy: 0.5 }; zoom.value = 1;
+    d.querySelectorAll("[data-bg]").forEach((x) => x.classList.remove("on"));
+    canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 360, className: "bgcrop" });
+    prev.replaceChildren(canvas); cropBox.hidden = false; use.disabled = false; use.textContent = "✅ Utiliser cette photo sur la télé"; repaint();
+  };
+  zoom.oninput = () => { cr.z = +zoom.value; repaint(); };
+  const pts = new Map(); let pd = 0; // glisser pour déplacer, pincer pour zoomer
+  prev.onpointerdown = (e) => { if (!canvas) return; prev.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pd = 0; };
+  prev.onpointermove = (e) => {
+    if (!canvas || !pts.has(e.pointerId)) return;
+    const o = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const r = prev.getBoundingClientRect();
+    if (pts.size === 1) { const s = Math.max(640 / img.naturalWidth, 360 / img.naturalHeight) * cr.z, k = 640 / r.width / s; cr.cx -= ((e.clientX - o[0]) * k) / img.naturalWidth; cr.cy -= ((e.clientY - o[1]) * k) / img.naturalHeight; }
+    else { const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) { cr.z = Math.min(4, Math.max(1, cr.z * (dist / pd))); zoom.value = cr.z; } pd = dist; }
+    repaint();
+  };
+  prev.onpointerup = prev.onpointercancel = (e) => { pts.delete(e.pointerId); pd = 0; };
+  use.onclick = async () => {
+    if (!pick) return;
+    if (pick === "photo" && img) { use.disabled = true; use.textContent = "Envoi…"; const c = Object.assign(document.createElement("canvas"), { width: 1600, height: 900 }); paint(c.getContext("2d"), 1600, 900); if (!(await postBg(code, key, c))) { use.disabled = false; use.textContent = "✅ Utiliser cette photo sur la télé"; return; } }
+    else send({ t: "bg", id: pick });
+    if (fileUrl) URL.revokeObjectURL(fileUrl);
+    d.remove();
+  };
 }
 /* mini-jeux : vrai ou faux express, chaise musicale du buzz, pari, face à face */
 const MINI_T = { vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face" };
