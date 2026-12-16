@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS } from "./mimes.js";
+import { VF, DEFIS } from "./minis.js";
 import "../public/gages.js";
 
 const TEAMS = [
@@ -429,7 +430,7 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
-    if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
+    if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "mini" && g.turn?.pid === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
     if (m.t === "jk" && g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid) return this.jokerPick(pid, m); // solo / équipes : le joueur choisit lui-même son joker
     if ((m.t === "dr" || m.t === "drclear") && g.stage === "mime" && g.mime?.draw && g.mime.pid === pid && g.mime.step === "play") { // le dessinateur : les traits sont relayés aussitôt aux autres
       const st = g.mime.strokes;
@@ -444,6 +445,25 @@ export class Room extends DurableObject {
       return false;
     }
     if (g.stage === "quiz") return this.quizAction(pid, m);
+    if (g.stage === "mini" && g.mini && g.players[pid]) { // mini-jeux
+      const d = g.mini, now = Date.now();
+      if (m.t === "mv" && d.type === "vf" && d.step === "play" && !d.ans[pid]) {
+        d.ans[pid] = { a: !!m.a, ms: now - d.at };
+        if (Object.keys(g.players).every((id) => d.ans[id])) this.vfFinish();
+        return true;
+      }
+      if (m.t === "mb" && d.type === "chaise" && !d.out.includes(pid)) {
+        if (d.step === "music") { d.out.push(pid); this.ptsTo(pid, -1); return true; } // faux départ
+        if (d.step === "buzz") { d.win = pid; d.ms = now - d.t0; d.step = "done"; this.ptsTo(pid, 3); return true; }
+      }
+      if (m.t === "mbet" && d.type === "pred" && d.step === "bet" && pid !== g.turn?.pid && !(pid in d.bets)) {
+        d.bets[pid] = !!m.a;
+        if (Object.keys(g.players).every((id) => id === g.turn.pid || id in d.bets)) this.predAnswerStart();
+        return true;
+      }
+      if (m.t === "mans" && d.type === "pred" && d.step === "answer" && pid === g.turn?.pid && Number.isInteger(m.i) && m.i >= 0 && m.i < d.choices.length) return this.predFinish(m.i);
+      return false;
+    }
     if (m.t === "mimeanswer" && g.stage === "mime") return this.mimeAnswer(pid, clean(m.text, 60));
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimeok") return this.mimeValidate(m.i | 0);
     if (g.stage === "mime" && g.mime?.pid === pid && m.t === "mimenone") return this.command({ t: "mimenone" });
@@ -505,7 +525,7 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n);
   }
 
-  cont() { return this.g.content || { gage: true, quiz: true, mime: true, auto: false }; }
+  cont() { return this.g.content || { gage: true, quiz: true, mime: true, mini: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
@@ -610,6 +630,52 @@ export class Room extends DurableObject {
     return this.mimeWin(x.pid);
   }
 
+  vfFinish() { // vrai ou faux : le plus rapide parmi les bonnes réponses gagne 2, les autres bonnes réponses 1
+    const g = this.g, d = g.mini;
+    d.step = "done"; d.res = {};
+    let first = true;
+    for (const [id, a] of Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms)) {
+      if (a.a === d.item[1]) { const n = first ? 2 : 1; first = false; this.ptsTo(id, n); d.res[id] = n; } else d.res[id] = 0;
+    }
+    return true;
+  }
+
+  predAnswerStart() { // pari : les paris sont faits, le joueur dont c'est le tour répond
+    const d = this.g.mini;
+    d.step = "answer"; d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until);
+    return true;
+  }
+
+  predFinish(i) { // le joueur gagne 2 s'il a bon, chaque parieur qui avait vu juste gagne 1
+    const g = this.g, d = g.mini;
+    d.pick = i; d.ok = i != null && d.choices[i] === d.item[1]; d.step = "done";
+    if (d.ok) this.ptsTo(g.turn.pid, 2);
+    for (const [id, b] of Object.entries(d.bets)) if (g.players[id] && b === d.ok) this.ptsTo(id, 1);
+    return true;
+  }
+
+  miniDl() { // prochaine échéance d'un mini-jeu en cours
+    const d = this.g.stage === "mini" ? this.g.mini : null;
+    if (!d) return 0;
+    if (d.type === "chaise") return d.step === "music" ? d.stopAt : d.step === "buzz" ? d.until : 0;
+    return ["play", "bet", "answer"].includes(d.step) && d.until ? d.until : 0;
+  }
+
+  miniTick() {
+    const g = this.g, d = g.mini, now = Date.now();
+    if (g.stage !== "mini" || !d) return false;
+    if (d.type === "vf" && d.step === "play" && now >= d.until - 300) return this.vfFinish();
+    if (d.type === "chaise") {
+      if (d.step === "music" && now >= d.stopAt - 300) { d.step = "buzz"; d.t0 = now; d.until = now + 8000; this.ctx.storage.setAlarm(d.until); return true; }
+      if (d.step === "buzz" && now >= d.until - 300) { d.step = "done"; return true; }
+    }
+    if (d.type === "pred") {
+      if (d.step === "bet" && now >= d.until - 300) return this.predAnswerStart();
+      if (d.step === "answer" && now >= d.until - 300) return this.predFinish(null);
+    }
+    return false;
+  }
+
   async alarm() {
     const g = this.g;
     if (g) {
@@ -617,11 +683,13 @@ export class Room extends DurableObject {
         g.mime.step = "done";
         await this.save(); this.broadcast();
       }
+      if (g.stage === "mini" && this.miniTick()) { await this.save(); this.broadcast(); this.botTick(); }
       if (g.stage === "quiz" && g.quiz?.step === "answer" && Date.now() >= g.quiz.until - 300 && this.quizTimeout()) { await this.save(); this.broadcast(); this.botTick(); }
       const keep = (g.kept || 0) + 90 * 86400e3; // l'alarme sert aussi à effacer la partie 90 jours après
       if (Date.now() < keep - 3600e3) {
         let at = g.mime?.step === "play" ? Math.min(keep, g.mime.end) : keep;
         if (g.stage === "quiz" && g.quiz?.step === "answer") at = Math.min(at, g.quiz.until);
+        const md = this.miniDl(); if (md) at = Math.min(at, md);
         await this.ctx.storage.setAlarm(at);
         return;
       }
@@ -646,7 +714,7 @@ export class Room extends DurableObject {
   command(m) {
     const g = this.g;
     const left = () => Object.entries(g.entries).filter(([, e]) => !e.used);
-    if (g.pause && ["spin", "gage", "duel", "mime", "quiz"].includes(m.t)) return false; // le jeu attend la fin de la pause
+    if (g.pause && ["spin", "gage", "duel", "mime", "quiz", "mini"].includes(m.t)) return false; // le jeu attend la fin de la pause
     switch (m.t) {
       case "reserve": // gages ajoutés ou retirés par l'animateur
         g.ban = (Array.isArray(m.ban) ? m.ban : []).slice(0, 400).map((t) => clean(t, 240));
@@ -674,8 +742,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw };
-        if (!c.gage && !c.quiz && !c.mime && !c.draw) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, mini: m.mini !== false };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.mini) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -719,11 +787,11 @@ export class Room extends DurableObject {
           return true;
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]);
+          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(c.mini !== false ? ["mini"] : []);
           const k = kinds[rnd(kinds.length)] || "gage";
-          if (k === "quiz" || k === "mime" || k === "draw") {
+          if (k === "quiz" || k === "mime" || k === "draw" || k === "mini") {
             g.stage = "idle";
-            if (this.command(k === "quiz" ? { t: "quiz" } : { t: "mime", draw: k === "draw" })) {
+            if (this.command(k === "quiz" ? { t: "quiz" } : k === "mini" ? { t: "mini" } : { t: "mime", draw: k === "draw" })) {
               g.spins++;
               return true;
             }
@@ -868,8 +936,8 @@ export class Room extends DurableObject {
       case "soundtest": // l'écran joue une fanfare pour vérifier le son
         g.testN = (g.testN || 0) + 1; return true;
       case "next":
-        if (g.stage !== "reveal" && g.stage !== "photo" && g.stage !== "grimace" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
-        g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.dj = null; g.grim = null;
+        if (g.stage !== "reveal" && g.stage !== "photo" && g.stage !== "grimace" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "mini" && g.mini?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
+        g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.mini = null; g.dj = null; g.grim = null;
         g.stage = (g.free ? !left().length : this.best() >= g.target) ? "end" : "idle";
         if (g.stage === "idle") this.nextTurn();
         return true;
@@ -905,10 +973,10 @@ export class Room extends DurableObject {
         g.stage = "duel"; return true;
       }
       case "content": { // ce qu'on veut jouer : gages, quiz, mime (au moins un) ; « auto » : l'appli juge le mime quand l'animateur joue
-        if (!g.bankOnly || !["gage", "quiz", "mime", "draw"].includes(m.k)) return false;
+        if (!g.bankOnly || !["gage", "quiz", "mime", "draw", "mini"].includes(m.k)) return false;
         const c = { ...this.cont() };
-        c[m.k] = !c[m.k];
-        if (!c.gage && !c.quiz && !c.mime && !c.draw) return false;
+        c[m.k] = m.k === "mini" ? c.mini === false : !c[m.k];
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && c.mini === false) return false;
         g.content = c; return true;
       }
       case "mime": { // un joueur mime un mot secret, le premier qui trouve buzze
@@ -945,15 +1013,71 @@ export class Room extends DurableObject {
         g.quiz = { solo: this.group() && !!g.turn && Math.random() < 0.5, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
+      case "mini": { // mini-jeux : vrai ou faux, chaise musicale du buzz, pari, face à face
+        if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
+        const ids = Object.keys(g.players), tid = g.turn.pid;
+        const others = ids.filter((id) => id !== tid && !(g.mode === "teams" && g.players[id].team === g.turn.team));
+        const types = ["vf", "chaise"];
+        if (ids.length >= 2) types.push("pred");
+        if (others.length) types.push("fight");
+        let pool = types.filter((t) => t !== g.lastMini);
+        if (!pool.length) pool = types;
+        const type = types.includes(m.type) ? m.type : pool[rnd(pool.length)];
+        g.lastMini = type;
+        const d = { type, step: "ready", at: 0, until: 0 };
+        if (type === "vf") {
+          g.usedVF ||= [];
+          let free = VF.map((_, i) => i).filter((i) => !g.usedVF.includes(i));
+          if (!free.length) { g.usedVF = []; free = VF.map((_, i) => i); }
+          const i = free[rnd(free.length)]; g.usedVF.push(i);
+          d.item = VF[i]; d.ans = {};
+        } else if (type === "chaise") d.out = [];
+        else if (type === "pred") {
+          const qban = new Set(g.qban || []), bank = {};
+          for (const [k, a] of Object.entries(BANK)) bank[k] = a.filter((r) => !qban.has(r[0]));
+          for (const k of Object.keys(bank)) if (!bank[k].length) delete bank[k];
+          const cats = Object.keys(bank);
+          if (!cats.length) return false;
+          const cat = cats[rnd(cats.length)];
+          let free = bank[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + bank[cat][i][0]));
+          if (!free.length) free = bank[cat].map((_, i) => i);
+          const item = bank[cat][free[rnd(free.length)]];
+          g.usedQ.push(cat + item[0]);
+          const choices = item.slice(1);
+          for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
+          d.item = item; d.choices = choices; d.bets = {}; d.cat = cat;
+        } else {
+          g.usedD ||= [];
+          let free = DEFIS.filter((x) => !g.usedD.includes(x));
+          if (!free.length) { g.usedD = []; free = DEFIS; }
+          d.text = free[rnd(free.length)]; g.usedD.push(d.text);
+          d.a = tid; d.b = others[rnd(others.length)]; d.win = null;
+        }
+        g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
+        g.mini = d; g.stage = "mini"; return true;
+      }
+      case "minifight": { // face à face : l'animateur désigne le gagnant (+2) ou l'égalité
+        const d = g.mini;
+        if (g.stage !== "mini" || !d || d.type !== "fight" || d.step !== "play") return false;
+        if (m.pid === d.a || m.pid === d.b) { d.win = m.pid; this.ptsTo(m.pid, 2); } else d.win = "tie";
+        d.step = "done"; return true;
+      }
       case "gtimer": { // minuteur de gage, réglé par l'animateur (0 = arrêt)
         if (g.stage !== "vote") return false;
         const sec = Math.max(0, Math.min(3600, m.sec | 0));
         g.gtimer = sec >= 5 ? { at: Date.now(), tot: sec } : null; return true;
       }
       case "go": { // top départ : le mime ou le quiz commence vraiment
-        const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "duel" ? g.duel : null;
+        const d = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "duel" ? g.duel : g.stage === "mini" ? g.mini : null;
         if (!d || d.step !== "ready" || Date.now() < (g.holdUntil || 0) - 200) return false;
         d.at = Date.now();
+        if (g.stage === "mini") {
+          if (d.type === "vf") { d.step = "play"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); }
+          else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 4000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); }
+          else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
+          else d.step = "play";
+          return true;
+        }
         if (g.stage === "mime") { d.step = "play"; d.end = d.at + (d.draw ? 120e3 : 60e3); this.ctx.storage.setAlarm(d.end); }
         else if (g.stage === "quiz" && d.solo && g.turn) { d.who = g.turn.pid; d.ms = 0; d.mode = null; d.step = "answer"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); } // quiz pour le joueur seul : pas de buzz, il répond direct
         else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
@@ -965,12 +1089,13 @@ export class Room extends DurableObject {
         g.mime.step = "done"; return true;
       case "cancel":
         if (g.stage === "mime") { g.mime = null; g.stage = "idle"; return true; }
+        if (g.stage === "mini") { g.mini = null; g.stage = "idle"; return true; }
         if (g.stage === "quiz") { g.quiz = null; g.stage = "idle"; return true; }
         if (g.stage !== "duel") return false;
         g.duel = null; g.stage = "idle"; return true;
       case "end":
         if (g.stage === "lobby") return false;
-        g.stage = "end"; g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.pause = null; return true;
+        g.stage = "end"; g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.mini = null; g.pause = null; return true;
       default:
         return g.stage === "duel" ? this.duelAction("x", m) : false;
     }
@@ -999,7 +1124,28 @@ export class Room extends DurableObject {
       g.botSpin = true;
       later(2500 + rnd(2500), () => { g.botSpin = false; return g.stage === "spinning" && this.command({ t: "stop" }); });
     }
-    const rd = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : null;
+    const mn = g.stage === "mini" ? g.mini : null;
+    if (mn && !mn.botBusy) { // mini-jeux : les faux joueurs participent
+      const bots = Object.keys(g.players).filter((id) => g.players[id].bot);
+      const humansIn = Object.values(g.players).some((p) => !p.bot);
+      if (mn.type === "vf" && mn.step === "play") {
+        const todo = bots.filter((id) => !mn.ans[id]);
+        if (todo.length) { mn.botBusy = true; later(1500 + rnd(5000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mv", a: rnd(10) < 6 ? mn.item[1] : !mn.item[1] }); }); }
+      } else if (mn.type === "chaise" && mn.step === "buzz" && bots.some((id) => !mn.out.includes(id))) {
+        mn.botBusy = true;
+        later((humansIn ? 1500 : 300) + rnd(2500), () => { const id = bots.find((b) => !mn.out.includes(b)); if (g.mini !== mn || mn.step !== "buzz" || !id) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mb" }); });
+      } else if (mn.type === "pred" && mn.step === "bet") {
+        const todo = bots.filter((id) => id !== g.turn?.pid && !(id in mn.bets));
+        if (todo.length) { mn.botBusy = true; later(1200 + rnd(3000), () => { mn.botBusy = false; if (g.mini !== mn || mn.step !== "bet") return false; return this.guest({ deserializeAttachment: () => ({}) }, todo[0], { t: "mbet", a: rnd(2) === 0 }); }); }
+      } else if (mn.type === "pred" && mn.step === "answer" && g.players[g.turn?.pid]?.bot) {
+        mn.botBusy = true;
+        later(2500 + rnd(4000), () => { if (g.mini !== mn || mn.step !== "answer") return false; const good = mn.choices.indexOf(mn.item[1]); return this.predFinish(rnd(2) === 0 ? good : rnd(mn.choices.length)); });
+      } else if (mn.type === "fight" && mn.step === "play" && g.players[mn.a]?.bot && g.players[mn.b]?.bot) {
+        mn.botBusy = true;
+        later(3500, () => { if (g.mini !== mn || mn.step !== "play") return false; return this.command({ t: "minifight", pid: rnd(3) === 0 ? "tie" : rnd(2) ? mn.a : mn.b }); });
+      }
+    }
+    const rd = g.stage === "mime" ? g.mime : g.stage === "quiz" ? g.quiz : g.stage === "mini" ? g.mini : null;
     if (rd && rd.step === "ready" && !g.botGo && g.players[g.stage === "mime" ? rd.pid : g.turn?.pid]?.bot) { // un faux joueur dont c'est le tour dit « prêt » tout seul
       g.botGo = true;
       later(Math.max(0, (g.holdUntil || 0) - Date.now()) + 2000 + rnd(2500), () => { g.botGo = false; return this.command({ t: "go" }); });
@@ -1126,6 +1272,23 @@ export class Room extends DurableObject {
         word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret };
       if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
     }
+    let mini = null;
+    if (g.mini) {
+      const d = g.mini, nm = (id) => g.players[id]?.name || "", n = Object.keys(g.players).length, fin = d.step === "done";
+      mini = { type: d.type, step: d.step, at: d.at, left: d.until && ["play", "bet", "answer", "buzz"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
+      if (d.type === "vf") {
+        Object.assign(mini, { text: d.step === "ready" ? "" : d.item[0], truth: fin ? d.item[1] : null, answered: Object.keys(d.ans).length, total: n,
+          res: fin ? Object.entries(d.ans).map(([id, a]) => ({ name: nm(id), a: a.a, pts: d.res?.[id] || 0 })) : null });
+        if (role === "p") mini.meA = d.ans[pid] ? d.ans[pid].a : null;
+      } else if (d.type === "chaise") {
+        Object.assign(mini, { out: d.out.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms || 0 });
+        if (role === "p") mini.meOut = d.out.includes(pid);
+      } else if (d.type === "pred") {
+        Object.assign(mini, { q: d.step === "ready" ? "" : d.item[0], choices: d.step === "ready" || d.step === "bet" ? [] : d.choices, bets: Object.keys(d.bets).length, total: n - 1, good: fin ? d.item[1] : null, ok: fin ? d.ok : null,
+          pick: fin && d.pick != null ? d.choices[d.pick] : null, list: fin ? Object.entries(d.bets).map(([id, b]) => ({ name: nm(id), bet: b, right: b === d.ok })) : null });
+        if (role === "p") { mini.myTurn = g.turn?.pid === pid; mini.meBet = pid in d.bets ? d.bets[pid] : null; }
+      } else Object.assign(mini, { text: d.text, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, win: d.win === "tie" ? "tie" : d.win ? nm(d.win) : null });
+    }
     let quiz = null;
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
@@ -1166,6 +1329,7 @@ export class Room extends DurableObject {
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
         duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp", jk: g.players[pid].jk ?? 2 } : null,
         quiz,
+        mini,
         mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iFound: g.mime.found.includes(pid), myPts: g.mime.pts?.[pid] || 0, tries: g.mime.answers.filter((x) => x.pid === pid && !x.ok).length },
       };
     }
@@ -1176,7 +1340,7 @@ export class Room extends DurableObject {
     };
     const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
     const shared = {
-      ...base, cur, duel, mime, quiz, score: this.best(), target: g.target,
+      ...base, cur, duel, mime, quiz, mini, score: this.best(), target: g.target,
       board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], n: players.filter(([, p]) => p.team === i).length, active: g.turn?.team === i }))
         : g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).slice(0, 5) : null,
       winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]

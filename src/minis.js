@@ -1,0 +1,30 @@
+// Mini-jeux : vrai ou faux express + défis face à face
+export const VF = [
+  ["Les chauves-souris sont aveugles.", false], ["Le miel ne se périme jamais.", true], ["La Grande Muraille de Chine se voit à l'œil nu depuis la Lune.", false],
+  ["Un poulpe a trois cœurs.", true], ["Les chameaux stockent l'eau dans leurs bosses.", false], ["Paris est la capitale la plus peuplée d'Europe.", false],
+  ["La foudre ne tombe jamais deux fois au même endroit.", false], ["Les bananes poussent sur des arbres.", false], ["Un jour sur Vénus dure plus longtemps qu'une année sur Vénus.", true],
+  ["L'Australie est plus large que la Lune.", true], ["Les requins ont des os.", false], ["Les tomates sont des fruits.", true],
+  ["Napoléon était très petit pour son époque.", false], ["Le mont Everest est la montagne la plus haute en partant de sa base.", false], ["Les dauphins dorment avec la moitié du cerveau.", true],
+  ["Le verre est un liquide très lent.", false], ["L'eau chaude gèle plus vite que l'eau froide dans certaines conditions.", true], ["Les fourmis dorment jamais.", false],
+  ["La Tour Eiffel grandit un peu en été.", true], ["Le Canada compte plus de lacs que le reste du monde réuni.", true], ["Les empreintes digitales des jumeaux identiques sont identiques.", false],
+  ["Le cœur d'une crevette est dans sa tête.", true], ["On utilise seulement 10 % de notre cerveau.", false], ["Les escargots ont des dents.", true],
+  ["Le lait de vache est naturellement blanc, jamais jaunâtre.", false], ["L'Islande est plus verte que le Groenland.", true], ["Les girafes ont plus de vertèbres du cou que les humains.", false],
+  ["Un nuage peut peser plus d'un million de kilos.", true], ["Les pingouins vivent au pôle Nord.", false], ["La Russie est traversée par 11 fuseaux horaires.", true],
+  ["Le cerveau humain ressent la douleur.", false], ["Le sang des humains est bleu dans les veines.", false], ["La France compte plus de 100 départements.", true],
+  ["Les abeilles meurent après avoir piqué un humain.", true], ["Le soleil est une planète.", false], ["Les kiwis (fruits) viennent de Nouvelle-Zélande à l'origine.", false],
+  ["Il y a plus d'étoiles dans l'univers que de grains de sable sur Terre (estimation).", true], ["Les éléphants sont les seuls animaux à ne pas pouvoir sauter.", false], ["Le Nil est un fleuve qui coule vers le nord.", true],
+  ["La pizza margherita porte les couleurs du drapeau italien.", true], ["Un octet contient 8 bits.", true], ["Les araignées sont des insectes.", false],
+  ["Le Vatican est le plus petit pays du monde.", true], ["L'Amazone est le plus long fleuve du monde selon la plupart des mesures actuelles.", false], ["Les vaches boivent du lait toute leur vie.", false],
+  ["L'or est plus lourd que le plomb.", true], ["Le Japon est composé de plus de 6000 îles.", true], ["Un homme moyen produit de la salive en continu pendant toute sa vie.", true],
+  ["Le koala est un ours.", false], ["Mars est la planète la plus proche du Soleil.", false], ["On a 206 os à l'âge adulte.", true],
+  ["Le thé est la boisson la plus consommée au monde après l'eau.", true], ["Les poissons rouges ont une mémoire de 3 secondes.", false], ["Le chocolat est toxique pour les chiens.", true],
+  ["La Joconde est exposée au musée d'Orsay.", false], ["Les manchots empereurs sont les plus grands manchots.", true],
+];
+export const DEFIS = [
+  "Qui tient le plus longtemps sur une jambe, les yeux fermés ?", "Qui fait la plus belle grimace ? (les autres jugent)", "Pierre-feuille-ciseaux : au meilleur des 3 !",
+  "Qui fait le plus de pompes en 20 secondes ?", "Qui imite le mieux un animal au choix ? (les autres jugent)", "Qui tient le plus longtemps sans rire face à l'autre ?",
+  "Bras de fer, le premier qui cède perd !", "Qui récite le plus de pays d'Afrique en 20 secondes ?", "Qui fait le meilleur pas de danse ? (les autres jugent)",
+  "Qui retient sa respiration le plus longtemps ?", "Qui dit le plus de prénoms commençant par M en 15 secondes ?", "Concours de regards : le premier qui cligne des yeux perd !",
+  "Qui fait la meilleure imitation d'une célébrité ? (les autres jugent)", "Qui tient le plus longtemps en chaise (dos au mur, sans bouger) ?", "Qui chante le mieux le refrain d'une chanson tirée au sort par les autres ?",
+  "Qui compte à l'envers de 50 à 0 le plus vite ?", "Qui fait le plus de sauts sur place en 15 secondes ?", "Qui raconte la meilleure blague ? (les autres jugent)",
+];

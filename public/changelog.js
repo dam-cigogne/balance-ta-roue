@@ -1,6 +1,13 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.6.4";
+const APP_VERSION = "2.7.0";
 const CHANGELOG = [
+  { v: "2.7.0", d: "16/12/2026", t: "🎲 4 mini-jeux dans la roue", n: [
+    "⚡ Vrai ou faux express : tout le monde répond en 10 s (+1, le plus rapide des bons +2)",
+    "🪑 Chaise musicale du buzz : la musique s'arrête d'un coup, le premier à buzzer gagne +3 (buzzer trop tôt = −1)",
+    "🔮 Le pari : les autres parient que le joueur trouve ou se plante (+1 si bon pari), lui gagne +2 s'il trouve",
+    "🥊 Face à face : deux joueurs s'affrontent sur un défi, l'animateur désigne le gagnant (+2)",
+    "Option « 🎲 Mini-jeux » dans « On joue à quoi ? » (solo et équipes)",
+  ] },
   { v: "2.6.4", d: "16/12/2026", t: "✏️ Dessine, c'est gagné !", n: [
     "Nouveau jeu dans la roue (solo / équipes, à cocher dans « On joue à quoi ? ») : un joueur reçoit un mot secret et le dessine sur son téléphone (couleurs, 3 épaisseurs, gomme, tout effacer)",
     "Le dessin apparaît en direct sur l'écran et sur les téléphones des autres, qui écrivent leur réponse : 2 minutes, devineurs +3 / +2 / +1, et le dessinateur gagne plus : +4 dès qu'un joueur trouve, +1 par autre",
