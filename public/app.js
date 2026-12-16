@@ -1728,12 +1728,13 @@ function tv(code, host = document.getElementById("app"), akey = "") {
         if (a?.type === "chaise" && a.step === "buzz" && b.step !== "buzz" && S?.music && music.live && !music.silent) music.el.play().catch(() => {});
       }
     }
+    if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
       if (m.stage === "vote" && old.stage !== "spinning") { flash("Gage !", ["🎯", "😈"]); fanfare(); announce(); }
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "end" && m.stage !== "end") hideWinners();
-      if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); }
+      if (old.stage === "lobby") { flash("C'est parti !", ["🎉", "🥳", "🎈"]); fanfare(); if (!m.rulesOpen) say(`C'est parti ! ${titleOf(m)} !${m.turn ? ` Premier joueur : ${m.turn.name}.` : ""}`); } // si les règles s'affichent, la voix ne désigne personne avant que l'animateur ait fini
       if (m.stage === "guess" && old.stage === "vote") say(`Gage ${m.cur.gage?.ok ? "réussi" : "raté"} ! Alors, qui l'a écrit ?`);
       if (m.stage === "quiz") { const f = () => { fanfare(); say(m.quiz.solo && m.turn ? `Quiz rien que pour ${m.turn.name} ! Dis quand tu es prêt.` : `Quiz pour tous ! ${m.turn ? m.turn.name + ", dis quand tu es prêt." : "Prêts ?"}`); }; if (old.stage === "spinning") afterLand = f; else { flash("Quiz !", ["❓", "🧠"]); f(); } }
       if (m.stage === "grimace" && old.stage !== "grimace") { const f = () => { fanfare(); say(`Grimace ! ${m.grim?.name || ""}, fais la plus belle grimace de ta vie !`); }; if (old.stage === "spinning") afterLand = f; else { flash("Grimace !", ["🤪", "😜"]); f(); } }

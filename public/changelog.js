@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.7.10";
+const APP_VERSION = "2.7.11";
 const CHANGELOG = [
+  { v: "2.7.11", d: "16/12/2026", t: "📜 Règles : la voix attend", n: [
+    "Pendant l'affichage des règles, la voix ne désigne plus le premier joueur : elle l'annonce quand l'animateur valide « Règles expliquées »",
+  ] },
   { v: "2.7.10", d: "16/12/2026", t: "✏️ Dessin : réponse visible", n: [
     "Sur un téléphone sans télé, le champ pour écrire sa réponse remonte juste sous le dessin (plus de 2e dessin qui le pousse en bas)",
   ] },
