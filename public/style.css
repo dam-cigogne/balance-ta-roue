@@ -626,3 +626,9 @@ body.combo[data-cm="duel"] #cbar{display:flex;flex-direction:column;justify-cont
 
 /* sans écran : ce que la roue du haut montre déjà ne se répète pas en bas */
 body.embed.ns .turnline,body.embed.ns .who{display:none}
+body.embed.ns .piccard,body.embed.ns .facecard{padding:6px 10px;margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+body.embed.ns .piccard h2,body.embed.ns .facecard h2{font-size:.85rem;margin:0;flex:1 1 auto;text-align:left}
+body.embed.ns .piccard .sub,body.embed.ns .facecard .sub{display:none}
+body.embed.ns .piccard button,body.embed.ns .facecard button{padding:6px 10px;font-size:.8rem;margin:0;width:auto;min-height:0}
+body.embed.ns .facecard .row{margin:0;flex:0 0 auto;gap:6px}
+body.embed.ns .react{gap:4px}body.embed.ns .react button{font-size:1.15rem;padding:4px 0}
