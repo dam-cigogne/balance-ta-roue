@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.8";
+const APP_VERSION = "2.12.9";
 const CHANGELOG = [
+  { v: "2.12.9", d: "17/12/2026", t: "🗣 Choix de la voix du présentateur", n: [
+    "Animateur (panneau musique) : liste des voix françaises de l'appareil qui joue le son, avec « Écouter cette voix » ; le choix s'applique à toute la partie",
+    "Cartes « Son » plus claires : le son sort de l'appareil qui affiche l'écran TV (ou de ton téléphone en mode sans écran), jamais des téléphones des invités"
+  ] },
   { v: "2.12.8", d: "17/12/2026", t: "📺 iPad : le tableau des scores ne dépasse plus", n: [
     "Écran TV sur iPad (4:3) : la page ne déborde plus à droite, le titre passe au-dessus des scores qui restent entiers",
     "Bouton « activer le son » plus petit, en bas à côté de la maison"
