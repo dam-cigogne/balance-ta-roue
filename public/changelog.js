@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.4";
+const APP_VERSION = "2.11.5";
 const CHANGELOG = [
+  { v: "2.11.5", d: "17/12/2026", t: "📱 Mode sans écran", n: [
+    "En mode « sans écran », la roue s'affiche toujours sur les téléphones, même si une page télé est restée ouverte quelque part",
+  ] },
   { v: "2.11.4", d: "16/12/2026", t: "⚽ Gardien de penalty plus joli", n: [
     "Nouveau gardien dessiné : maillot numéro 1, shorts, chaussettes, gros gants, visage expressif",
   ] },

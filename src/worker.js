@@ -1689,7 +1689,7 @@ export class Room extends DurableObject {
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
-    base.tvLive = this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment(); return a?.role === "tv" && !a.ro; });
+    base.tvLive = !g.noscreen && this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment(); return a?.role === "tv" && !a.ro; });
     const aPid = Object.keys(g.players).find((id) => g.aToken && g.players[id].token === g.aToken); // l'animateur joue aussi : il ne voit que ce que voient les joueurs base.land = g.land || 0; base.target = g.target;
     let mime = null;
     if (g.mime) {
