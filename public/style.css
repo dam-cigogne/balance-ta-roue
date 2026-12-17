@@ -401,7 +401,7 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
 }
 
 .soundbtn{position:fixed;left:50%;bottom:calc(4*var(--vh));transform:translateX(-50%);z-index:80;width:auto;padding:calc(1.6*var(--vh)) 3vw;border-radius:99px;font-size:calc(2.6*var(--vh));box-shadow:0 8px 30px #000a}
-@media (orientation:landscape){.soundbtn{left:auto;right:2vw;bottom:calc(8.5*var(--vh));transform:none;font-size:calc(2.2*var(--vh));padding:calc(1.2*var(--vh)) 2vw}}
+@media (orientation:landscape){.soundbtn{left:auto;right:7vw;bottom:calc(1.5*var(--vh));transform:none;font-size:calc(1.9*var(--vh));padding:calc(1*var(--vh)) 1.6vw}}
 
 #cpop{position:fixed;inset:0;z-index:300;background:#000d;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
 #cpop .cbox{margin:auto;width:min(92vw,460px);background:#0b1f17;border:2px solid #e8b84a;border-radius:22px;padding:22px 18px;text-align:center}
@@ -656,3 +656,6 @@ body.combo .soundbtn::before{content:"🔊";font-size:1.2rem}
 .tapb::after{content:attr(data-n);font-size:4.5em;line-height:1}
 .tapb:not([data-n])::after{content:""}
 body.combo #cbar em{font-style:normal;color:#ffd24a;font-weight:800}
+/* TV : rien ne doit dépasser à droite (iPad 4:3) */
+.tv{overflow:hidden}.tv>header{min-width:0;max-width:100%}.tv header .scorebox{min-width:0;flex:0 1 auto}.tv header h1.sign{flex:0 1 auto;min-width:0;max-width:60%}.tv header .board{min-width:0;max-width:100%}.tv header .board .tm{min-width:0;max-width:100%}
+@media (orientation:landscape) and (max-aspect-ratio:3/2){.tv>header{flex-wrap:wrap;justify-content:center}.tv header h1.sign{font-size:min(calc(4.2*var(--vh)),4vw);max-width:100%}.tv header .scorebox{flex-basis:100%;max-width:100%;text-align:center}.tv header .board .tm{white-space:nowrap;padding:calc(.6*var(--vh)) 1vw;font-size:calc(2.2*var(--vh))}}

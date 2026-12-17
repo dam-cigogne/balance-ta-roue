@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.7";
+const APP_VERSION = "2.12.8";
 const CHANGELOG = [
+  { v: "2.12.8", d: "17/12/2026", t: "📺 iPad : le tableau des scores ne dépasse plus", n: [
+    "Écran TV sur iPad (4:3) : la page ne déborde plus à droite, le titre passe au-dessus des scores qui restent entiers",
+    "Bouton « activer le son » plus petit, en bas à côté de la maison"
+  ] },
   { v: "2.12.7", d: "17/12/2026", t: "📺 iPad / Safari : écran TV bien cadré", n: [
     "Sur iPad (et iPhone), la hauteur tenait compte de la barre d'adresse cachée : roue coupée en bas, scores coupés à droite. La hauteur réelle visible est maintenant mesurée",
     "Le bouton « Appuie ici pour activer le son » ne cache plus la roue sur l'écran TV (il passe en bas à droite)"
