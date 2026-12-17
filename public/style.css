@@ -645,3 +645,4 @@ body.combo .piccard,body.combo .facecard{display:none!important}
 #photopop .row{display:flex;gap:8px}#photopop .row button{flex:1;margin:0}
 body.combo .soundbtn{font-size:0!important;width:42px!important;height:42px!important;min-width:0!important;padding:0!important;margin:0!important;left:auto!important;right:8px!important;bottom:auto!important;top:calc(56px + env(safe-area-inset-top))!important;transform:none!important;border-radius:50%!important;z-index:40}
 body.combo .soundbtn::before{content:"🔊";font-size:1.2rem}
+.card.wait{text-align:center}.card.wait h2{font-size:1.5rem}.card.wait .bigico{font-size:3rem;animation:pop 1.6s ease-in-out infinite alternate}
