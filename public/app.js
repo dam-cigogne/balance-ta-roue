@@ -77,7 +77,6 @@ function connect(code, helloFn, handler) {
     if (m.t === "state" && m.gt && m.gt.at !== gtKey) { gtKey = m.gt.at; gtT0 = performance.now() - (m.gt.el || 0); }
     if (m.t === "state") remember(m);
     onMsg(m);
-    if (m.t === "state") comboMode(m);
     if (m.t === "state" && !(m.mini && m.mini.kind === "tap" && m.mini.ph === "go")) document.getElementById("tapfs")?.remove(); // fin du tape-tape : on libère l'écran
     if (m.t === "state" && m.hold > 0) setTimeout(() => { if (S === m) { m.hold = 0; onMsg(m); } }, m.hold + 120); // la roue a fini de freiner : on dévoile
   };
@@ -145,11 +144,15 @@ window.addEventListener("pageshow", resync); window.addEventListener("online", (
 // téléphone sans écran : la partie haute se réduit à une barre (petite roue + joueur) pendant les duels, et reprend toute la place pour la roue
 function comboMode(s) {
   if (!document.body.classList.contains("combo")) return;
-  const d = s.mini, duel = s.stage === "mini" && d && (d.type === "calc" || d.type === "game") && !(s.hold > 0);
-  const wheel = !duel && (s.stage === "idle" || s.stage === "lobby" || s.stage === "end" || s.hold > 0);
-  document.body.dataset.cm = duel ? "duel" : wheel ? "wheel" : "mid";
+  const d = s.mini, hold = s.hold > 0;
+  const wheel = ["idle", "lobby", "end", "spinning"].includes(s.stage) || hold; // la roue est grande seulement quand elle sert (tourne, attend) ; pendant un jeu elle devient petite
+  const dr = s.stage === "mime" && s.mime?.draw && s.mime.step === "play" && !hold;
+  document.body.dataset.cm = dr ? (s.mime.me ? "drawme" : "drawguess") : wheel ? "wheel" : "duel";
   const bar = document.getElementById("cbar"); if (!bar) return;
-  bar.innerHTML = duel ? `<b>${miniT(d).replace(/^\S+\s/, "")}</b><span>🎯 ${esc(s.turn?.name || "")}</span>` : "";
+  const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
+  const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");
+  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : `🎯 ${esc(s.turn?.name || "")}`;
+  bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span>${who}${d && d.left != null && s.stage === "mini" ? ` · <em id="mit"></em>` : ""}</span>`;
 }
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
 /* parties enregistrées sur cet appareil */
@@ -531,7 +534,7 @@ function guest(code) {
       if (m.hold === 0 && m.tv.hold > 0) m.tv.hold = 0;
       tvFeed(m.tv);
     }
-    if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; if (m.duel?.step === "buzz" || m.quiz?.step === "buzz" || (m.mini?.type === "chaise" && m.mini.step === "buzz")) navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
+    if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; comboMode(m); if (m.duel?.step === "buzz" || m.quiz?.step === "buzz" || (m.mini?.type === "chaise" && m.mini.step === "buzz")) navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
   });
 }
 
@@ -969,7 +972,7 @@ function mimePhone(m, boss) {
   if (m.step !== "done" && !slim) h += `<div class="mimetimer sm" id="mt"></div>`;
   if (sees && m.word) h += `<div class="mimeword">${esc(m.word)}</div>`;
   else if (boss && !m.me && !m.secret && m.step !== "done") h += `<button class="alt" id="seeword">👁 Voir le mot (animateur)</button>`;
-  if (m.draw && m.step !== "ready" && !(document.body.classList.contains("embed") && !S?.tvLive && !m.me && !boss)) h += padHtml(m.me && m.step === "play", false); // écran joueur sans télé : le dessin est déjà en haut, le champ de réponse doit rester visible en bas
+  if (m.draw && m.step !== "ready" && !(document.body.classList.contains("combo") && !m.me && !boss)) h += padHtml(m.me && m.step === "play", false); // écran joueur sans télé : le dessin est déjà en haut, le champ de réponse doit rester visible en bas
   const fl = m.found || [];
   if (m.step === "done") {
     h += `<h2>${fl.length ? "🏆 Bien joué !" : "Personne n'a trouvé"}</h2><p class="sub">C'était : <b>${esc(m.word)}</b></p>` + fl.map((f) => `<p class="sub">✅ ${esc(f.name)} · +${f.pts} pt${f.pts > 1 ? "s" : ""}</p>`).join("");
