@@ -632,3 +632,7 @@ body.embed.ns .piccard .sub,body.embed.ns .facecard .sub{display:none}
 body.embed.ns .piccard button,body.embed.ns .facecard button{padding:6px 10px;font-size:.8rem;margin:0;width:auto;min-height:0}
 body.embed.ns .facecard .row{margin:0;flex:0 0 auto;gap:6px}
 body.embed.ns .react{gap:4px}body.embed.ns .react button{font-size:1.15rem;padding:4px 0}
+body.embed.ns .infocard{display:none}
+body.embed.ns .facecard h2{flex:1 1 30%}
+body.embed.ns .facecard .row{flex:0 0 auto;flex-wrap:nowrap}
+body.embed.ns .facecard .row button{display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;padding:6px 10px;flex:0 0 auto;width:auto}

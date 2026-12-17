@@ -1,8 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.1";
+const APP_VERSION = "2.12.2";
 const CHANGELOG = [
-  { v: "2.12.1", d: "17/12/2026", t: "📱 Sans écran : roue un peu plus petite", n: [
+  { v: "2.12.2", d: "17/12/2026", t: "📱 Sans écran : plus compact", n: [
     "La roue est un peu moins grande sur le téléphone pour que « Au tour de… » ne soit plus coupé et qu'il reste plus de place pour les boutons",
+    "Le message « Tu es dans la partie ! » est masqué en sans écran ; photo de roue sur une seule ligne",
     "Photo, selfie et réactions rétrécis (une seule ligne) pour laisser la place au jeu",
     "Plus de doublons : « Au tour de… » et ton nom/points ne s'affichent plus deux fois (en haut avec la roue et en bas)",
   ] },
