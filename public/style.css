@@ -610,3 +610,16 @@ body:not(.combo) .tv.drawfull.minifull .tvpad{width:min(96vw,170vh)}
 
 .penkeeper{aspect-ratio:120/150;height:84%}.tv .penkeeper{height:84%}
 @keyframes kd1{to{left:50%;transform:translateX(-50%) scale(1.02) translateY(-4%)}}
+
+/* téléphone sans écran : la roue prend la place pour tourner, puis rétrécit pendant les duels */
+@media (orientation:portrait){
+body.combo #ctop,body.combo #cbot{transition:flex-basis .5s ease,height .5s ease}
+body.combo[data-cm="wheel"] #ctop{flex:0 0 64dvh}body.combo[data-cm="wheel"] #ctop .tv{height:64dvh}body.combo[data-cm="wheel"] #ctop #wheel{width:min(40dvh,84vw);height:min(40dvh,84vw)}
+body.combo[data-cm="duel"] #ctop{flex:0 0 12dvh}body.combo[data-cm="duel"] #ctop .tv{height:12dvh;flex-direction:row;justify-content:flex-start;padding:.4vh 3vw}
+body.combo[data-cm="duel"] #ctop .tv>header,body.combo[data-cm="duel"] #ctop .side,body.combo[data-cm="duel"] #ctop .lobbylogo,body.combo[data-cm="duel"] #ctop .exit{display:none}
+body.combo[data-cm="duel"] #ctop .stage{display:flex!important;width:auto;flex:none}
+body.combo[data-cm="duel"] #ctop #wheel{width:10.5dvh;height:10.5dvh}
+#cbar{display:none}
+body.combo[data-cm="duel"] #cbar{display:flex;flex-direction:column;justify-content:center;position:fixed;top:0;left:calc(11dvh + 5vw);right:3vw;height:12dvh;font-family:"Titre",system-ui,sans-serif;z-index:5;pointer-events:none}
+#cbar b{font-size:min(3.2dvh,6vw);color:#f2c14e}#cbar span{font-size:min(2.6dvh,5vw);opacity:.9}
+}

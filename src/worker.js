@@ -396,6 +396,11 @@ export class Room extends DurableObject {
     const me = ws.deserializeAttachment() || {};
 
     if (m.t === "hello") return this.hello(ws, m);
+    if (m.t === "sync") { // resynchronisation : l'appareil redemande l'état complet (il avait pris du retard ou raté un message)
+      this.last.delete(ws);
+      if (me.role && !(me.role === "p" && !g.players[me.pid])) try { const v = JSON.stringify(this.view(me.role, me.pid)); this.last.set(ws, v); ws.send(v); } catch {}
+      return;
+    }
     if (me.role === "p" && m.t === "react") { // applaudissements des invités, envoyés seulement à la télé
       const now = Date.now();
       this.reacted ||= new WeakMap();

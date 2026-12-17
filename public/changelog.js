@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.11.5";
+const APP_VERSION = "2.12.0";
 const CHANGELOG = [
+  { v: "2.12.0", d: "17/12/2026", t: "📱 Sans écran : nouvel affichage + resynchronisation", n: [
+    "La roue est grande pendant qu'elle tourne, puis devient une petite roue avec le nom du jeu et du joueur en haut pendant les duels : tout l'écran sert au jeu",
+    "Resynchronisation automatique toutes les 5 s et au réveil du téléphone : un appareil en retard (ou bloqué) rattrape tout seul",
+    "Connexion zombie détectée (plus de message depuis 20 s) : reconnexion automatique",
+  ] },
   { v: "2.11.5", d: "17/12/2026", t: "📱 Mode sans écran", n: [
     "En mode « sans écran », la roue s'affiche toujours sur les téléphones, même si une page télé est restée ouverte quelque part",
   ] },

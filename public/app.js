@@ -55,12 +55,14 @@ const boardHtml = (s) => {
 };
 const gauge = (s) => (GROUP(s) ? boardHtml(s) : bottle(s));
 
-let ws, S, hello, onMsg, mimeKey = 0, mimeT0 = 0, gtKey = 0, gtT0 = 0, qEnd = 0, miniEnd = 0;
+let lastRx = 0, ws, S, hello, onMsg, mimeKey = 0, mimeT0 = 0, gtKey = 0, gtT0 = 0, qEnd = 0, miniEnd = 0;
 function connect(code, helloFn, handler) {
   hello = helloFn; onMsg = handler;
   ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws?r=${code}`);
+  lastRx = performance.now();
   ws.onopen = () => send(hello());
   ws.onmessage = (e) => {
+    lastRx = performance.now();
     if (e.data === "pong") return;
     const m = JSON.parse(e.data);
     if (m.t === "gone") { forget(location.pathname + location.search); return message("Cette partie n'existe plus."); }
@@ -75,6 +77,7 @@ function connect(code, helloFn, handler) {
     if (m.t === "state" && m.gt && m.gt.at !== gtKey) { gtKey = m.gt.at; gtT0 = performance.now() - (m.gt.el || 0); }
     if (m.t === "state") remember(m);
     onMsg(m);
+    if (m.t === "state") comboMode(m);
     if (m.t === "state" && m.hold > 0) setTimeout(() => { if (S === m) { m.hold = 0; onMsg(m); } }, m.hold + 120); // la roue a fini de freiner : on dévoile
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
@@ -130,7 +133,23 @@ document.addEventListener("click", (e) => {
 });
 const padHtml = (edit, tv) => `<canvas class="drawpad${tv ? " tvpad" : ""}" width="800" height="800" data-edit="${edit ? 1 : 0}"></canvas>${edit ? `<div class="drawtools">${DRAW_COLORS.map((c) => `<button class="dc ${drawTool.c === c ? "on" : ""}" data-dc="${c}" style="background:${c}" aria-label="couleur"></button>`).join("")}<button class="alt ${drawTool.c === "#ffffff" ? "on" : ""}" data-dc="#ffffff">🧽 Gomme</button><button class="alt ${drawTool.w === 5 ? "on" : ""}" data-dw="5">fin</button><button class="alt ${drawTool.w === 10 ? "on" : ""}" data-dw="10">moyen</button><button class="alt ${drawTool.w === 24 ? "on" : ""}" data-dw="24">gros</button><button class="alt" id="dclear">🗑 Effacer</button></div>` : ""}`;
 const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
-setInterval(() => ws?.readyState === 1 && ws.send("ping"), 25000);
+setInterval(() => ws?.readyState === 1 && ws.send("ping"), 8000);
+// connexion zombie (iPad / iPhone endormi) : plus rien reçu depuis 20 s → on referme, la reconnexion se fait toute seule
+setInterval(() => { if (ws && ws.readyState === 1 && lastRx && performance.now() - lastRx > 20000) { try { ws.close(); } catch {} } }, 5000);
+// resynchronisation régulière : si un appareil a pris du retard ou raté un message, il redemande l'état (toutes les 5 s en jeu, tout de suite au réveil)
+const resync = () => { if (ws?.readyState === 1 && S && S.stage && S.stage !== "lobby" && !document.hidden) ws.send(JSON.stringify({ t: "sync" })); };
+setInterval(resync, 5000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (ws && ws.readyState !== 1 && ws.readyState !== 0) return; resync(); } });
+window.addEventListener("pageshow", resync); window.addEventListener("online", () => { try { ws?.close(); } catch {} });
+// téléphone sans écran : la partie haute se réduit à une barre (petite roue + joueur) pendant les duels, et reprend toute la place pour la roue
+function comboMode(s) {
+  if (!document.body.classList.contains("combo")) return;
+  const d = s.mini, duel = s.stage === "mini" && d && (d.type === "calc" || d.type === "game") && !(s.hold > 0);
+  const wheel = !duel && (s.stage === "idle" || s.stage === "lobby" || s.stage === "end" || s.hold > 0);
+  document.body.dataset.cm = duel ? "duel" : wheel ? "wheel" : "mid";
+  const bar = document.getElementById("cbar"); if (!bar) return;
+  bar.innerHTML = duel ? `<b>${miniT(d).replace(/^\S+\s/, "")}</b><span>🎯 ${esc(s.turn?.name || "")}</span>` : "";
+}
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
 /* parties enregistrées sur cet appareil */
 const games = () => { try { return JSON.parse(store.get("btr-games")) || []; } catch { return []; } };
@@ -391,7 +410,7 @@ function home() {
 /* ---------- Écran joueur : la roue en haut, les boutons en bas (parties sans télé) ---------- */
 function player(code) {
   document.body.classList.add("combo");
-  app.innerHTML = `<div id="ctop"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1${Q.get("ov") ? "&ov=1" : ""}"></iframe>`;
+  app.innerHTML = `<div id="ctop"></div><div id="cbar"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1${Q.get("ov") ? "&ov=1" : ""}"></iframe>`;
   tv(code, app.querySelector("#ctop"));
 }
 
