@@ -643,3 +643,5 @@ body.combo .piccard,body.combo .facecard{display:none!important}
 #photopop[hidden]{display:none}
 #photopop .cbox{width:min(92vw,380px);display:flex;flex-direction:column;gap:10px;background:var(--bg2,#0b1a16);border:2px solid var(--line);border-radius:20px;padding:18px;text-align:center}
 #photopop .row{display:flex;gap:8px}#photopop .row button{flex:1;margin:0}
+body.combo .soundbtn{font-size:0!important;width:42px!important;height:42px!important;min-width:0!important;padding:0!important;margin:0!important;left:auto!important;right:8px!important;bottom:auto!important;top:calc(56px + env(safe-area-inset-top))!important;transform:none!important;border-radius:50%!important;z-index:40}
+body.combo .soundbtn::before{content:"🔊";font-size:1.2rem}

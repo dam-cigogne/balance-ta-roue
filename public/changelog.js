@@ -2,6 +2,7 @@
 const APP_VERSION = "2.12.3";
 const CHANGELOG = [
   { v: "2.12.3", d: "17/12/2026", t: "📱 Sans écran : une seule page", n: [
+    "Le gros bouton « Activer la musique et les sons » devient une petite icône 🔊 en sans écran",
     "Photos : plus de cartes en bas pendant le jeu, une petite icône 📷 en haut à gauche ouvre le choix (photo de jeu ou photo pour le diaporama) ; elles restent à l'inscription",
     "Sans écran, chaque téléphone n'a plus qu'une seule page et une seule connexion : la roue en haut et ton jeu en bas sont dans le même écran (fini les deux écrans empilés)",
     "La roue est un peu moins grande sur le téléphone pour que « Au tour de… » ne soit plus coupé et qu'il reste plus de place pour les boutons",
