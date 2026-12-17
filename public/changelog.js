@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.4";
+const APP_VERSION = "2.12.5";
 const CHANGELOG = [
+  { v: "2.12.5", d: "17/12/2026", t: "👆 Tape-tape : plus de sortie de Safari", n: [
+    "Pendant le tape-tape, tout l'écran devient la zone de tape (avec ton compteur) : impossible de toucher la barre de Safari ou de faire défiler la page en tapant vite",
+  ] },
   { v: "2.12.4", d: "17/12/2026", t: "⏳ Salle d'attente plus claire", n: [
     "Dès la connexion, le téléphone affiche en grand « Ne fais rien, tu es en attente » (au lieu d'un long texte)",
   ] },

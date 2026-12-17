@@ -78,6 +78,7 @@ function connect(code, helloFn, handler) {
     if (m.t === "state") remember(m);
     onMsg(m);
     if (m.t === "state") comboMode(m);
+    if (m.t === "state" && !(m.mini && m.mini.kind === "tap" && m.mini.ph === "go")) document.getElementById("tapfs")?.remove(); // fin du tape-tape : on libère l'écran
     if (m.t === "state" && m.hold > 0) setTimeout(() => { if (S === m) { m.hold = 0; onMsg(m); } }, m.hold + 120); // la roue a fini de freiner : on dévoile
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
@@ -755,7 +756,7 @@ const AG = { k: "ttt", a: "", b: "" };
 const NEWK = ["hot", "arm", "s5", "simon", "odd", "ttt", "bat"];
 const GAMEHOW = { hot: "Une bombe 💣 passe d'un téléphone à l'autre : quand tu l'as, tape vite pour la renvoyer ! Celui qui la tient quand elle explose perd. Le gagnant +2, le perdant perd 2 points.", arm: "Bras de fer : tape, tape, tape ! Chaque tap pousse la barre vers l'adversaire. Le premier à la pousser tout au bout (ou le plus avancé au bout de 20 s) gagne +2, le perdant perd 2 points.", s5: "Un chrono démarre puis disparaît : arrête-le à 5 secondes pile, sans le voir ! Le plus proche de 5,00 s gagne +2, le perdant perd 2 points.", simon: "Une suite de couleurs s'allume : regarde bien, puis rejoue-la dans le même ordre ! La suite s'allonge à chaque manche : réussis-la avant l'autre ou quand il se trompe. Premier à 2 manches : +2, le perdant perd 2 points.", odd: "Une grille d'émojis presque tous identiques : touche celui qui est différent, le premier ! Un seul essai par manche. Premier à 3 manches : +2, le perdant perd 2 points.", ttt: "Morpion : aligne 3 croix ou 3 ronds, chacun son tour (10 s pour jouer). Premier à 2 parties : +2, le perdant perd 2 points.", bat: "Bataille navale rapide : cache 3 bateaux sur la grille 4×4, puis tirez chacun votre tour. Le premier à couler les 3 bateaux adverses gagne +2, le perdant perd 2 points.", tap: "10 secondes pour taper le plus de fois possible sur ton bouton. Celui qui tape le plus gagne +2, le perdant perd 2 points !", rps: "Pierre, feuille, ciseaux : choisis en secret, on dévoile en même temps. Premier à 2 manches (égalité = on rejoue). Le gagnant +2, le perdant perd 2 points !", pen: "Chacun son tour : l'un tire, l'autre plonge. Tu choisis gauche, centre ou droite. Si le gardien plonge du même côté, c'est arrêté ! 3 tirs chacun, le meilleur gagne +2 et le perdant perd 2 points.", ref: "Reste prêt : l'écran passe au vert au hasard, tape le premier ! Taper trop tôt = manche perdue. Premier à 2 manches. Le gagnant +2, le perdant perd 2 points." };
 const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
-let tapN = 0, tapT = 0;
+let tapTot = 0, tapN = 0, tapT = 0;
 const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
 function gameExtra(d) {
   const x = d.gx || {};
@@ -989,7 +990,20 @@ function mimePhone(m, boss) {
 }
 let calcv = "", calcKey = "";
 function bindDuel() {
-  app.querySelectorAll("[data-tap]").forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(12); tapN++; if (!tapT) tapT = setTimeout(() => { send({ t: "mg", v: tapN }); tapN = 0; tapT = 0; }, 200); }));
+  { // tape-tape : le bouton est placé directement dans la page (plein écran), hors de toute animation qui le décalerait
+    const src = app.querySelector("[data-tap]"), old = document.getElementById("tapfs");
+    if (!src) { tapTot = 0; old?.remove(); }
+    else {
+      src.style.visibility = "hidden";
+      const b = old || Object.assign(document.createElement("button"), { id: "tapfs", className: "reflex go tapb" });
+      b.textContent = src.textContent; b.dataset.n = tapTot || "";
+      if (!old) {
+        document.body.appendChild(b);
+        b.ontouchmove = b.ontouchstart = b.oncontextmenu = (e) => e.preventDefault();
+        b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(12); tapN++; tapTot++; b.dataset.n = tapTot; if (!tapT) tapT = setTimeout(() => { send({ t: "mg", v: tapN }); tapN = 0; tapT = 0; }, 200); };
+      }
+    }
+  }
   app.querySelectorAll("[data-mg]").forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(40); send({ t: "mg", v: +b.dataset.mg }); }));
   app.querySelectorAll("[data-mch]").forEach((b) => (b.onclick = () => { navigator.vibrate?.(30); send({ t: "mcalc", v: b.dataset.mch }); }));
   const ci = app.querySelector("#calcin");
