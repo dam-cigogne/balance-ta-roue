@@ -615,7 +615,7 @@ body:not(.combo) .tv.drawfull.minifull .tvpad{width:min(96vw,170vh)}
 /* téléphone sans écran : la roue prend la place pour tourner, puis rétrécit pendant les duels */
 @media (orientation:portrait){
 body.combo[data-cm="drawme"] #ctop{flex:0 0 0;height:0;min-height:0;overflow:hidden;border:0}
-body.combo[data-cm="drawguess"] #ctop{flex:0 0 56dvh}body.combo[data-cm="drawguess"] #ctop .tv{height:56dvh}
+body.combo[data-cm="drawguess"] #ctop{flex:0 0 calc(min(92vw,46dvh) + 14px)}body.combo[data-cm="drawguess"] #ctop .tv{height:100%;padding:6px 0;justify-content:center}body.combo[data-cm="drawguess"] #ctop .side{flex:none;width:100%}body.combo[data-cm="drawguess"] #ctop .side>*:not(.tvpad){display:none!important}body.combo[data-cm="drawguess"] #ctop .tvpad{width:min(92vw,46dvh)}
 body.combo #ctop,body.combo #cbot{transition:flex-basis .5s ease,height .5s ease}
 body.combo[data-cm="wheel"] #ctop{flex:0 0 64dvh}body.combo[data-cm="wheel"] #ctop .tv{height:64dvh}body.combo[data-cm="wheel"] #ctop #wheel{width:min(33dvh,76vw);height:min(33dvh,76vw)}body.combo[data-cm="wheel"] #ctop .tv{overflow:hidden;justify-content:flex-start}
 body.combo[data-cm="duel"] #ctop{flex:0 0 12dvh}body.combo[data-cm="duel"] #ctop .tv{height:12dvh;flex-direction:row;justify-content:flex-start;padding:.4vh 3vw}
