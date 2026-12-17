@@ -418,6 +418,13 @@ function guest(code) {
     root.innerHTML = `<div id="ctop"></div><div id="cbar"></div><div id="cbot"></div>`;
     app = root.querySelector("#cbot");
     tvFeed = tv(code, root.querySelector("#ctop"), "", true);
+    // petite icône photo en haut à gauche : ta photo de jeu ou une photo pour le diaporama (plus de place pour le jeu)
+    const fab = Object.assign(document.createElement("button"), { id: "photofab", className: "alt", textContent: "📷" });
+    const pop = Object.assign(document.createElement("div"), { id: "photopop", hidden: true });
+    pop.innerHTML = `<div class="cbox"><h2>📷 Photos</h2><p class="sub">🤳 Ta photo pour la roue</p><div class="row"><button class="alt" data-ph="selfie">📷 Selfie</button><button class="alt" data-ph="gal">🖼️ Galerie</button></div><p class="sub">📸 Une photo pour le diaporama de la soirée</p><button class="alt" data-ph="pic">Envoyer une photo</button><button data-ph="x">Fermer</button></div>`;
+    document.body.append(fab, pop);
+    fab.onclick = () => { pop.hidden = false; };
+    pop.onclick = (e) => { const k = e.target.dataset?.ph; if (e.target === pop || k) pop.hidden = true; if (k === "selfie") selfie.click(); else if (k === "gal") gallery.click(); else if (k === "pic") pick.click(); };
   };
   if (embed) document.body.classList.add("embed");
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
