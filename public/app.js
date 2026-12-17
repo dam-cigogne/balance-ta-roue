@@ -32,8 +32,8 @@ const jokerCard = (s) => jkPick
   : `<div class="card"><h2>🃏 JOKER : à toi de choisir !</h2><button data-jk="gift">🎁 Cadeau : +2 points</button><button data-jk="double">✖️2 Quitte ou double (quiz : ×2 ou −2)</button><button data-jk="steal">🎯 Voler 3 points à quelqu'un (quiz)</button><button data-jk="duel">⚔️ Défier quelqu'un (duel de quiz)</button><button class="alt" data-jk="all">🙌 Gage collectif pour tous</button></div>`;
 const grimPhone = (s) => {
   const g = s.grim;
-  if (!s.myTurn) return `<div class="card"><h2>🤪 Grimace !</h2><p class="sub">${esc(g.name)} fait sa plus belle grimace… regarde l'écran !</p></div>`;
-  if (g.step === "done") return `<div class="card done"><div class="bigico">🤪</div><h2>Quelle grimace ! +1 point</h2><p class="sub">Regarde l'écran, tu es une star.</p></div>`;
+  if (!s.myTurn) return `<div class="card"><h2>🤪 Grimace !</h2><p class="sub">${esc(g.name)} fait sa plus belle grimace… ${document.body.classList.contains("combo") ? "regarde en haut" : "regarde l'écran"} !</p></div>`;
+  if (g.step === "done") return `<div class="card done"><div class="bigico">🤪</div><h2>Quelle grimace ! +1 point</h2><p class="sub">${document.body.classList.contains("combo") ? "Ta grimace est en grand en haut, tu es une star." : "Regarde l'écran, tu es une star."}</p></div>`;
   return `<div class="card"><h2>🤪 Fais la plus belle grimace de ta vie !</h2><p class="sub">Prends-toi en photo : elle s'affiche en grand sur l'écran, et tu gagnes 1 point dans tous les cas.</p><label class="file big">📸 Prendre ma grimace<input id="grimpic" type="file" accept="image/*" capture="user" hidden></label></div>`;
 };
 const quizTitle = (d, tn) => d.x2 ? `✖️2 Quitte ou double pour ${esc(tn || "")}` : d.steal ? `🎯 ${esc(tn || "")} tente de voler des points à ${esc(d.steal)}` : d.solo ? `❓ Quiz pour ${esc(tn || "")} seulement` : "❓ Quiz pour tous";
@@ -147,7 +147,8 @@ function comboMode(s) {
   const d = s.mini, hold = s.hold > 0;
   const wheel = ["idle", "lobby", "end", "spinning"].includes(s.stage) || hold; // la roue est grande seulement quand elle sert (tourne, attend) ; pendant un jeu elle devient petite
   const dr = s.stage === "mime" && s.mime?.draw && s.mime.step === "play" && !hold;
-  document.body.dataset.cm = dr ? (s.mime.me ? "drawme" : "drawguess") : wheel ? "wheel" : "duel";
+  const gr = s.stage === "grimace" && !hold;
+  document.body.dataset.cm = gr ? "grim" : dr ? (s.mime.me ? "drawme" : "drawguess") : wheel ? "wheel" : "duel";
   const bar = document.getElementById("cbar"); if (!bar) return;
   const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
   const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");

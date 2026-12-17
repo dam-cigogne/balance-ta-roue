@@ -2,6 +2,7 @@
 const APP_VERSION = "2.12.6";
 const CHANGELOG = [
   { v: "2.12.6", d: "17/12/2026", t: "🎨 Dessin sans écran : un seul dessin", n: [
+    "Grimace sans écran : la photo de grimace s'affiche en grand en haut sur le téléphone de tout le monde",
     "Pendant un quiz, un mime, un vote ou un jeu, la roue devient une petite roue en haut avec le nom du jeu, le joueur et le temps restant (bataille navale : « À TOI ! » ou « X joue ») : elle ne recouvre plus le jeu",
     "Celui qui dessine a tout l'écran pour dessiner ; ceux qui devinent voient le dessin en haut et leur champ de réponse en bas (plus de double dessin)",
   ] },
