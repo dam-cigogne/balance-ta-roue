@@ -227,7 +227,8 @@ body.combo #ctop .tv header h1.sign{font-size:min(2.2vh,4.6vw);border-width:.3vh
 body.combo #ctop .side{font-size:min(2.1vh,4vw);gap:.6vh}
 body.combo #ctop .side>h2,body.combo #ctop .side .quote{font-size:min(2.8vh,5.2vw)}
 body.combo #ctop .side .card{padding:.8vh 2vw}
-body.combo #cbot{flex:1;min-height:0;width:100%;border:0;border-top:2px solid var(--line)}
+body.combo #cbot{flex:1 1 0;min-height:0;width:100%;border-top:2px solid var(--line);overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.combo #cbot .phone{padding-top:8px;gap:10px}body.combo .live,body.combo #seetv,body.combo h1.small{display:none}
 body.combo .exit{display:none}
 body.embed .live,body.embed #seetv,body.embed h1.small{display:none}
 body.embed .phone{padding-top:8px}
@@ -390,7 +391,7 @@ body.lobbyon .lobbylogo{width:auto;height:92%;max-width:100%;aspect-ratio:1;bord
   body.combo #ctop{flex:0 0 46vw;height:100dvh}
   body.combo #ctop .tv{height:100dvh}
   body.combo #ctop #wheel{width:min(42vw,86dvh);height:min(42vw,86dvh)}
-  body.combo #cbot{height:100dvh;border-top:0;border-left:2px solid var(--line)}
+  body.combo #cbot{height:100dvh;border-top:0;border-left:2px solid var(--line);flex:1 1 0}
   #playov{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(0,1fr)}
   #pstrip{grid-column:1/-1}
   #pwheel{grid-column:1;grid-row:2;flex:none;width:46vw;height:100%;border-bottom:0;border-right:2px solid var(--line)}
@@ -625,14 +626,14 @@ body.combo[data-cm="duel"] #cbar{display:flex;flex-direction:column;justify-cont
 }
 
 /* sans écran : ce que la roue du haut montre déjà ne se répète pas en bas */
-body.embed.ns .turnline,body.embed.ns .who{display:none}
-body.embed.ns .piccard,body.embed.ns .facecard{padding:6px 10px;margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
-body.embed.ns .piccard h2,body.embed.ns .facecard h2{font-size:.85rem;margin:0;flex:1 1 auto;text-align:left}
-body.embed.ns .piccard .sub,body.embed.ns .facecard .sub{display:none}
-body.embed.ns .piccard button,body.embed.ns .facecard button{padding:6px 10px;font-size:.8rem;margin:0;width:auto;min-height:0}
-body.embed.ns .facecard .row{margin:0;flex:0 0 auto;gap:6px}
-body.embed.ns .react{gap:4px}body.embed.ns .react button{font-size:1.15rem;padding:4px 0}
-body.embed.ns .infocard{display:none}
-body.embed.ns .facecard h2{flex:1 1 30%}
-body.embed.ns .facecard .row{flex:0 0 auto;flex-wrap:nowrap}
-body.embed.ns .facecard .row button{display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;padding:6px 10px;flex:0 0 auto;width:auto}
+body.combo .turnline,body.combo .who{display:none}
+body.combo .piccard,body.combo .facecard{padding:6px 10px;margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+body.combo .piccard h2,body.combo .facecard h2{font-size:.85rem;margin:0;flex:1 1 auto;text-align:left}
+body.combo .piccard .sub,body.combo .facecard .sub{display:none}
+body.combo .piccard button,body.combo .facecard button{padding:6px 10px;font-size:.8rem;margin:0;width:auto;min-height:0}
+body.combo .facecard .row{margin:0;flex:0 0 auto;gap:6px}
+body.combo .react{gap:4px}body.combo .react button{font-size:1.15rem;padding:4px 0}
+body.combo .infocard{display:none}
+body.combo .facecard h2{flex:1 1 30%}
+body.combo .facecard .row{flex:0 0 auto;flex-wrap:nowrap}
+body.combo .facecard .row button{display:inline-flex;flex-direction:row;align-items:center;gap:4px;white-space:nowrap;padding:6px 10px;flex:0 0 auto;width:auto}

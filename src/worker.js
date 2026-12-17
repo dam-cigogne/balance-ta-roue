@@ -398,7 +398,7 @@ export class Room extends DurableObject {
     if (m.t === "hello") return this.hello(ws, m);
     if (m.t === "sync") { // resynchronisation : l'appareil redemande l'état complet (il avait pris du retard ou raté un message)
       this.last.delete(ws);
-      if (me.role && !(me.role === "p" && !g.players[me.pid])) try { const v = JSON.stringify(this.view(me.role, me.pid)); this.last.set(ws, v); ws.send(v); } catch {}
+      if (me.role && !(me.role === "p" && !g.players[me.pid])) try { const v = JSON.stringify(this.view(me.role, me.pid, me.tv)); this.last.set(ws, v); ws.send(v); } catch {}
       return;
     }
     if (me.role === "p" && m.t === "react") { // applaudissements des invités, envoyés seulement à la télé
@@ -455,7 +455,7 @@ export class Room extends DurableObject {
         const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
         const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`));
         if (twin && !m.reclaim) return ws.send(JSON.stringify({ t: "exists", who: g.players[twin].name }));
-        if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
+        if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
         if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
         pid = rid().slice(0, 8);
         let team = 0;
@@ -465,7 +465,7 @@ export class Room extends DurableObject {
         }
         g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`, pts: 0, team };
       }
-      att = { role: "p", pid };
+      att = { role: "p", pid, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) };
     }
     ws.serializeAttachment(att);
     this.last.delete(ws);
@@ -1678,7 +1678,12 @@ export class Room extends DurableObject {
     return false;
   }
 
-  view(role, pid) {
+  view(role, pid, tvWant) { // téléphone « sans écran » : la vue de la télé est jointe à la vue du joueur, une seule connexion suffit
+    const v = this.view0(role, pid);
+    if (role === "p" && (tvWant || (this.g.noscreen && tvWant !== false))) v.tv = this.view0("tv");
+    return v;
+  }
+  view0(role, pid) {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
@@ -1832,7 +1837,7 @@ export class Room extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (!a?.role || (a.role === "p" && !this.g.players[a.pid])) continue;
-      const msg = JSON.stringify(this.view(a.role, a.pid));
+      const msg = JSON.stringify(this.view(a.role, a.pid, a.tv));
       if (this.last.get(ws) === msg) continue;
       this.last.set(ws, msg);
       try { ws.send(msg); } catch {}

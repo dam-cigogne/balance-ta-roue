@@ -407,16 +407,18 @@ function home() {
   });
 }
 
-/* ---------- Écran joueur : la roue en haut, les boutons en bas (parties sans télé) ---------- */
-function player(code) {
-  document.body.classList.add("combo");
-  app.innerHTML = `<div id="ctop"></div><div id="cbar"></div><iframe id="cbot" title="Mes boutons" src="/?r=${code}&embed=1${Q.get("ov") ? "&ov=1" : ""}"></iframe>`;
-  tv(code, app.querySelector("#ctop"));
-}
-
 /* ---------- Invité ---------- */
 function guest(code) {
   const embed = Q.get("embed");
+  let app = document.getElementById("app"); // devient la moitié basse quand la roue s'affiche en haut (sans télé)
+  let tvFeed = null, tvPrev = null;
+  const setupCombo = () => { // roue en haut, jeu en bas : une seule page, une seule connexion
+    const root = document.getElementById("app");
+    document.body.classList.add("combo");
+    root.innerHTML = `<div id="ctop"></div><div id="cbar"></div><div id="cbot"></div>`;
+    app = root.querySelector("#cbot");
+    tvFeed = tv(code, root.querySelector("#ctop"), "", true);
+  };
   if (embed) document.body.classList.add("embed");
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
   let kind = "anec", draft = "", flash = "", asked = false, joined = !!store.get("btr-in-" + code);
@@ -454,7 +456,6 @@ function guest(code) {
     }
     if (s.noscreen && s.stage === "lobby") body = `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` + body;
     if (s.stage !== "end" && !s.duel && !s.mime && !s.quiz) body += `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
-    if (!embed && s.noscreen && s.stage !== "lobby" && s.me) return void location.replace(`/?p=${code}`);
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = GROUP(s) && s.stage !== "end" && !s.duel && !s.mime && !s.quiz && (!embed || !s.myFace) ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
@@ -508,7 +509,7 @@ function guest(code) {
       send({ t: "hello", role: "p", token, ...who, team: pickedTeam });
     });
   };
-  connect(code, () => ({ t: "hello", role: "p", token, ...(joined ? who : {}) }), (m) => {
+  connect(code, () => ({ t: "hello", role: "p", token, ...(embed ? { embed: 1 } : Q.get("p") ? { wantTv: 1 } : {}), ...(joined ? who : {}) }), (m) => {
     if (m.t === "needName") { nn = [m.name, m.mode, m.teams]; return form(...nn); }
     if (m.t === "exists") {
       app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><div class="card"><h2>${esc(m.who)} est déjà inscrit(e)</h2><p class="sub">C'est toi ? Tu retrouves ta place, tes envois et tes points sur ce téléphone.</p><button id="me">✅ Oui, c'est moi</button><button class="alt" id="notme">Non, une autre personne</button></div></div>`;
@@ -517,6 +518,11 @@ function guest(code) {
       return;
     }
     if (m.t === "added") { draft = ""; flash = "✅ C'est dans la roue ! Le jour J : rescanne le QR et remets le même prénom et nom pour retrouver ta fiche."; return render(); }
+    if (m.t === "state" && m.tv && !embed && m.stage !== "lobby" && joined) { // la vue « télé » est dans le même message
+      if (!tvFeed) setupCombo();
+      if (m.hold === 0 && m.tv.hold > 0) m.tv.hold = 0;
+      tvFeed(m.tv);
+    }
     if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; if (m.duel?.step === "buzz" || m.quiz?.step === "buzz" || (m.mini?.type === "chaise" && m.mini.step === "buzz")) navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
   });
 }
@@ -1671,7 +1677,9 @@ function drawWheel(now) {
   x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fillStyle = "#fff6cf"; x.fill(); x.restore();
 }
 
-function tv(code, host = document.getElementById("app"), akey = "") {
+const setGlobalS = (v) => { S = v; };
+function tv(code, host = document.getElementById("app"), akey = "", shared = false) {
+  let S = null; // l'état de la télé est local : sur un téléphone sans écran, le joueur a son propre état à côté
   const app = host; // peut s'afficher dans la moitié haute de l'écran joueur
   const viewer = Q.get("v") || ((host !== document.getElementById("app") || akey) && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
   const key = store.get("btr-tv-" + code);
@@ -1926,10 +1934,10 @@ function tv(code, host = document.getElementById("app"), akey = "") {
     document.body.append(el); setTimeout(() => el.remove(), 3300);
   };
 
-  connect(code, () => ({ t: "hello", role: "tv", key: viewer ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey }), (m) => {
+  const feed = (m) => {
     if (m.t === "react") return void float(m.e);
     if (m.t !== "state") return;
-    const old = S; S = m;
+    const old = S; S = m; if (!shared) setGlobalS(m);
     photosTv(m);
     pauseTv(m);
     if (mute()) loading = loading || Promise.resolve();
@@ -2049,7 +2057,9 @@ function tv(code, host = document.getElementById("app"), akey = "") {
       if (m.duel.step === "done" && old.duel.step !== "done") { jingle(!!m.duel.win); if (m.duel.win) applause(2); else sadTrombone(); say(m.duel.win ? `${m.duel.win === "x" ? m.duel.aName : m.duel.oppName} remporte le duel !` : "Personne n'a trouvé !"); }
     }
     panel();
-  });
+  };
+  if (shared) return feed; // une seule connexion : la page joueur lui passe la vue « télé »
+  connect(code, () => ({ t: "hello", role: "tv", key: viewer ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey }), feed);
 }
 
 /* ---------- QR à imprimer (invités uniquement) ---------- */
@@ -2124,7 +2134,7 @@ function versionStart() { // à l'ouverture : nouveautés une fois par version, 
 
 const code = (Q.get("tv") || Q.get("r") || Q.get("p") || Q.get("w") || "").toUpperCase();
 if (Q.get("tv")) tv(code);
-else if (Q.get("p")) player(code);
+else if (Q.get("p")) guest(code);
 else if (Q.get("w")) { document.body.classList.add("wonly"); tv(code, app, Q.get("a")); }
 else if (Q.get("r") && Q.get("a")) { remote(code, "a", Q.get("a")); versionStart(); }
 else if (Q.get("r") && Q.get("x")) remote(code, "x", Q.get("x"));

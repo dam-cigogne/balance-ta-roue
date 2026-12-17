@@ -1,7 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
 const APP_VERSION = "2.12.2";
 const CHANGELOG = [
-  { v: "2.12.2", d: "17/12/2026", t: "📱 Sans écran : plus compact", n: [
+  { v: "2.12.2", d: "17/12/2026", t: "📱 Sans écran : une seule page", n: [
+    "Sans écran, chaque téléphone n'a plus qu'une seule page et une seule connexion : la roue en haut et ton jeu en bas sont dans le même écran (fini les deux écrans empilés)",
     "La roue est un peu moins grande sur le téléphone pour que « Au tour de… » ne soit plus coupé et qu'il reste plus de place pour les boutons",
     "Le message « Tu es dans la partie ! » est masqué en sans écran ; photo de roue sur une seule ligne",
     "Photo, selfie et réactions rétrécis (une seule ligne) pour laisser la place au jeu",
