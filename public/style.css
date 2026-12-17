@@ -659,3 +659,6 @@ body.combo #cbar em{font-style:normal;color:#ffd24a;font-weight:800}
 /* TV : rien ne doit dépasser à droite (iPad 4:3) */
 .tv{overflow:hidden}.tv>header{min-width:0;max-width:100%}.tv header .scorebox{min-width:0;flex:0 1 auto}.tv header h1.sign{flex:0 1 auto;min-width:0;max-width:60%}.tv header .board{min-width:0;max-width:100%}.tv header .board .tm{min-width:0;max-width:100%}
 @media (orientation:landscape) and (max-aspect-ratio:3/2){.tv>header{flex-wrap:wrap;justify-content:center}.tv header h1.sign{font-size:min(calc(4.2*var(--vh)),4vw);max-width:100%}.tv header .scorebox{flex-basis:100%;max-width:100%;text-align:center}.tv header .board .tm{white-space:nowrap;padding:calc(.6*var(--vh)) 1vw;font-size:calc(2.2*var(--vh))}}
+
+.speaker .tv,.speaker .exit,.speaker .track,.speaker .lobbylogo{display:none!important}.speaker{background:#02080f}#spkbadge{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5}#spkbadge h2{color:#ffe9a0}
+.speaker>*:not(#spkbadge):not(#app){display:none!important}.speaker #app>*:not(.curtain){display:none!important}

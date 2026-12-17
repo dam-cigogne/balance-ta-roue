@@ -1,7 +1,8 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
 const APP_VERSION = "2.12.9";
 const CHANGELOG = [
-  { v: "2.12.9", d: "17/12/2026", t: "🗣 Choix de la voix du présentateur", n: [
+  { v: "2.12.9", d: "17/12/2026", t: "🗣 Voix au choix + mode Haut-parleur", n: [
+    "Mode Haut-parleur : l'animateur envoie un lien à ouvrir sur l'appareil branché à l'enceinte (jack ou Bluetooth) ; musique, voix et bruitages sortent de lui, l'écran TV se met en muet. Bouton pour remettre le son sur l'écran",
     "Animateur (panneau musique) : liste des voix françaises de l'appareil qui joue le son, avec « Écouter cette voix » ; le choix s'applique à toute la partie",
     "Cartes « Son » plus claires : le son sort de l'appareil qui affiche l'écran TV (ou de ton téléphone en mode sans écran), jamais des téléphones des invités"
   ] },

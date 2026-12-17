@@ -420,7 +420,7 @@ export class Room extends DurableObject {
     const stage = g.stage;
     if (me.role === "a" && m.t === "pdel") { changed = !!g.album?.[m.id]; if (changed) await this.dropPhoto(m.id); }
     else if (me.role === "tv" && m.t === "audio") { if (!me.ro && g.tvAudio !== !!m.on) { g.tvAudio = !!m.on; changed = true; } } // l'écran dit si son son est débloqué
-    else if (me.role === "tv" && m.t === "voices") { if (!me.ro && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 15); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
+    else if (me.role === "tv" && m.t === "voices") { if ((!me.ro || me.spk) && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 15); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
@@ -436,7 +436,8 @@ export class Room extends DurableObject {
     if (m.role === "tv") {
       const viewer = (m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40))) || (m.akey && m.akey === g.aKey);
       if (m.key !== g.tvKey && !viewer) return deny("Écran non autorisé");
-      att = { role: "tv", ro: m.key !== g.tvKey }; // écran sur téléphone d'invité : lecture seule
+      att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
+      if (att.spk) g.spkOff = false;
     } else if (m.role === "a") {
       if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
       g.aToken = clean(m.token, 40);
@@ -1326,6 +1327,8 @@ export class Room extends DurableObject {
         g.mute = !g.mute; return true;
       case "music":
         g.music = !g.music; return true;
+      case "spkoff": // retour du son sur l'écran
+        g.spkOff = true; return true;
       case "voicepick": // voix du présentateur choisie par l'animateur (nom exact d'une voix de l'appareil qui parle)
         g.vname = typeof m.name === "string" ? m.name.slice(0, 80) : ""; return true;
       case "voicetest":
@@ -1698,7 +1701,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.vl = g.vlist || []; base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.spk; } catch { return false; } }); base.vl = g.vlist || []; base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
