@@ -614,7 +614,7 @@ body:not(.combo) .tv.drawfull.minifull .tvpad{width:min(96vw,170vh)}
 /* téléphone sans écran : la roue prend la place pour tourner, puis rétrécit pendant les duels */
 @media (orientation:portrait){
 body.combo #ctop,body.combo #cbot{transition:flex-basis .5s ease,height .5s ease}
-body.combo[data-cm="wheel"] #ctop{flex:0 0 64dvh}body.combo[data-cm="wheel"] #ctop .tv{height:64dvh}body.combo[data-cm="wheel"] #ctop #wheel{width:min(40dvh,84vw);height:min(40dvh,84vw)}
+body.combo[data-cm="wheel"] #ctop{flex:0 0 64dvh}body.combo[data-cm="wheel"] #ctop .tv{height:64dvh}body.combo[data-cm="wheel"] #ctop #wheel{width:min(33dvh,76vw);height:min(33dvh,76vw)}body.combo[data-cm="wheel"] #ctop .tv{overflow:hidden;justify-content:flex-start}
 body.combo[data-cm="duel"] #ctop{flex:0 0 12dvh}body.combo[data-cm="duel"] #ctop .tv{height:12dvh;flex-direction:row;justify-content:flex-start;padding:.4vh 3vw}
 body.combo[data-cm="duel"] #ctop .tv>header,body.combo[data-cm="duel"] #ctop .side,body.combo[data-cm="duel"] #ctop .lobbylogo,body.combo[data-cm="duel"] #ctop .exit{display:none}
 body.combo[data-cm="duel"] #ctop .stage{display:flex!important;width:auto;flex:none}
