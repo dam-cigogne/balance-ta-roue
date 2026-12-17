@@ -623,3 +623,6 @@ body.combo[data-cm="duel"] #ctop #wheel{width:10.5dvh;height:10.5dvh}
 body.combo[data-cm="duel"] #cbar{display:flex;flex-direction:column;justify-content:center;position:fixed;top:0;left:calc(11dvh + 5vw);right:3vw;height:12dvh;font-family:"Titre",system-ui,sans-serif;z-index:5;pointer-events:none}
 #cbar b{font-size:min(3.2dvh,6vw);color:#f2c14e}#cbar span{font-size:min(2.6dvh,5vw);opacity:.9}
 }
+
+/* sans écran : ce que la roue du haut montre déjà ne se répète pas en bas */
+body.embed.ns .turnline,body.embed.ns .who{display:none}

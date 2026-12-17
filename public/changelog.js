@@ -3,6 +3,7 @@ const APP_VERSION = "2.12.1";
 const CHANGELOG = [
   { v: "2.12.1", d: "17/12/2026", t: "📱 Sans écran : roue un peu plus petite", n: [
     "La roue est un peu moins grande sur le téléphone pour que « Au tour de… » ne soit plus coupé et qu'il reste plus de place pour les boutons",
+    "Plus de doublons : « Au tour de… » et ton nom/points ne s'affichent plus deux fois (en haut avec la roue et en bas)",
   ] },
   { v: "2.12.0", d: "17/12/2026", t: "📱 Sans écran : nouvel affichage + resynchronisation", n: [
     "La roue est grande pendant qu'elle tourne, puis devient une petite roue avec le nom du jeu et du joueur en haut pendant les duels : tout l'écran sert au jeu",
