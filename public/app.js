@@ -1,3 +1,6 @@
+// Safari (iPad/iPhone) : 1vh inclut la barre d'adresse cachée → on mesure la vraie hauteur visible
+const setVh = () => document.documentElement.style.setProperty("--vh", (window.visualViewport?.height || innerHeight) / 100 + "px");
+setVh(); addEventListener("resize", setVh); addEventListener("orientationchange", () => setTimeout(setVh, 200)); window.visualViewport?.addEventListener("resize", setVh);
 "use strict";
 const app = document.getElementById("app");
 const Q = new URLSearchParams(location.search);

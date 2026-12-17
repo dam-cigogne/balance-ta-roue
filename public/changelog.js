@@ -1,6 +1,10 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.6";
+const APP_VERSION = "2.12.7";
 const CHANGELOG = [
+  { v: "2.12.7", d: "17/12/2026", t: "📺 iPad / Safari : écran TV bien cadré", n: [
+    "Sur iPad (et iPhone), la hauteur tenait compte de la barre d'adresse cachée : roue coupée en bas, scores coupés à droite. La hauteur réelle visible est maintenant mesurée",
+    "Le bouton « Appuie ici pour activer le son » ne cache plus la roue sur l'écran TV (il passe en bas à droite)"
+  ] },
   { v: "2.12.6", d: "17/12/2026", t: "🎨 Dessin sans écran : un seul dessin", n: [
     "Grimace sans écran : la photo de grimace s'affiche en grand en haut sur le téléphone de tout le monde",
     "Pendant un quiz, un mime, un vote ou un jeu, la roue devient une petite roue en haut avec le nom du jeu, le joueur et le temps restant (bataille navale : « À TOI ! » ou « X joue ») : elle ne recouvre plus le jeu",
