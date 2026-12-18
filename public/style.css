@@ -761,3 +761,5 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 .tv .scorebox .board{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;width:100%}
 .tv .scorebox .board .tm{width:calc(54% + var(--w,0%) * .46);min-width:0;transition:width 1s ease,background .8s,transform .3s;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--a)) 62%,transparent),color-mix(in srgb,var(--c,var(--a)) 30%,var(--card)))}
 .tv .scorebox .board .tm.more{width:auto}
+/* v2.13.21 : la photo de grimace (carrée 400 px) est agrandie pour remplir l'écran */
+.tv.drawfull .grimimg{height:calc(76*var(--vh));width:auto;max-width:94vw;max-height:none;object-fit:contain}
