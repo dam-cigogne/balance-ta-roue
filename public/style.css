@@ -747,3 +747,12 @@ body.lobbyon .stage .lobgrid{left:4vw;right:4vw}
 body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 /* v2.13.11 : nom de la soirée centré au-dessus du tableau des scores, sur tous les écrans */
 @media (orientation:landscape){.tv>header{flex-wrap:wrap;justify-content:center;align-items:center;text-align:center}.tv header h1.sign{margin-left:auto;margin-right:auto}.tv header .scorebox{flex-basis:100%;max-width:100%;justify-content:center;text-align:center}}
+
+/* v2.13.14 : réponses des joueurs affichées à la télé à la fin du dicton */
+.dsays{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(40vw,calc(48*var(--vh))),1fr));gap:calc(1*var(--vh)) 2vw;width:100%;margin-top:calc(1.2*var(--vh));text-align:left}
+.dsay{display:flex;flex-direction:column;gap:.1em;background:rgba(255,255,255,.07);border-radius:calc(1.6*var(--vh));padding:calc(.8*var(--vh)) 1.2vw;font-size:min(calc(3*var(--vh)),3.6vw);line-height:1.15;overflow-wrap:anywhere}
+.dsay b{font-size:.62em;opacity:.75;letter-spacing:.03em}.dsay.ko span{opacity:.85}
+
+/* v2.13.14 : la photo de grimace en plein écran, jusqu'à ce que l'animateur passe à la suite */
+.tv.drawfull .grimimg{max-width:94vw;max-height:calc(78*var(--vh));width:auto;height:auto;object-fit:contain;margin:0 auto}
+.tv.drawfull .side>.tag{margin-bottom:0}

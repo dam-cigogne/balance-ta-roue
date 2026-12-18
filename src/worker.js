@@ -546,7 +546,7 @@ export class Room extends DurableObject {
     if (g.stage === "mini" && g.mini && g.players[pid]) { // mini-jeux
       const d = g.mini, now = Date.now();
       if (m.t === "mdi" && d.type === "dicton" && d.step === "play" && !d.ans[pid]) {
-        d.tries ||= {}; const t = String(m.s || "").slice(0, 80);
+        d.tries ||= {}; d.said ||= {}; const t = String(m.s || "").replace(/\s+/g, " ").trim().slice(0, 60); if (t) d.said[pid] = t; // on garde la dernière réponse de chacun : affichée à la télé à la fin
         if (norm(t).replace(/ /g, "") === d.good) { d.ans[pid] = { ms: now - d.at }; d.tries[pid] = null; if (Object.keys(g.players).every((id) => d.ans[id])) this.dictonFinish(); }
         else d.tries[pid] = (d.tries[pid] || 0) + 1;
         return true;
@@ -1784,7 +1784,8 @@ export class Room extends DurableObject {
       mini = { type: d.type, step: d.step, at: d.at, auto: !!d.auto, kinds: d.chal || d.auto ? this.duels() : null, left: d.until && d.kind !== "hot" && ["play", "bet", "answer", "buzz", "vote"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
       if (d.type === "dicton") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.show, nb: d.hidden.length, answered: Object.keys(d.ans).length, total: n, full: fin ? d.full : null,
-          res: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), ok: !!d.ans[id], pts: d.res?.[id] || 0, ms: d.ans[id]?.ms || 0 })).filter((r) => r.ok) : null });
+          res: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), ok: !!d.ans[id], pts: d.res?.[id] || 0, ms: d.ans[id]?.ms || 0 })).filter((r) => r.ok) : null,
+          says: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), a: d.said?.[id] || "", ok: !!d.ans[id] })).filter((r) => r.a) : null });
         if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meTries = d.tries?.[pid] || 0; }
       } else if (d.type === "vf") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.item[0], truth: fin ? d.item[1] : null, answered: Object.keys(d.ans).length, total: n,
