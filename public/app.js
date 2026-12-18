@@ -487,6 +487,7 @@ function guest(code) {
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
     body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
+    if (GROUP(s) && !s.myFace && !embed && s.stage !== "end" && !s.rulesOpen) body = `<div class="card facecard facegate"><h2>🤳 Ton selfie pour jouer</h2><p class="sub">Il est obligatoire : ta tête apparaît au centre de la roue quand c'est ton tour. Fais une belle tête !</p><button class="big" id="selfie">📷 Prendre mon selfie</button><button class="alt" id="gal">🖼️ Ou choisir dans la galerie</button></div>` + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : ""); // selfie obligatoire : rien d'autre tant qu'il n'est pas envoyé
     body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     document.body.classList.toggle("ns", !!s.noscreen);
