@@ -892,7 +892,7 @@ export class Room extends DurableObject {
     return true;
   }
   armEnd() { const d = this.g.mini; d.sc = { [d.a]: d.pos > 0 ? 1 : 0, [d.b]: d.pos < 0 ? 1 : 0 }; return this.gameFinish(); }
-  s5Begin() { const d = this.g.mini; d.ph = "wait"; d.st = {}; d.until = Date.now() + 3000; this.ctx.storage.setAlarm(d.until); return true; }
+  s5Begin() { const d = this.g.mini; d.tg = [4, 5, 6, 7, 8, 9, 10, 12, 15][rnd(9)]; d.ph = "wait"; d.st = {}; d.until = Date.now() + 3000; this.ctx.storage.setAlarm(d.until); return true; }
   s5Tap(pid) {
     const d = this.g.mini, now = Date.now();
     if (d.ph !== "go" || pid in d.st) return false;
@@ -900,7 +900,7 @@ export class Room extends DurableObject {
     return d.a in d.st && d.b in d.st ? this.s5End() : true;
   }
   s5End() {
-    const d = this.g.mini, df = (id) => (id in d.st ? Math.abs(d.st[id] - 5000) : Infinity), x = df(d.a), y = df(d.b);
+    const d = this.g.mini, df = (id) => (id in d.st ? Math.abs(d.st[id] - (d.tg || 5) * 1000) : Infinity), x = df(d.a), y = df(d.b);
     d.sc = { [d.a]: x < y ? 1 : 0, [d.b]: y < x ? 1 : 0 }; return this.gameFinish();
   }
   simonRound() {
@@ -967,7 +967,7 @@ export class Room extends DurableObject {
     else if (k === "rps") act = bots.filter((id) => (id === mn.a ? mn.pa == null : mn.pb == null));
     else if (k === "pen") act = bots.filter((id) => (id === mn.shooter ? mn.shot == null : mn.dive == null));
     else if (k === "hot") { act = ph === "play" && bots.includes(mn.holder) ? [mn.holder] : []; delay = 400 + rnd(900); val = () => 0; }
-    else if (k === "s5") { act = ph === "go" ? bots.filter((id) => !(id in mn.st)) : []; delay = 4500 + rnd(1000); val = () => 0; }
+    else if (k === "s5") { act = ph === "go" ? bots.filter((id) => !(id in mn.st)) : []; delay = (mn.tg || 5) * 1000 - 500 + rnd(1000); val = () => 0; }
     else if (k === "simon") { act = ph === "in" ? bots.filter((id) => !mn.done[id] && !mn.fail[id]) : []; delay = 500 + rnd(500); val = (id) => { const c = mn.seq[mn.prog[id] || 0]; return rnd(100) < 88 ? c : (c + 1) % 4; }; }
     else if (k === "odd") { act = ph === "play" ? bots.filter((id) => !mn.wrong[id]) : []; val = () => (rnd(100) < 70 ? mn.og.p : (mn.og.p + 1 + rnd(29)) % 30); }
     else if (k === "ttt") { act = ph === "play" && bots.includes(mn.tt) ? [mn.tt] : []; delay = 700 + rnd(1300); val = () => this.tttBot(mn); }
@@ -990,7 +990,7 @@ export class Room extends DurableObject {
     if (d.ph === "res") return d.fin ? this.gameFinish() : this[{ ref: "refRound", rps: "rpsRound", simon: "simonRound", odd: "oddRound", ttt: "tttRound" }[d.kind] || "penRound"]();
     if (d.kind === "hot") { const l = d.holder; d.boomed = l; d.sc = { [this.otherOf(l)]: 1, [l]: 0 }; return this.gameFinish(); }
     if (d.kind === "arm") { if (d.ph === "wait") { d.ph = "go"; d.until = Date.now() + 20000; this.ctx.storage.setAlarm(d.until); return true; } return this.armEnd(); }
-    if (d.kind === "s5") { if (d.ph === "wait") { d.ph = "go"; d.t0 = Date.now(); d.until = d.t0 + 9000; this.ctx.storage.setAlarm(d.until); return true; } return this.s5End(); }
+    if (d.kind === "s5") { if (d.ph === "wait") { d.ph = "go"; d.t0 = Date.now(); d.until = d.t0 + ((d.tg || 5) + 4) * 1000; this.ctx.storage.setAlarm(d.until); return true; } return this.s5End(); }
     if (d.kind === "simon") { if (d.ph === "show") { d.ph = "in"; d.until = Date.now() + 8000 + d.len * 1500; this.ctx.storage.setAlarm(d.until); return true; } return this.simonResolve(); }
     if (d.kind === "odd") return this.gameRes(null, {});
     if (d.kind === "ttt") { const f = d.bd.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0); return this.tttTap(d.tt, f[rnd(f.length)]); }
@@ -1810,7 +1810,7 @@ export class Room extends DurableObject {
         if (k === "hot") Object.assign(x, { holder: nm(d.holder), meHold: pid === d.holder, passes: d.passes || 0, fl: d.ph === "play" && d.until ? Math.max(0, d.until - Date.now()) : 0, ft: d.tot || 1, boom: fin && d.boomed ? nm(d.boomed) : null });
         else if (k === "arm") x.pos = d.pos || 0;
         else if (k === "pen") Object.assign(x, { ps: d.shot != null, pk: d.dive != null, kp: nm(d.keeper) });
-        else if (k === "s5") Object.assign(x, { sa: d.a in (d.st || {}), sb: d.b in (d.st || {}), meStopped: pid in (d.st || {}), ta: fin || d.ph === "res" ? d.st?.[d.a] ?? null : null, tb: fin || d.ph === "res" ? d.st?.[d.b] ?? null : null });
+        else if (k === "s5") Object.assign(x, { tg: d.tg || 5, sa: d.a in (d.st || {}), sb: d.b in (d.st || {}), meStopped: pid in (d.st || {}), ta: fin || d.ph === "res" ? d.st?.[d.a] ?? null : null, tb: fin || d.ph === "res" ? d.st?.[d.b] ?? null : null });
         else if (k === "simon") Object.assign(x, { len: d.len, seq: d.ph === "show" ? d.seq : null, pa: d.prog?.[d.a] || 0, pb: d.prog?.[d.b] || 0, da: !!d.done?.[d.a], db: !!d.done?.[d.b], fa: !!d.fail?.[d.a], fb: !!d.fail?.[d.b], meFin: !!(d.done?.[pid] || d.fail?.[pid]) });
         else if (k === "odd") Object.assign(x, { og: d.og || null, meWrong: !!d.wrong?.[pid] });
         else if (k === "ttt") Object.assign(x, { bd: d.bd || null, tt: d.tt ? nm(d.tt) : null, meTurn: pid === d.tt, line: d.last?.line || null });
