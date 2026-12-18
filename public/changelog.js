@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.16";
+const APP_VERSION = "2.13.17";
 const CHANGELOG = [
+  { v: "2.13.17", d: "18/12/2026", t: "🤳 Selfie obligatoire pour entrer", n: ["Solo / Équipes : le bouton « J'entre dans la partie » reste grisé tant que le selfie n'est pas pris (ou choisi dans la galerie) ; la photo part toute seule dès l'entrée"] },
   { v: "2.13.16", d: "18/12/2026", t: "☑️ Le pop-up de départ garde tes choix", n: ["« On joue à quoi ? » : les épreuves déjà cochées dans « Au programme » sont cochées d'office au démarrage"] },
   { v: "2.13.15", d: "18/12/2026", t: "🤳 Selfie obligatoire", n: ["Solo / Équipes : le selfie est obligatoire pour jouer. Tant qu'il n'est pas envoyé, le téléphone du joueur n'affiche que le bouton selfie (ou galerie)"] },
   { v: "2.13.14", d: "18/12/2026", t: "📜 Dicton : les réponses de tout le monde à la télé", n: ["Roue : plus jamais deux fois de suite la même épreuve, et la Grimace sort au plus une fois tous les 6 tours","Grimace : la photo s'affiche en plein écran sur la télé et reste tant que l'animateur n'appuie pas sur « Suite » (de quoi bien rigoler)","Roue : le mot GRIMACE n'est plus coupé par le centre","Fin du Dicton : toutes les réponses des joueurs (même les ratées, souvent les plus drôles) s'affichent en grand sur la télé, jusqu'à ce que l'animateur passe à la suite"] },

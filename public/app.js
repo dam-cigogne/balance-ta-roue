@@ -444,7 +444,8 @@ function guest(code) {
   const selfie = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
   const gallery = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
   selfie.setAttribute("capture", "user");
-  for (const i of [selfie, gallery]) { i.onchange = async () => { if (i.files[0]) await sendPhoto(code, "", i.files[0], `/api/face?r=${code}&t=${encodeURIComponent(token)}`); i.value = ""; }; document.body.append(i); }
+  let pendingFace = null; // photo choisie dans le formulaire d'inscription (envoyée juste après l'entrée dans la partie)
+  for (const i of [selfie, gallery]) { i.onchange = async () => { if (i.files[0] && !joined) { pendingFace = i.files[0]; i.value = ""; const st = document.getElementById("facest"); if (st) { st.textContent = "✅ Selfie prêt !"; st.classList.add("ok"); } document.getElementById("in")?.removeAttribute("disabled"); return; } if (i.files[0]) await sendPhoto(code, "", i.files[0], `/api/face?r=${code}&t=${encodeURIComponent(token)}`); i.value = ""; }; document.body.append(i); }
   const render = () => {
     window.__render = render;
     if (penDown && Date.now() - penAt < 4000) { window.__pend = true; return; } // le doigt dessine : on ne remplace pas le canvas en plein trait
@@ -526,15 +527,18 @@ function guest(code) {
     if (asked) return; asked = true;
     app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><p class="sub">${mode === "teams" || mode === "solo" ? "Donne ton prénom (le nom est facultatif) pour entrer dans la partie : gages, quiz et mimes entre amis !" : `${esc(name)} ne saura pas que c'est toi… sauf s'il devine.`}</p>
       <div class="card"><input id="f" maxlength="20" placeholder="Prénom" value="${esc(who.first)}"><input id="l" maxlength="20" placeholder="${mode === "teams" || mode === "solo" ? "Nom (facultatif)" : "Nom"}" value="${esc(who.last)}">
-      ${teams ? `<p class="sub">Choisis ton équipe</p><div class="row">${teams.map((t, i) => `<button class="alt" style="--c:${t.color}" data-pt="${i}">${t.ico} ${t.name}</button>`).join("")}</div>` : ""}<button id="in">J'entre dans la partie</button><p class="sub">📌 Retiens bien ton prénom et ton nom : le jour J, rescanne ce QR (ou rouvre ce lien) et remets exactement les mêmes pour retrouver ta fiche.</p></div></div>`;
+      ${teams ? `<p class="sub">Choisis ton équipe</p><div class="row">${teams.map((t, i) => `<button class="alt" style="--c:${t.color}" data-pt="${i}">${t.ico} ${t.name}</button>`).join("")}</div>` : ""}${GROUP({ mode }) ? `<p class="sub" id="facest">🤳 Selfie obligatoire pour entrer</p><button class="big" id="fsel">📷 Prendre mon selfie</button><button class="alt" id="fgal">🖼️ Ou choisir dans la galerie</button>` : ""}<button id="in"${GROUP({ mode }) ? " disabled" : ""}>J'entre dans la partie</button><p class="sub">📌 Retiens bien ton prénom et ton nom : le jour J, rescanne ce QR (ou rouvre ce lien) et remets exactement les mêmes pour retrouver ta fiche.</p></div></div>`;
     on("[data-pt]", (b) => { pickedTeam = +b.dataset.pt; app.querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b)); });
     on("#in", () => {
       who.first = app.querySelector("#f").value.trim(); who.last = app.querySelector("#l").value.trim();
       if (!who.first || (!who.last && mode !== "teams" && mode !== "solo")) return;
+      if ((mode === "teams" || mode === "solo") && !pendingFace) return; // selfie obligatoire pour entrer
       joined = true; store.set("btr-in-" + code, "1");
       store.set("btr-first", who.first); store.set("btr-last", who.last);
       send({ t: "hello", role: "p", token, ...who, team: pickedTeam });
+      if (pendingFace) { const f = pendingFace; pendingFace = null; setTimeout(() => sendPhoto(code, "", f, `/api/face?r=${code}&t=${encodeURIComponent(token)}`), 1200); }
     });
+    on("#fsel", () => selfie.click()); on("#fgal", () => gallery.click());
   };
   connect(code, () => ({ t: "hello", role: "p", token, ...(embed ? { embed: 1 } : Q.get("p") ? { wantTv: 1 } : {}), ...(joined ? who : {}) }), (m) => {
     if (m.t === "needName") { nn = [m.name, m.mode, m.teams]; return form(...nn); }
