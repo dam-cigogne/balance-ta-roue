@@ -531,6 +531,7 @@ export class Room extends DurableObject {
       const st = g.mime.strokes;
       if (m.t === "drclear") st.length = 0;
       else {
+        if (Array.isArray(m.p) && !m.p.every((n) => Number.isFinite(n))) return false; // un point invalide ne doit jamais devenir (0,0)
         const pts = (Array.isArray(m.p) ? m.p : []).slice(0, 80).map((n) => Math.max(0, Math.min(1000, n | 0)));
         if (!pts.length || st.reduce((a, x) => a + x.p.length, 0) > 12000) return false;
         if (m.n || !st.length) st.push({ c: /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : "#111111", w: Math.max(2, Math.min(60, m.w | 0 || 8)), p: pts });

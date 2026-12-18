@@ -662,3 +662,28 @@ body.combo #cbar em{font-style:normal;color:#ffd24a;font-weight:800}
 
 .speaker .tv,.speaker .exit,.speaker .track,.speaker .lobbylogo{display:none!important}.speaker{background:#02080f}#spkbadge{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5}#spkbadge h2{color:#ffe9a0}
 .speaker>*:not(#spkbadge):not(#app){display:none!important}.speaker #app>*:not(.curtain){display:none!important}
+
+/* v2.13.1 */
+/* le son : coin bas gauche (sous la roue), ne cache plus le texte */
+@media (orientation:landscape){.soundbtn{right:auto!important;left:1.5vw!important;bottom:calc(1*var(--vh))!important}}
+/* jeux sur la télé : fond sombre derrière pour rester lisible même sur une photo de fond */
+.tv.drawfull .side,body.hasbg .tv .side{background:rgba(2,12,10,.72);border-radius:calc(3*var(--vh));padding:calc(1.6*var(--vh)) 2vw;box-shadow:0 0 calc(4*var(--vh)) #000a}
+.tv .tc{background:rgba(0,0,0,.55);border-color:rgba(255,255,255,.7)}
+body.hasbg .tv header .scorebox,body.hasbg .tv header h1.sign{background:rgba(2,12,10,.72)}
+/* choix de l'adversaire d'un défi : bloc bien visible, séparé du reste */
+.oppick{border:3px solid #ffd54a;background:#ffd54a1c;border-radius:18px;padding:10px 8px;margin:8px 0 14px}
+.oppick .sub{color:#ffd54a;font-weight:800;font-size:1.15rem;margin:0 0 8px}
+.oppick .pills button{font-size:1.15rem;padding:14px 16px;border-width:2px}
+.oppick .pills button.on{background:#ffd54a;color:#1a1200;border-color:#fff;font-weight:800}
+/* barre de réactions : fond plein, ne laisse plus voir le contenu en dessous */
+.react{background:linear-gradient(transparent,#06130f 28%);padding-top:16px;margin-bottom:-4px}
+/* dessin sur téléphone : tout tient sur un écran, les outils sont visibles et la page ne bouge pas */
+body.drawing{overflow:hidden;position:fixed;inset:0;width:100%;overscroll-behavior:none;touch-action:none}
+body.drawing h1.small,body.drawing .who,body.drawing .turnline,body.drawing .react,body.drawing .soundbtn,body.drawing #photofab{display:none!important}
+body.drawing .drawpad[data-edit="1"]{max-width:min(92vw,calc(100*var(--vh) - 330px));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.drawing .drawtools{position:sticky;bottom:0;background:#06130f;padding:8px 4px;margin:4px 0 0;z-index:6}
+body.drawing .drawtools .dc{width:36px;height:36px}
+body.drawing #cbot{overflow:hidden}
+/* « Voir l'écran sur mon téléphone » : calque avec bouton retour */
+#seeov{position:fixed;inset:0;z-index:60;background:#000}#seeov iframe{width:100%;height:100%;border:0}
+#seeback,#viewback{position:fixed;top:10px;left:10px;z-index:61;background:#000b;color:#ffe9a0;border:2px solid #ffd54a;border-radius:99px;padding:10px 16px;font-weight:800;text-decoration:none;font-size:1rem}

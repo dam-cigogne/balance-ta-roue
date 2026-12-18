@@ -1,6 +1,14 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.13.1";
 const CHANGELOG = [
+  { v: "2.13.1", d: "18/12/2026", t: "🛠 Écran TV, dessin et défis plus clairs", n: [
+    "Écran TV : le texte du défi tient toujours à l'écran (il se réduit tout seul), le titre ne cache plus les scores, et le nom du jeu est juste (patate chaude, bras de fer…)",
+    "Jeux sur la télé (morpion…) : fond sombre derrière pour rester lisibles même sur une photo de fond ; bouton son en bas à gauche",
+    "Défi : « 1 · Qui tu défies ? » en premier, dans un bloc jaune bien visible, puis le choix du jeu",
+    "Dessin sur téléphone : tout tient sur un écran, couleurs / gomme / taille juste sous le dessin, la page ne bouge plus quand on dessine",
+    "Traits parasites : les points invalides ne sont plus envoyés ni acceptés",
+    "« Voir l'écran sur mon téléphone » s'ouvre par-dessus le jeu avec un bouton « Retour à mon jeu » (plus de joueur coincé sur la page de la télé)"
+  ] },
   { v: "2.13.0", d: "18/12/2026", t: "🧠 Mémoire des questions entre les parties", n: [
     "Les questions, gages, mimes et défis déjà posés sont mémorisés (par appareil d'animateur) : ils ne reviennent pas à la partie suivante, même le lendemain, ni au « Rejouer »",
     "Panneau animateur : carte « Mémoire des questions » avec le nombre d'éléments déjà posés et un bouton « Tout remettre à zéro »",

@@ -119,13 +119,13 @@ function bindPad(c) {
   c.dataset.b = "1"; paintPad(c);
   if (c.dataset.edit !== "1") return;
   let cur = null, buf = [], timer = null;
-  const pos = (e) => { const r = c.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 1000), Math.round(((e.clientY - r.top) / r.height) * 1000)]; };
+  const pos = (e) => { const r = c.getBoundingClientRect(); if (!(r.width > 5 && r.height > 5)) return null; return [Math.max(0, Math.min(1000, Math.round(((e.clientX - r.left) / r.width) * 1000))), Math.max(0, Math.min(1000, Math.round(((e.clientY - r.top) / r.height) * 1000)))]; };
   const flush = () => { timer = null; while (buf.length) send({ t: "dr", p: buf.splice(0, 60) }); };
-  c.onpointerdown = (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} const [x, y] = pos(e); cur = { c: drawTool.c, w: drawTool.w, p: [x, y] }; drawS.strokes.push(cur); send({ t: "dr", n: 1, c: cur.c, w: cur.w, p: [x, y] }); paintPad(c); };
-  c.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const [x, y] = pos(e); cur.p.push(x, y); buf.push(x, y); paintPad(c); if (!timer) timer = setTimeout(flush, 90); };
+  c.onpointerdown = (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} const q = pos(e); if (!q) return; const [x, y] = q; cur = { c: drawTool.c, w: drawTool.w, p: [x, y] }; drawS.strokes.push(cur); send({ t: "dr", n: 1, c: cur.c, w: cur.w, p: [x, y] }); paintPad(c); };
+  c.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const q = pos(e); if (!q) return; const [x, y] = q; cur.p.push(x, y); buf.push(x, y); paintPad(c); if (!timer) timer = setTimeout(flush, 90); };
   c.onpointerup = c.onpointercancel = () => { flush(); cur = null; };
 }
-new MutationObserver(() => document.querySelectorAll("canvas.drawpad:not([data-b])").forEach(bindPad)).observe(document.documentElement, { childList: true, subtree: true });
+new MutationObserver(() => { document.querySelectorAll("canvas.drawpad:not([data-b])").forEach(bindPad); document.body.classList.toggle("drawing", !!document.querySelector('canvas.drawpad[data-edit="1"]')); }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-dc],[data-dw],#dclear");
   if (!b) return;
@@ -496,7 +496,13 @@ function guest(code) {
     on("#leave", () => { send({ t: "leave" }); store.set("btr-in-" + code, ""); store.set("btr-first", ""); store.set("btr-last", ""); setTimeout(() => location.reload(), 400); });
     on("#selfie", () => selfie.click());
     on("#gal", () => gallery.click());
-    on("#seetv", () => (location.href = s.noscreen ? `/?p=${code}` : `/?tv=${code}&v=${encodeURIComponent(token)}`));
+    on("#seetv", () => {
+      if (s.noscreen) { location.href = `/?p=${code}`; return; }
+      if (document.getElementById("seeov")) return;
+      const ov = document.createElement("div"); ov.id = "seeov";
+      ov.innerHTML = `<button id="seeback">← Retour à mon jeu</button><iframe src="/?tv=${code}&v=${encodeURIComponent(token)}"></iframe>`;
+      document.body.append(ov); ov.querySelector("#seeback").onclick = () => ov.remove();
+    });
     on("#gspin", () => send({ t: "spin" }));
     on("#chalbtn", () => confirm(`Lancer un défi ? Tu choisis l'adversaire et l'épreuve (calcul, quiz, penalty, morpion…). Le gagnant +2, le perdant −2. Il te reste ${s.dfl} défi${s.dfl > 1 ? "s" : ""} pour la partie.`) && send({ t: "chal" }));
     { const gi = app.querySelector("#grimpic"); if (gi) gi.onchange = async () => { if (gi.files[0]) await sendPhoto(code, "", gi.files[0], `/api/grim?r=${code}&t=${encodeURIComponent(token)}`); }; }
@@ -853,7 +859,8 @@ function miniPhone(d, s, boss) {
     h += `<p class="sub">${d.chal ? "⚔️ DÉFI de " + esc(d.a) + " ! " : ""}${how}</p>`;
     if (d.chal || d.auto) {
       const pills = (arr, key, cur) => `<div class="pills">${arr.map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-${key}="${k}">${v}</button>`).join("")}</div>`;
-      if (me || boss) h += (d.chal ? `<p class="sub">⚔️ Quelle épreuve ?</p>` + pills([["calc", "🧮 Calcul"], ["quiz", "❓ Quiz"], ["vf", "⚡ Vrai/Faux"], ["pen", "⚽ Penalty"], ["ref", "⚡ Réflexe"], ["tap", "👆 Tape-tape"], ["rps", "✊ Pierre-feuille-ciseaux"], ["hot", "🔥 Patate chaude"], ["arm", "💪 Bras de fer"], ["s5", "⏱️ Stop à 5 s"], ["simon", "🎨 Simon"], ["odd", "🔍 Intrus"], ["ttt", "⭕ Morpion"], ["bat", "🚢 Bataille navale"], ["fight", "🥊 Gage jugé"]].filter(([k]) => !d.kinds || d.kinds.includes(k)), "mct", d.type === "fight" ? "fight" : d.kind || "calc") : "") + (d.type === "calc" && (d.kind || "calc") === "calc" ? `<p class="sub">🎚️ Niveau</p>` + pills([["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]], "mcl", d.lvl) : "") + `<p class="sub">🎯 ${d.chal ? "Qui tu défies" : "Choisis ton adversaire"} ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div>`;
+      const opp = `<div class="oppick"><p class="sub">🎯 ${d.chal ? "1 · Qui tu défies" : "Choisis ton adversaire"} ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${o.cur ? "✅ " : ""}${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div></div>`;
+      if (me || boss) h += opp + (d.chal ? `<p class="sub">🎮 2 · Quelle épreuve ?</p>` + pills([["calc", "🧮 Calcul"], ["quiz", "❓ Quiz"], ["vf", "⚡ Vrai/Faux"], ["pen", "⚽ Penalty"], ["ref", "⚡ Réflexe"], ["tap", "👆 Tape-tape"], ["rps", "✊ Pierre-feuille-ciseaux"], ["hot", "🔥 Patate chaude"], ["arm", "💪 Bras de fer"], ["s5", "⏱️ Stop à 5 s"], ["simon", "🎨 Simon"], ["odd", "🔍 Intrus"], ["ttt", "⭕ Morpion"], ["bat", "🚢 Bataille navale"], ["fight", "🥊 Gage jugé"]].filter(([k]) => !d.kinds || d.kinds.includes(k)), "mct", d.type === "fight" ? "fight" : d.kind || "calc") : "") + (d.type === "calc" && (d.kind || "calc") === "calc" ? `<p class="sub">🎚️ Niveau</p>` + pills([["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]], "mcl", d.lvl) : "");
       h += `<p class="sub">${d.type === "calc" ? {calc:"🧮",quiz:"❓",vf:"⚡"}[d.kind||"calc"] : d.type === "game" ? {pen:"⚽",ref:"⚡",tap:"👆",rps:"✊",hot:"🔥",arm:"💪",s5:"⏱️",simon:"🎨",odd:"🔍",ttt:"⭕",bat:"🚢"}[d.kind] : "🥊"} ${esc(d.a)} contre ${esc(d.b)}</p>`;
     }
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
@@ -1764,6 +1771,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   if (window.AndroidTTS) setTimeout(() => app.querySelector("#show")?.click(), 600); // appli Android : le son est autorisé d'office
   if (viewer) { app.querySelector(".curtain").remove(); document.body.classList.add("viewer"); }
+  if (viewer && Q.get("v") && window.top === window.self) { const bk = document.createElement("a"); bk.id = "viewback"; bk.href = `/?r=${code}`; bk.textContent = "← Retour à mon jeu"; document.body.append(bk); }
   if (spk) {
     document.body.classList.add("speaker");
     const cur = app.querySelector(".curtain");
@@ -1793,6 +1801,16 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     curU = u;
     u.onend = u.onerror = () => { if (curU !== u) return; clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     speechSynthesis.speak(u);
+  };
+  // le texte du panneau de droite doit toujours tenir à l'écran (projecteur 16:9, iPad 4:3…) : on réduit tout jusqu'à ce que ça rentre
+  const fitSide = (side) => {
+    try {
+      side.style.zoom = "";
+      const gap = parseFloat(getComputedStyle(side).rowGap) || 0;
+      const need = () => [...side.children].reduce((n, c) => n + c.offsetHeight + gap, 0) - gap;
+      let f = 1;
+      for (let i = 0; i < 14 && need() > side.clientHeight - 4 && f > 0.4; i++) { f -= 0.05; side.style.zoom = f.toFixed(2); }
+    } catch {}
   };
   const frNames = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.startsWith("fr")).map((v) => v.name);
   let lastVL = "";
@@ -1870,7 +1888,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     } else if (s.stage === "mini") {
       const d = s.mini;
       h = `<span class="tag">${miniT(d)}</span>`;
-      if (d.step === "ready") h += `<h2>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal ? `<div class="chalwarn">⚠️ ATTENTION ⚠️</div><div class="chalbig">DÉFI !</div><div class="chalwho">${d.aFace ? `<img class="chalface" src="/api/face?r=${code}&p=${d.aPid}&v=${d.aFace}" alt="">` : `<div class="chalface">${esc(d.a.slice(0, 1).toUpperCase())}</div>`}<b>${esc(d.a)}</b></div><p>défie ${esc(d.b)}… ${d.type === "calc" || d.type === "game" ? { quiz: "duel de quiz", vf: "duel vrai ou faux", pen: "duel de penalty", ref: "duel de réflexe" }[d.kind] || "duel de calcul, niveau " + esc(d.lvl) : "face à face"}</p>` : ""}<p>${{ calc: { quiz: "5 questions : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", fight: esc(d.text) }[d.type]}</p>`;
+      if (d.step === "ready") h += `<h2>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal ? `<div class="chalwarn">⚠️ ATTENTION ⚠️</div><div class="chalbig">DÉFI !</div><div class="chalwho">${d.aFace ? `<img class="chalface" src="/api/face?r=${code}&p=${d.aPid}&v=${d.aFace}" alt="">` : `<div class="chalface">${esc(d.a.slice(0, 1).toUpperCase())}</div>`}<b>${esc(d.a)}</b></div><p>défie ${esc(d.b)}… ${d.type === "calc" || d.type === "game" ? { quiz: "duel de quiz", vf: "duel vrai ou faux", pen: "duel de penalty", ref: "duel de réflexe", tap: "duel de tape-tape", rps: "pierre-feuille-ciseaux", hot: "patate chaude", arm: "bras de fer", s5: "stop à 5 secondes", simon: "duel de Simon", odd: "duel de l'intrus", ttt: "morpion", bat: "bataille navale" }[d.kind] || "duel de calcul, niveau " + esc(d.lvl) : "face à face"}</p>` : ""}<p>${{ calc: { quiz: "5 questions : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", fight: esc(d.text) }[d.type]}</p>`;
       else if (d.type === "vf") h += d.step === "play" ? `<div class="card"><div class="quote">${esc(d.text)}</div></div>${miniTimer}<p>${d.answered}/${d.total} ont répondu</p>` : `<div class="card"><div class="quote">${esc(d.text)}</div></div><div class="author">${d.truth ? "✅ VRAI" : "❌ FAUX"}</div><p>${(d.res || []).map((r) => (r.pts ? "✅ " : "❌ ") + esc(r.name) + " (" + (r.a ? "VRAI" : "FAUX") + ")" + (r.pts ? " +" + r.pts : "")).join(" · ") || "Personne n'a répondu"}</p>`;
       else if (d.type === "game") h += gameTv(d);
       else if (d.type === "calc") h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>` + (d.step === "play" ? `<p>${d.o ? "Question" : "Calcul"} ${d.cur + 1} / ${d.n}</p><div class="calcq${d.o ? " txt" : ""}">${esc(d.q)}</div>${d.o ? `<div class="chtv">${d.o.map((x, i) => `<span>${"ABCD"[i]} · ${esc(x)}</span>`).join("")}</div>` : ""}${miniTimer}${d.prev ? `<p>Avant : ${d.kind && d.kind !== "calc" ? "" : esc(d.prev.t) + " = "}${esc(String(d.prev.v))} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
@@ -1890,6 +1908,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
+    fitSide(side); setTimeout(() => fitSide(side), 800);
     app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && s.mini?.step === "play" && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
