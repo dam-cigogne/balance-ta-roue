@@ -80,7 +80,7 @@ function connect(code, helloFn, handler) {
     if (m.t === "state" && m.gt && m.gt.at !== gtKey) { gtKey = m.gt.at; gtT0 = performance.now() - (m.gt.el || 0); }
     if (m.t === "state") remember(m);
     onMsg(m);
-    if (m.t === "state" && !(m.mini && m.mini.kind === "tap" && m.mini.ph === "go")) document.getElementById("tapfs")?.remove(); // fin du tape-tape : on libère l'écran
+    if (m.t === "state" && !(m.mini && (m.mini.kind === "tap" || m.mini.kind === "arm") && m.mini.ph === "go")) document.getElementById("tapfs")?.remove(); // fin du tape-tape : on libère l'écran
     if (m.t === "state" && m.hold > 0) setTimeout(() => { if (S === m) { m.hold = 0; onMsg(m); } }, m.hold + 120); // la roue a fini de freiner : on dévoile
   };
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
@@ -767,7 +767,19 @@ function bgPop(code, key) { // choix du fond avec aperçu (et recadrage de la ph
 const RPS = ["✊", "✋", "✌️"];
 const AG = { k: "ttt", a: "", b: "" };
 const NEWK = ["hot", "arm", "s5", "simon", "odd", "ttt", "bat"];
-const GAMEHOW = { hot: "Une bombe 💣 passe d'un téléphone à l'autre : quand tu l'as, tape vite pour la renvoyer ! Celui qui la tient quand elle explose perd. Le gagnant +2, le perdant perd 2 points.", arm: "Bras de fer : tape, tape, tape ! Chaque tap pousse la barre vers l'adversaire. Le premier à la pousser tout au bout (ou le plus avancé au bout de 20 s) gagne +2, le perdant perd 2 points.", s5: "Un chrono démarre puis disparaît : arrête-le à 5 secondes pile, sans le voir ! Le plus proche de 5,00 s gagne +2, le perdant perd 2 points.", simon: "Une suite de couleurs s'allume : regarde bien, puis rejoue-la dans le même ordre ! La suite s'allonge à chaque manche : réussis-la avant l'autre ou quand il se trompe. Premier à 2 manches : +2, le perdant perd 2 points.", odd: "Une grille d'émojis presque tous identiques : touche celui qui est différent, le premier ! Un seul essai par manche. Premier à 3 manches : +2, le perdant perd 2 points.", ttt: "Morpion : aligne 3 croix ou 3 ronds, chacun son tour (10 s pour jouer). Premier à 2 parties : +2, le perdant perd 2 points.", bat: "Bataille navale rapide : cache 3 bateaux sur la grille 4×4, puis tirez chacun votre tour. Le premier à couler les 3 bateaux adverses gagne +2, le perdant perd 2 points.", tap: "10 secondes pour taper le plus de fois possible sur ton bouton. Celui qui tape le plus gagne +2, le perdant perd 2 points !", rps: "Pierre, feuille, ciseaux : choisis en secret, on dévoile en même temps. Premier à 2 manches (égalité = on rejoue). Le gagnant +2, le perdant perd 2 points !", pen: "Chacun son tour : l'un tire, l'autre plonge. Tu choisis gauche, centre ou droite. Si le gardien plonge du même côté, c'est arrêté ! 3 tirs chacun, le meilleur gagne +2 et le perdant perd 2 points.", ref: "Reste prêt : l'écran passe au vert au hasard, tape le premier ! Taper trop tôt = manche perdue. Premier à 2 manches. Le gagnant +2, le perdant perd 2 points." };
+const GAMEHOW = {
+  hot: "💣 La PATATE CHAUDE. ① Une bombe passe d'un téléphone à l'autre. ② Quand c'est TOI qui la tiens, appuie très vite sur le gros bouton « RENVOIE » pour la renvoyer. ③ Celui qui la tient quand elle explose perd. Gagnant +2 pts, perdant −2 pts.",
+  arm: "💪 BRAS DE FER. ① Quand c'est lancé, appuie sur le gros bouton le plus vite possible, encore et encore (comme un fou !). ② Chaque appui pousse la barre vers ton adversaire. ③ Le premier qui pousse la barre au bout gagne (ou le plus avancé après 20 secondes). Gagnant +2 pts, perdant −2 pts.",
+  s5: "⏱️ STOP À 5 SECONDES. ① Un chrono démarre sur ton téléphone. ② Au bout de quelques secondes il DISPARAÎT : continue à compter dans ta tête. ③ Appuie sur STOP quand tu penses être à 5 secondes pile. Le plus proche de 5,00 s gagne +2 pts, l'autre −2 pts.",
+  simon: "🎨 DÉFI DES COULEURS. ① REGARDE : 4 grosses tuiles de couleur s'allument une par une. Ne touche à rien pendant ce temps ! ② Quand c'est écrit « À TOI ! », touche les tuiles dans le MÊME ORDRE que ce que tu as vu. ③ Si tu te trompes, c'est perdu pour la manche. La suite s'allonge à chaque manche. Premier à 2 manches gagné : +2 pts, l'autre −2 pts.",
+  odd: "🔍 L'INTRUS. ① Une grille d'émojis presque tous identiques s'affiche. ② Touche le SEUL qui est différent, le plus vite possible. ③ Un seul essai par manche : si tu te trompes, c'est fini pour cette manche. Premier à 3 manches : +2 pts, l'autre −2 pts.",
+  ttt: "⭕ MORPION. ① Chacun son tour, touche une case vide pour poser ta croix ou ton rond (10 secondes par coup). ② Aligne 3 symboles (ligne, colonne ou diagonale) pour gagner la partie. Premier à 2 parties : +2 pts, l'autre −2 pts.",
+  bat: "🚢 BATAILLE NAVALE. ① Au début, touche 3 cases de ta grille pour cacher tes 3 bateaux. ② Ensuite chacun son tour : touche une case de la grille adverse pour tirer (💥 touché, 🌊 raté). ③ Le premier qui coule les 3 bateaux adverses gagne +2 pts, l'autre −2 pts.",
+  tap: "👆 TAPE-TAPE. ① Quand le décompte finit, un énorme bouton occupe tout l'écran. ② Pendant 10 secondes, tape dessus le plus de fois possible ! ③ Celui qui a tapé le plus gagne +2 pts, l'autre −2 pts.",
+  rps: "✊ PIERRE-FEUILLE-CISEAUX. ① Choisis en secret : pierre, feuille ou ciseaux. ② Quand les deux ont choisi, on dévoile. Pierre bat ciseaux, ciseaux battent feuille, feuille bat pierre. Égalité = on rejoue. ③ Premier à 2 manches : +2 pts, l'autre −2 pts.",
+  pen: "⚽ PENALTY. ① Chacun son tour : l'un TIRE, l'autre est GARDIEN. ② Le tireur choisit gauche, centre ou droite ; le gardien choisit aussi son côté de plongeon. ③ Même côté = arrêté ! Côté différent = BUT. 3 tirs chacun : le meilleur gagne +2 pts, l'autre −2 pts.",
+  ref: "⚡ RÉFLEXE. ① Appuie sur le gros bouton « Attends… » et reste prêt. ② À un moment au hasard il passe au VERT : tape-le immédiatement, le premier gagne la manche. ③ Attention : taper trop tôt (avant le vert) = manche perdue ! Premier à 2 manches : +2 pts, l'autre −2 pts."
+};
 const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
 let tapTot = 0, tapN = 0, tapT = 0;
 const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
@@ -799,7 +811,7 @@ function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la té
   if (d.kind === "simon") {
     const can = me && d.ph === "in" && !x.meFin, st = (p, dn, f) => (dn ? "✅" : f ? "❌" : p + "/" + x.len);
     const tiles = [0, 1, 2, 3].map((i) => `<button class="sc sc${i}" data-sc="${i}" ${can ? `data-mg="${i}"` : "disabled"}></button>`).join("");
-    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub">👀 Regarde bien la suite de ${x.len} couleurs !</p>` : `<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
+    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub simonmsg">👀 REGARDE bien la suite de ${x.len} couleurs… <b>ne touche pas encore !</b></p>` : `${can ? `<p class="sub simonmsg go">👉 À TOI ! Touche les couleurs dans le même ordre (${x.len} au total)</p>` : ""}<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
   }
   if (d.kind === "odd") {
     const og = x.og; if (!og) return "";
@@ -1909,7 +1921,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
     fitSide(side); setTimeout(() => fitSide(side), 800);
-    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && s.mini?.step === "play" && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
+    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && (s.mini?.step === "play" || (s.mini?.step === "ready" && s.mini.chal)) && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;

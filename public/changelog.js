@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.1";
+const APP_VERSION = "2.13.2";
 const CHANGELOG = [
+  { v: "2.13.2", d: "18/12/2026", t: "🛠 Bras de fer réparé, défi plein écran, règles claires", n: [
+    "Bras de fer : le gros bouton « TAPE TAPE » s'affiche enfin sur les téléphones (il disparaissait tout seul)",
+    "Annonce d'un défi : « DÉFI ! » en très grand sur tout l'écran, la roue laisse la place",
+    "Toutes les règles des mini-jeux réécrites en étapes ①②③ pour les débutants ; défi des couleurs : « REGARDE… » puis « À TOI ! » bien visibles",
+  ] },
   { v: "2.13.1", d: "18/12/2026", t: "🛠 Écran TV, dessin et défis plus clairs", n: [
     "Écran TV : le texte du défi tient toujours à l'écran (il se réduit tout seul), le titre ne cache plus les scores, et le nom du jeu est juste (patate chaude, bras de fer…)",
     "Jeux sur la télé (morpion…) : fond sombre derrière pour rester lisibles même sur une photo de fond ; bouton son en bas à gauche",
