@@ -763,3 +763,7 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 .tv .scorebox .board .tm.more{width:auto}
 /* v2.13.21 : la photo de grimace (carrée 400 px) est agrandie pour remplir l'écran */
 .tv.drawfull .grimimg{height:calc(76*var(--vh));width:auto;max-width:94vw;max-height:none;object-fit:contain}
+
+/* v2.13.23 : dicton : phrases longues réduites pour ne jamais dépasser de l'écran */
+.dictbig{box-sizing:border-box;width:100%;padding:0 2vw;overflow-wrap:anywhere}
+.dictbig.dl{font-size:min(5.4vw,calc(8.4*var(--vh)))}

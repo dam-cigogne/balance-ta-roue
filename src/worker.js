@@ -1500,8 +1500,9 @@ export class Room extends DurableObject {
           let free = DICTONS.map((_, i) => i).filter((i) => !g.usedDI.includes(i));
           if (!free.length) { g.usedDI = []; free = DICTONS.map((_, i) => i); }
           const i = free[rnd(free.length)]; g.usedDI.push(i);
-          const words = DICTONS[i].split(" "), cand = words.map((w, k) => k).filter((k) => norm(words[k]).replace(/ /g, "").length >= 4);
-          const nb = Math.min(cand.length, 1 + rnd(3)), hid = [];
+          const words = DICTONS[i].split(" "), all = words.map((w, k) => k).filter((k) => norm(words[k]).replace(/ /g, "").length >= 4);
+          const easy = all.filter((k) => norm(words[k]).replace(/ /g, "").length <= 8), cand = easy.length >= 1 ? easy : all; // mots courts de préférence (plus faciles à écrire)
+          const r3 = rnd(20), nb = Math.min(cand.length, r3 < 11 ? 1 : r3 < 19 ? 2 : 3), hid = []; // surtout 1 mot (55 %), parfois 2 (40 %), rarement 3 (5 %)
           while (hid.length < nb) { const k = cand[rnd(cand.length)]; if (!hid.includes(k)) hid.push(k); }
           hid.sort((x, y) => x - y);
           d.full = DICTONS[i]; d.show = words.map((w, k) => (hid.includes(k) ? "_".repeat(Math.max(3, w.replace(/[^A-Za-zÀ-ÿœ]/g, "").length)) : w)).join(" ");
