@@ -591,7 +591,7 @@ export class Room extends DurableObject {
     if (!this.group()) return;
     const on = new Set(this.ctx.getWebSockets().map((s) => s.deserializeAttachment()?.pid));
     const now = Date.now(); // un téléphone qui se met en veille quelques instants garde sa place dans l'ordre des tours
-    let pool = Object.keys(g.players).filter((id) => on.has(id) || g.players[id].bot || now - (g.gone?.[id] || 0) < 300000);
+    let pool = Object.keys(g.players).filter((id) => on.has(id) || g.players[id].bot || now - (g.gone?.[id] || 0) < 1800000);
     if (g.minis) pool = Object.keys(g.players); // partie Mini-jeux : tout le monde tourne la roue chacun son tour
     if (!pool.length) pool = Object.keys(g.players);
     if (!pool.length) { g.turn = null; return; }
@@ -605,7 +605,7 @@ export class Room extends DurableObject {
       pool = pool.filter((id) => g.players[id].team === team);
     }
     const plays = (id) => g.tn[id] || 0, min = Math.min(...pool.map(plays));
-    const c = pool.filter((id) => plays(id) === min);
+    const c = g.mode === "solo" ? pool : pool.filter((id) => plays(id) === min); // solo : chacun son tour, strictement dans l'ordre d'inscription (pas de rattrapage)
     // ordre fixe et lisible : l'ordre d'inscription, en partant du joueur qui vient de jouer
     const all = Object.keys(g.players), from = Math.max(-1, all.indexOf(g.turn?.pid));
     const pid = all.slice(from + 1).concat(all.slice(0, from + 1)).find((id) => c.includes(id)) || c[0];

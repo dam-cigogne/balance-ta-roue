@@ -745,3 +745,5 @@ body.lobbyon .stage .lobgrid{top:calc(41*var(--vh))}
 body.lobbyon .stage .lobgrid .chips,body.lobbyon .stage .lobgrid .lobbychips{max-height:none!important;overflow:visible!important}
 body.lobbyon .stage .lobgrid{left:4vw;right:4vw}
 body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
+/* v2.13.11 : nom de la soirée centré au-dessus du tableau des scores, sur tous les écrans */
+@media (orientation:landscape){.tv>header{flex-wrap:wrap;justify-content:center;align-items:center;text-align:center}.tv header h1.sign{margin-left:auto;margin-right:auto}.tv header .scorebox{flex-basis:100%;max-width:100%;justify-content:center;text-align:center}}
