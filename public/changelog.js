@@ -3,6 +3,8 @@ const APP_VERSION = "2.13.2";
 const CHANGELOG = [
   { v: "2.13.2", d: "18/12/2026", t: "🛠 Bras de fer réparé, défi plein écran, règles claires", n: [
     "Bras de fer : le gros bouton « TAPE TAPE » s'affiche enfin sur les téléphones (il disparaissait tout seul)",
+    "Patate chaude : une mèche qui se consume (visible sur la télé et les téléphones) montre le temps qui reste avant l'explosion",
+    "Les règles du jeu restent affichées sur tous les téléphones pendant la partie (même pour un défi lancé par l'animateur)",
     "Annonce d'un défi : « DÉFI ! » en très grand sur tout l'écran, la roue laisse la place",
     "Toutes les règles des mini-jeux réécrites en étapes ①②③ pour les débutants ; défi des couleurs : « REGARDE… » puis « À TOI ! » bien visibles",
   ] },

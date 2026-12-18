@@ -780,6 +780,7 @@ const GAMEHOW = {
   pen: "⚽ PENALTY. ① Chacun son tour : l'un TIRE, l'autre est GARDIEN. ② Le tireur choisit gauche, centre ou droite ; le gardien choisit aussi son côté de plongeon. ③ Même côté = arrêté ! Côté différent = BUT. 3 tirs chacun : le meilleur gagne +2 pts, l'autre −2 pts.",
   ref: "⚡ RÉFLEXE. ① Appuie sur le gros bouton « Attends… » et reste prêt. ② À un moment au hasard il passe au VERT : tape-le immédiatement, le premier gagne la manche. ③ Attention : taper trop tôt (avant le vert) = manche perdue ! Premier à 2 manches : +2 pts, l'autre −2 pts."
 };
+const hotFuse = (x) => (x.fl > 0 ? `<div class="fuse"><i style="width:${Math.min(100, (100 * x.fl) / x.ft)}%;animation:fuse ${x.fl}ms linear forwards"><span>🔥</span></i></div>` : "");
 const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
 let tapTot = 0, tapN = 0, tapT = 0;
 const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
@@ -795,8 +796,8 @@ const batGrid = (shots, ships, click) => `<div class="batg">${Array.from({ lengt
 function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la télé (tout le monde voit en direct) et sur les téléphones (avec les boutons)
   const x = d.gx || {}, me = !tv && d.meIn, res = d.ph === "res";
   if (d.kind === "hot") {
-    if (tv) return `<div class="hotbomb">💣</div><div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
-    return x.meHold ? `<div class="hotbomb">💣</div><button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">💣</div><p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
+    if (tv) return `<div class="hotbomb">💣</div>${hotFuse(x)}<div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
+    return x.meHold ? `<div class="hotbomb">💣</div>${hotFuse(x)}<button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">💣</div>${hotFuse(x)}<p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
   }
   if (d.kind === "arm") {
     const pos = x.pos || 0, lead = pos < -8 ? d.a : pos > 8 ? d.b : null, hot = Math.abs(pos) > 32;
@@ -877,6 +878,7 @@ function miniPhone(d, s, boss) {
     }
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
+  if (d.type === "game" && d.step === "play" && GAMEHOW[d.kind]) h += `<p class="howsm">📖 ${GAMEHOW[d.kind]}</p>`; // rappel des règles pour tous (joueurs, public, animateur)
   if (d.type === "vf") {
     if (d.step === "play") h += `<div class="quote">${esc(d.text)}</div>${miniTimer}` + (boss || d.meA != null ? `<p class="sub">${d.answered}/${d.total} ont répondu${d.meA != null ? " · ta réponse : " + (d.meA ? "VRAI" : "FAUX") : ""}</p>` : `<div class="row"><button class="hot" data-mv="1">✅ VRAI</button><button class="hot" data-mv="0">❌ FAUX</button></div>`);
     else h += `<div class="quote">${esc(d.text)}</div><div class="author">${d.truth ? "✅ VRAI" : "❌ FAUX"}</div>${(d.res || []).map((r) => `<p class="sub">${r.pts ? "✅" : "❌"} ${esc(r.name)} · a répondu ${r.a ? "VRAI" : "FAUX"}${r.pts ? " · +" + r.pts : ""}</p>`).join("") || `<p class="sub">Personne n'a répondu</p>`}`;

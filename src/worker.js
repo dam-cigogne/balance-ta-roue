@@ -867,7 +867,7 @@ export class Room extends DurableObject {
   }
   // ---- nouveaux jeux : patate chaude, bras de fer, stop à 5 s, Simon, intrus, morpion, bataille navale ----
   otherOf(id) { const d = this.g.mini; return id === d.a ? d.b : d.a; }
-  hotBegin() { const d = this.g.mini, now = Date.now(); d.ph = "play"; d.holder = rnd(2) ? d.a : d.b; d.passes = 0; d.boomed = null; d.until = now + 8000 + rnd(9000); this.ctx.storage.setAlarm(d.until); return true; }
+  hotBegin() { const d = this.g.mini, now = Date.now(); d.ph = "play"; d.holder = rnd(2) ? d.a : d.b; d.passes = 0; d.boomed = null; d.tot = 8000 + rnd(9000); d.until = now + d.tot; this.ctx.storage.setAlarm(d.until); return true; }
   hotTap(pid) { const d = this.g.mini; if (d.ph !== "play" || pid !== d.holder) return false; d.holder = this.otherOf(pid); d.passes++; return true; }
   armBegin() { const d = this.g.mini; d.ph = "wait"; d.pos = 0; d.until = Date.now() + 3000; this.ctx.storage.setAlarm(d.until); return true; }
   armTap(pid, v) {
@@ -1768,7 +1768,7 @@ export class Room extends DurableObject {
           last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), len: d.last.len || 0, draw: !!d.last.draw, pa: d.last.pa ?? null, pb: d.last.pb ?? null, shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
           shooter: d.step === "play" && d.kind === "pen" ? nmk(d.shooter) : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
         const k = d.kind, x = {}, fin = d.step === "done";
-        if (k === "hot") Object.assign(x, { holder: nm(d.holder), meHold: pid === d.holder, passes: d.passes || 0, boom: fin && d.boomed ? nm(d.boomed) : null });
+        if (k === "hot") Object.assign(x, { holder: nm(d.holder), meHold: pid === d.holder, passes: d.passes || 0, fl: d.ph === "play" && d.until ? Math.max(0, d.until - Date.now()) : 0, ft: d.tot || 1, boom: fin && d.boomed ? nm(d.boomed) : null });
         else if (k === "arm") x.pos = d.pos || 0;
         else if (k === "pen") Object.assign(x, { ps: d.shot != null, pk: d.dive != null, kp: nm(d.keeper) });
         else if (k === "s5") Object.assign(x, { sa: d.a in (d.st || {}), sb: d.b in (d.st || {}), meStopped: pid in (d.st || {}), ta: fin || d.ph === "res" ? d.st?.[d.a] ?? null : null, tb: fin || d.ph === "res" ? d.st?.[d.b] ?? null : null });
