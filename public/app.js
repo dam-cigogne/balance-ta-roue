@@ -1971,7 +1971,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
     side.innerHTML = h;
     fitSide(side); setTimeout(() => fitSide(side), 800);
-    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && (s.mini?.step === "play" || (s.mini?.step === "ready" && s.mini.chal)) && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
+    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "mini" && s.mini?.step === "play" && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;
