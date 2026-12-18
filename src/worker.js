@@ -906,7 +906,7 @@ export class Room extends DurableObject {
   simonRound() {
     const d = this.g.mini, now = Date.now(); d.len = Math.min(9, 3 + (d.rd || 0));
     d.seq = Array.from({ length: d.len }, () => rnd(4)); d.ph = "show"; d.prog = {}; d.fail = {}; d.done = {}; d.last = null;
-    d.until = now + d.len * 800 + 1800; this.ctx.storage.setAlarm(d.until); return true;
+    d.until = now + 3000 + d.len * 800 + 1800; this.ctx.storage.setAlarm(d.until); return true; // 3 s pour se préparer avant que les couleurs s'allument
   }
   simonTap(pid, v) {
     const d = this.g.mini;

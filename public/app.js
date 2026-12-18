@@ -829,7 +829,7 @@ function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la té
   if (d.kind === "simon") {
     const can = me && d.ph === "in" && !x.meFin, st = (p, dn, f) => (dn ? "✅" : f ? "❌" : p + "/" + x.len);
     const tiles = [0, 1, 2, 3].map((i) => `<button class="sc sc${i}" data-sc="${i}" ${can ? `data-mg="${i}"` : "disabled"}></button>`).join("");
-    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub simonmsg">👀 REGARDE bien la suite de ${x.len} couleurs… <b>ne touche pas encore !</b></p>` : `${can ? `<p class="sub simonmsg go">👉 À TOI ! Touche les couleurs dans le même ordre (${x.len} au total)</p>` : ""}<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
+    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub simonmsg">👀 PRÉPARE-TOI ! Les couleurs vont s'allumer dans quelques secondes : regarde bien la suite de ${x.len} couleurs… <b>ne touche pas encore !</b></p>` : `${can ? `<p class="sub simonmsg go">👉 À TOI ! Touche les couleurs dans le même ordre (${x.len} au total)</p>` : ""}<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
   }
   if (d.kind === "odd") {
     const og = x.og; if (!og) return "";
@@ -858,7 +858,7 @@ setInterval(() => { // chrono « 5 secondes » (visible 2 s puis caché) et anim
   const e = document.getElementById("s5c");
   if (e && S?.mini) { const k = "" + S.mini.at; if (k !== s5k) { s5k = k; s5t = performance.now(); } const el = (performance.now() - s5t) / 1000; e.textContent = el < 2 ? el.toFixed(2) : "?.??"; }
   const m = S?.mini;
-  if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { const t = document.querySelector(`.simon [data-sc="${c}"]`); if (t) { t.classList.add("lit"); beep(330 + c * 110, 0.25, "sine", 0.3); setTimeout(() => t.classList.remove("lit"), 520); } }, 600 + i * 800); }); } }
+  if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { const t = document.querySelector(`.simon [data-sc="${c}"]`); if (t) { t.classList.add("lit"); beep(330 + c * 110, 0.25, "sine", 0.3); setTimeout(() => t.classList.remove("lit"), 520); } }, 3600 + i * 800); }); } }
 }, 60);
 function penScene(d) { // but en plein écran, en direct : le tireur et le gardien choisissent, suspense, puis le ballon part dans la lucarne
   const l = d.last, res = d.ph === "res" && l, shot = res ? l.shot : null, dive = res ? l.dive : null, x = d.gx || {};
