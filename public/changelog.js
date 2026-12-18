@@ -1,6 +1,11 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.12.9";
+const APP_VERSION = "2.13.0";
 const CHANGELOG = [
+  { v: "2.13.0", d: "18/12/2026", t: "🧠 Mémoire des questions entre les parties", n: [
+    "Les questions, gages, mimes et défis déjà posés sont mémorisés (par appareil d'animateur) : ils ne reviennent pas à la partie suivante, même le lendemain, ni au « Rejouer »",
+    "Panneau animateur : carte « Mémoire des questions » avec le nombre d'éléments déjà posés et un bouton « Tout remettre à zéro »",
+    "Quand tout a été posé, la liste repart toute seule"
+  ] },
   { v: "2.12.9", d: "17/12/2026", t: "🗣 Voix au choix + mode Haut-parleur", n: [
     "Mode Haut-parleur : l'animateur envoie un lien à ouvrir sur l'appareil branché à l'enceinte (jack ou Bluetooth) ; musique, voix et bruitages sortent de lui, l'écran TV se met en muet. Bouton pour remettre le son sur l'écran",
     "Animateur (panneau musique) : liste des voix françaises de l'appareil qui joue le son, avec « Écouter cette voix » ; le choix s'applique à toute la partie",

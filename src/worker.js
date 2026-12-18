@@ -117,6 +117,9 @@ export default {
     if (url.pathname === "/api/create" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const memId = /^[A-Za-z0-9]{8,32}$/.test(String(body.mem || "")) ? String(body.mem) : ""; // mémoire des questions déjà posées, propre à l'appareil de l'animateur
+      body.mem = memId;
+      body.seed = memId ? await env.ROOMS.get(env.ROOMS.idFromName("mem-" + memId)).memGet().catch(() => null) : null;
       for (let i = 0; i < 5; i++) {
         const code = Array.from({ length: 5 }, () => A[rnd(A.length)]).join("");
         const res = await env.ROOMS.get(env.ROOMS.idFromName(code)).create(body);
@@ -176,7 +179,7 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get("g"); });
   }
 
-  async create({ mode, name, target, style, teams, noscreen, minis }) {
+  async create({ mode, name, target, style, teams, noscreen, minis, mem, seed }) {
     if (this.g) return null;
     this.g = {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
@@ -191,8 +194,29 @@ export class Room extends DurableObject {
       stage: "lobby", score: 0, joker: true,
       players: {}, entries: {}, cur: null, duel: null, usedQ: [], spins: 0,
     };
+    if (mem) { // les questions, gages, mimes et défis déjà vus aux parties précédentes ne reviennent pas
+      this.g.mem = mem;
+      for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) this.g[k] = Array.isArray(seed?.[k]) ? seed[k].slice() : [];
+    }
     await this.save();
     return { tvKey: this.g.tvKey, aKey: this.g.aKey };
+  }
+
+  // ----- mémoire des contenus déjà posés (une « salle » spéciale par appareil d'animateur) -----
+  async memGet() { return (await this.ctx.storage.get("memo")) || {}; }
+  async memPut(o) {
+    const out = {};
+    for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) out[k] = (Array.isArray(o?.[k]) ? o[k] : []).slice(-4000).map((x) => (typeof x === "number" ? x : String(x).slice(0, 400)));
+    await this.ctx.storage.put("memo", out);
+    await this.ctx.storage.setAlarm(Date.now() + 365 * 86400e3); // oubliée après un an sans partie
+  }
+  async memReset() { await this.ctx.storage.delete("memo"); }
+  memPush() {
+    const g = this.g; if (!g?.mem) return;
+    const sig = ["usedQ", "usedG", "usedM", "usedD", "usedVF"].map((k) => (g[k] || []).length).join(",");
+    if (sig === this._msig) return;
+    this._msig = sig;
+    this.ctx.waitUntil(this.env.ROOMS.get(this.env.ROOMS.idFromName("mem-" + g.mem)).memPut({ usedQ: g.usedQ, usedG: g.usedG, usedM: g.usedM, usedD: g.usedD, usedVF: g.usedVF }).catch(() => {}));
   }
 
   async pairOpen() { // salle de jumelage : un écran attend qu'un animateur le relie à sa partie
@@ -244,6 +268,7 @@ export class Room extends DurableObject {
       if (this.g.mime?.step !== "play") await this.ctx.storage.setAlarm(Date.now() + 90 * 86400e3);
     }
     await this.ctx.storage.put("g", this.g);
+    this.memPush();
   }
 
   async fetch(req) {
@@ -1281,7 +1306,7 @@ export class Room extends DurableObject {
         Object.values(g.entries).forEach((e) => (e.used = false));
         Object.values(g.players).forEach((p) => { p.pts = 0; p.jk = 2; p.dfl = 2; });
         g.ts = [0, 0, 0, 0]; g.tn = {}; g.turn = null;
-        Object.assign(g, { contentOk: false, score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, usedG: [], usedM: [], cur: null, duel: null, mime: null, quiz: null, stage: "lobby" });
+        Object.assign(g, { contentOk: false, score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, ...(g.mem ? {} : { usedG: [], usedM: [] }), cur: null, duel: null, mime: null, quiz: null, stage: "lobby" });
         return true;
       case "query": // musique demandée par l'animateur
         if (!clean(m.q, 120)) return false;
@@ -1329,6 +1354,10 @@ export class Room extends DurableObject {
         g.music = !g.music; return true;
       case "spkoff": // retour du son sur l'écran
         g.spkOff = true; return true;
+      case "memreset": // l'animateur remet à zéro la mémoire des questions, gages, mimes et défis déjà posés
+        for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) g[k] = [];
+        if (g.mem) { this._msig = ""; this.ctx.waitUntil(this.env.ROOMS.get(this.env.ROOMS.idFromName("mem-" + g.mem)).memReset().catch(() => {})); }
+        return true;
       case "voicepick": // voix du présentateur choisie par l'animateur (nom exact d'une voix de l'appareil qui parle)
         g.vname = typeof m.name === "string" ? m.name.slice(0, 80) : ""; return true;
       case "voicetest":
@@ -1701,7 +1730,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.spk; } catch { return false; } }); base.vl = g.vlist || []; base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.spk; } catch { return false; } }); base.vl = g.vlist || []; base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
