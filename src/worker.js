@@ -1203,8 +1203,10 @@ export class Room extends DurableObject {
           g.stage = "spinning";
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []).concat(c.grimace !== false && g.turn ? ["grimace"] : []);
-          const k = kinds[rnd(kinds.length)] || "gage";
+          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []).concat(c.grimace !== false && g.turn && (g.spins || 0) - (g.grimAt ?? -99) >= 6 ? ["grimace"] : []); // grimace : au plus une fois tous les 6 tours de roue
+          const fresh = kinds.filter((x) => x !== g.lastK); // jamais deux fois de suite la même case
+          const k = (fresh.length ? fresh : kinds)[rnd((fresh.length ? fresh : kinds).length)] || "gage";
+          g.lastK = k; if (k === "grimace") g.grimAt = g.spins || 0;
           if (k === "grimace") { // case GRIMACE : le joueur du moment fait sa plus belle grimace en photo
             g.spins++;
             g.cur = { kind: "grimace", votes: {} };
