@@ -722,3 +722,10 @@ body.lobbyon[data-lobn="xl"] .lobbylogo{height:calc(8*var(--vh))!important;max-h
 .lobgrid .lp b{font-size:max(1.4vh,calc(var(--ph,6vh)*.2))!important}
 body.lobbyon .stage .lobgrid .lobbychips{max-height:100%!important;width:100%}
 body.lobbyon .stage .lobgrid{padding:calc(1.5*var(--vh)) 0}
+/* v2.13.6 : QR plus petit avec le code et le nombre d'inscrits à côté ; noms sans chevauchement */
+.tv .side .qrrow{display:flex;align-items:center;justify-content:center;gap:2vw}
+.tv .side .qrrow .qr{width:min(calc(18*var(--vh)),28vw)!important;flex:none}
+.tv .side .qrrow .qrinfo{display:flex;flex-direction:column;align-items:flex-start;gap:.3em;text-align:left}
+.tv .side .qrrow .qrinfo p{margin:0}
+.lobbychips .lp{max-width:calc(var(--ph,6vh)*1.6);min-width:0}
+.lobbychips .lp b{white-space:normal!important;max-width:100%!important;text-align:center;line-height:1.1;overflow-wrap:anywhere;font-size:max(1.5vh,calc(var(--ph,6vh)*.17))!important}
