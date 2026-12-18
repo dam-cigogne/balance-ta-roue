@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.21";
+const APP_VERSION = "2.13.22";
 const CHANGELOG = [
+  { v: "2.13.22", d: "18/12/2026", t: "✏️ Dessin stable à la télé, grimace sans confusion", n: ["Dessin : à la télé, le dessin n'est plus reconstruit à chaque mise à jour (plus de clignotement ni de saut)","Grimace : le bloc « envoyer une photo au diaporama » est masqué pendant la grimace, pour que la photo parte bien dans la grimace et s'affiche en grand"] },
   { v: "2.13.21", d: "18/12/2026", t: "🤪 Grimace vraiment en grand", n: ["Grimace : la photo (petite, 400 px) est maintenant agrandie pour remplir toute la hauteur de la télé"] },
   { v: "2.13.20", d: "18/12/2026", t: "⌨️ Le clavier ne se ferme plus", n: ["Dicton, quiz écrit, calcul… : quand tu tapes ta réponse, la page ne se reconstruit plus (le clavier restait fermé / la page sautait). Elle se met à jour dès que tu quittes le champ ou que l'épreuve change"] },
   { v: "2.13.19", d: "18/12/2026", t: "📜 Dicton : l'annonce à la télé", n: ["Dicton : l'écran d'annonce affichait « undefined » au lieu de l'explication ; corrigé (et plus jamais de texte vide « undefined » sur une annonce)"] },
