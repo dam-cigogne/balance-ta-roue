@@ -1434,10 +1434,10 @@ export class Room extends DurableObject {
         const cats = Object.keys(MIMES), draw = !!m.draw, cat = draw ? "✏️ Dessin" : cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
         g.usedM ||= [];
         let list = MIMES[cat], lv = "e";
-        if (draw) { // dessin facile ou difficile : la part de difficiles se règle (1 sur 3 par défaut)
+        if (draw) { // dessin facile ou difficile : la part de difficiles se règle (1 sur 2 par défaut)
           const ban = new Set(g.dban || []), mine = g.dmine || [], ok = (w) => !ban.has(w);
           const easy = [...DRAWS, ...mine.filter((x) => x.l !== "h").map((x) => x.t)].filter(ok), hard = [...DRAWS_HARD, ...mine.filter((x) => x.l === "h").map((x) => x.t)].filter(ok);
-          const wantHard = hard.length > 0 && (!easy.length || rnd(100) < (g.dhard ?? 33));
+          const wantHard = hard.length > 0 && (!easy.length || rnd(100) < (g.dhard ?? 50));
           list = wantHard ? hard : easy.length ? easy : DRAWS; lv = wantHard ? "h" : "e";
         }
         let free = list.filter((w) => !g.usedM.includes(w));
@@ -1754,7 +1754,7 @@ export class Room extends DurableObject {
     const g = this.g;
     const all = Object.values(g.entries);
     const players = Object.entries(g.players);
-    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, ds: g.dsec || 90, dh: g.dhard ?? 33, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
+    const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, ds: g.dsec || 90, dh: g.dhard ?? 50, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];

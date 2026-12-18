@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.3";
+const APP_VERSION = "2.13.4";
 const CHANGELOG = [
+  { v: "2.13.4", d: "18/12/2026", t: "✏️ Dessin : 1 sur 2 difficile par défaut", n: ["Réglage du dessin : par défaut un dessin sur deux est difficile (au lieu d'un sur trois)"] },
   { v: "2.13.3", d: "18/12/2026", t: "📸 Photos des inscrits à l'écran d'attente", n: [
     "Pendant l'attente, la photo de chaque inscrit s'affiche sous son nom (qui bat doucement) ; sans photo, on voit son initiale",
   ] },

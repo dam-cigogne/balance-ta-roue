@@ -668,7 +668,7 @@ function drawPop() { // durée du dessin et part de dessins difficiles
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
   const secs = [60, 90, 120, 150, 180], hards = [[0, "Que des faciles"], [33, "1 sur 3 difficile"], [50, "1 sur 2"], [100, "Que des difficiles"]];
   const draw = () => {
-    const sec = S?.ds || 90, hd = S?.dh ?? 33;
+    const sec = S?.ds || 90, hd = S?.dh ?? 50;
     d.innerHTML = `<div class="cbox"><h1>✏️ Réglages du dessin</h1><h3 class="sub">⏱ Durée</h3><div class="pillrow">${secs.map((x) => `<button class="alt ${x === sec ? "on" : ""}" data-sec="${x}">${durTxt(x).replace(" minutes", " min").replace(" minute", " min")}</button>`).join("")}</div><h3 class="sub">🔥 Difficulté</h3><div class="pillrow">${hards.map(([v, t]) => `<button class="alt ${v === hd ? "on" : ""}" data-hd="${v}">${t}</button>`).join("")}</div><button class="alt" id="dlist">📋 Liste des dessins (voir, ajouter, retirer)</button><button id="dok">✅ Fermer</button></div>`;
     d.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => send({ t: "drawset", sec: +b.dataset.sec })));
     d.querySelectorAll("[data-hd]").forEach((b) => (b.onclick = () => send({ t: "drawset", hard: +b.dataset.hd })));
