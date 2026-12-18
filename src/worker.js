@@ -639,7 +639,7 @@ export class Room extends DurableObject {
   }
 
   duels() { const c = this.cont(), l = []; for (const [k, f] of Object.entries(DUEL_KEYS)) if (c[f] !== false) l.push(k); if (c.df === true && !this.g.minis) l.push("fight"); return l.length ? l : ["calc"]; }
-  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, fight: true, calc: true, auto: false }; }
+  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, grimace: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
@@ -1156,8 +1156,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.minis || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, dicton: m.dicton === undefined ? true : !!m.dicton, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc };
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.dicton && !c.fight && !c.calc) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, dicton: m.dicton === undefined ? true : !!m.dicton, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc, grimace: m.grimace === undefined ? true : !!m.grimace };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.dicton && !c.fight && !c.calc && !c.grimace) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -1196,21 +1196,21 @@ export class Room extends DurableObject {
           g.stage = "photo";
           return true;
         }
-        if (g.bankOnly && g.spins > 0 && g.turn && this.cont().gage && rnd(7) === 0) { // case GRIMACE
-          g.spins++;
-          g.cur = { kind: "grimace", votes: {} };
-          g.grim = { pid: g.turn.pid, step: "shot", v: 0 };
-          g.stage = "grimace";
-          return true;
-        }
         if (g.minis && g.turn) { // partie Mini-jeux : la roue tombe toujours sur un jeu de défi pour le joueur du moment
           g.stage = "idle";
           if (this.minisDuel()) { g.spins++; return true; }
           g.stage = "spinning";
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []);
+          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []).concat(c.grimace !== false && g.turn ? ["grimace"] : []);
           const k = kinds[rnd(kinds.length)] || "gage";
+          if (k === "grimace") { // case GRIMACE : le joueur du moment fait sa plus belle grimace en photo
+            g.spins++;
+            g.cur = { kind: "grimace", votes: {} };
+            g.grim = { pid: g.turn.pid, step: "shot", v: 0 };
+            g.stage = "grimace";
+            return true;
+          }
           if (k === "quiz" || k === "mime" || k === "draw" || k === "mini") {
             g.stage = "idle";
             if (this.command(k === "quiz" ? { t: "quiz" } : k === "mini" ? { t: "mini" } : { t: "mime", draw: k === "draw" })) {
@@ -1423,10 +1423,10 @@ export class Room extends DurableObject {
           if (![...Object.values(DUEL_KEYS), "df"].some((k) => (k === "df" ? c.df === true : c[k] !== false))) return false;
           g.content = c; return true;
         }
-        if (g.minis || !g.bankOnly || !["gage", "quiz", "mime", "draw", ...MINIS].includes(m.k)) return false;
+        if (g.minis || !g.bankOnly || !["gage", "quiz", "mime", "draw", "grimace", ...MINIS].includes(m.k)) return false;
         const c = { ...this.cont() };
-        c[m.k] = MINIS.includes(m.k) ? c[m.k] === false : !c[m.k];
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && MINIS.every((k) => c[k] === false)) return false;
+        c[m.k] = [...MINIS, "grimace"].includes(m.k) ? c[m.k] === false : !c[m.k];
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && c.grimace === false && MINIS.every((k) => c[k] === false)) return false;
         g.content = c; return true;
       }
       case "adefi": return this.adminDuel(m.k, m.a, m.b);

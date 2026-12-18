@@ -1,7 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
 const APP_VERSION = "2.13.11";
 const CHANGELOG = [
-  { v: "2.13.11", d: "18/12/2026", t: "🔁 Chacun son tour + titre centré", n: ["Solo : l'ordre des tours est strict (ordre d'inscription), plus de joueur qui rejoue deux fois de suite ; un téléphone en veille garde sa place 30 min","Nom de la soirée centré au-dessus du tableau des scores"] },
+  { v: "2.13.11", d: "18/12/2026", t: "🔁 Tours stricts, titre centré, 🤪 Grimace au choix", n: ["🤪 Grimace : vrai choix dans « Au programme » et dans le pop-up de départ (avant, elle sortait au hasard avec les gages)","Solo : l'ordre des tours est strict (ordre d'inscription), plus de joueur qui rejoue deux fois de suite ; un téléphone en veille garde sa place 30 min","Nom de la soirée centré au-dessus du tableau des scores"] },
   { v: "2.13.10", d: "18/12/2026", t: "📺 Attente : plus rien ne dépasse à droite", n: ["Écran d'attente : les photos des inscrits restent dans l'écran (elles dépassaient à droite)"] },
   { v: "2.13.9", d: "18/12/2026", t: "📺 Attente : photos sur toute la largeur", n: ["Écran d'attente : à partir de 3 joueurs, les photos occupent toute la largeur sous le logo et le QR, plus grosses et sans être coupées ; le logo reste bien visible"] },
   { v: "2.13.8", d: "18/12/2026", t: "🪑 Chaise musicale : musique à part", n: ["Chaise musicale : une musique bien différente de la playlist habituelle (tubes de fête de type Macarena, Village People…) pour ne pas confondre ; la playlist reprend après le jeu"] },
