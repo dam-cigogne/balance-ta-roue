@@ -521,13 +521,13 @@ function guest(code) {
   let pickedTeam = null, nn = [];
   const form = (name, mode, teams) => {
     if (asked) return; asked = true;
-    app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><p class="sub">${mode === "teams" || mode === "solo" ? "Donne ton prénom et ton nom pour entrer dans la partie : gages, quiz et mimes entre amis !" : `${esc(name)} ne saura pas que c'est toi… sauf s'il devine.`}</p>
-      <div class="card"><input id="f" maxlength="20" placeholder="Prénom" value="${esc(who.first)}"><input id="l" maxlength="20" placeholder="Nom" value="${esc(who.last)}">
+    app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><p class="sub">${mode === "teams" || mode === "solo" ? "Donne ton prénom (le nom est facultatif) pour entrer dans la partie : gages, quiz et mimes entre amis !" : `${esc(name)} ne saura pas que c'est toi… sauf s'il devine.`}</p>
+      <div class="card"><input id="f" maxlength="20" placeholder="Prénom" value="${esc(who.first)}"><input id="l" maxlength="20" placeholder="${mode === "teams" || mode === "solo" ? "Nom (facultatif)" : "Nom"}" value="${esc(who.last)}">
       ${teams ? `<p class="sub">Choisis ton équipe</p><div class="row">${teams.map((t, i) => `<button class="alt" style="--c:${t.color}" data-pt="${i}">${t.ico} ${t.name}</button>`).join("")}</div>` : ""}<button id="in">J'entre dans la partie</button><p class="sub">📌 Retiens bien ton prénom et ton nom : le jour J, rescanne ce QR (ou rouvre ce lien) et remets exactement les mêmes pour retrouver ta fiche.</p></div></div>`;
     on("[data-pt]", (b) => { pickedTeam = +b.dataset.pt; app.querySelectorAll("[data-pt]").forEach((x) => x.classList.toggle("on", x === b)); });
     on("#in", () => {
       who.first = app.querySelector("#f").value.trim(); who.last = app.querySelector("#l").value.trim();
-      if (!who.first || !who.last) return;
+      if (!who.first || (!who.last && mode !== "teams" && mode !== "solo")) return;
       joined = true; store.set("btr-in-" + code, "1");
       store.set("btr-first", who.first); store.set("btr-last", who.last);
       send({ t: "hello", role: "p", token, ...who, team: pickedTeam });

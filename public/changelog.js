@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.11";
+const APP_VERSION = "2.13.12";
 const CHANGELOG = [
+  { v: "2.13.12", d: "18/12/2026", t: "✍️ Nom facultatif en solo / équipes", n: ["Solo et Équipes : le prénom suffit pour entrer dans la partie, le nom est facultatif (toujours obligatoire en Anniversaire et EVG/EVJF)"] },
   { v: "2.13.11", d: "18/12/2026", t: "🔁 Tours stricts, titre centré, 🤪 Grimace au choix", n: ["🤪 Grimace : vrai choix dans « Au programme » et dans le pop-up de départ (avant, elle sortait au hasard avec les gages)","Solo : l'ordre des tours est strict (ordre d'inscription), plus de joueur qui rejoue deux fois de suite ; un téléphone en veille garde sa place 30 min","Nom de la soirée centré au-dessus du tableau des scores"] },
   { v: "2.13.10", d: "18/12/2026", t: "📺 Attente : plus rien ne dépasse à droite", n: ["Écran d'attente : les photos des inscrits restent dans l'écran (elles dépassaient à droite)"] },
   { v: "2.13.9", d: "18/12/2026", t: "📺 Attente : photos sur toute la largeur", n: ["Écran d'attente : à partir de 3 joueurs, les photos occupent toute la largeur sous le logo et le QR, plus grosses et sans être coupées ; le logo reste bien visible"] },

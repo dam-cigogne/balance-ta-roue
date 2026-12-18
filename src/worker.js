@@ -478,10 +478,11 @@ export class Room extends DurableObject {
       let pid = Object.keys(g.players).find((id) => g.players[id].token === m.token);
       if (!pid) {
         const first = clean(m.first, 20), last = clean(m.last, 20);
-        if (!first || !last) return ws.send(JSON.stringify({ t: "needName", name: g.name, mode: g.mode, teams: g.mode === "teams" ? TEAMS.slice(0, g.nt) : null }));
+        const needLast = g.mode !== "solo" && g.mode !== "teams"; // nom facultatif en solo / équipes
+        if (!first || (needLast && !last)) return ws.send(JSON.stringify({ t: "needName", name: g.name, mode: g.mode, teams: g.mode === "teams" ? TEAMS.slice(0, g.nt) : null }));
         // même prénom et nom déjà inscrits (autre téléphone, navigateur vidé) : on propose de retrouver sa place
         const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-        const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`));
+        const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`.trim()));
         if (twin && !m.reclaim) return ws.send(JSON.stringify({ t: "exists", who: g.players[twin].name }));
         if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
         if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
@@ -491,7 +492,7 @@ export class Room extends DurableObject {
           const size = (t) => Object.values(g.players).filter((p) => p.team === t).length;
           team = Number.isInteger(m.team) && m.team >= 0 && m.team < g.nt ? m.team : [...Array(g.nt).keys()].sort((a, b) => size(a) - size(b))[0];
         }
-        g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`, pts: 0, team };
+        g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`.trim(), pts: 0, team };
       }
       att = { role: "p", pid, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) };
     }
