@@ -744,3 +744,4 @@ body.lobbyon[data-lobn="xl"] .lobbylogo{height:calc(20*var(--vh))!important;max-
 body.lobbyon .stage .lobgrid{top:calc(41*var(--vh))}
 body.lobbyon .stage .lobgrid .chips,body.lobbyon .stage .lobgrid .lobbychips{max-height:none!important;overflow:visible!important}
 body.lobbyon .stage .lobgrid{left:4vw;right:4vw}
+body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
