@@ -1,9 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS, DRAWS_HARD } from "./mimes.js";
-import { VF, DEFIS } from "./minis.js";
+import { VF, DEFIS, DICTONS } from "./minis.js";
 const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe", "noel", "nouvelan"]; // arrière-plans animés de la télé
-const MINIS = ["vf", "chaise", "pred"]; // les mini-jeux de la roue, activables un par un (face à face et calcul : réservés aux défis)
+const MINIS = ["vf", "chaise", "pred", "dicton"]; // les mini-jeux de la roue, activables un par un (face à face et calcul : réservés aux défis)
 const CALC_L = ["facile", "moyen", "dur"];
 const DUEL_KEYS = { calc: "dc", quiz: "dq", vf: "dv", pen: "dp", ref: "dr", tap: "dt", rps: "ds", hot: "dh", arm: "da", s5: "d5", simon: "dm", odd: "do", ttt: "dx", bat: "db" }; // épreuves des défis et de la partie Mini-jeux
 const GAME_K = ["pen", "ref", "tap", "rps", "hot", "arm", "s5", "simon", "odd", "ttt", "bat"];
@@ -185,7 +185,7 @@ export class Room extends DurableObject {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || (minis && mode === "solo" ? "Mini-jeux" : { teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
       minis: !!minis && mode === "solo", // partie « Mini-jeux » : la roue ne contient que les jeux de défi
-      content: minis && mode === "solo" ? { gage: false, quiz: false, mime: false, draw: false, vf: false, chaise: false, pred: false, fight: false, calc: false, auto: false } : undefined,
+      content: minis && mode === "solo" ? { gage: false, quiz: false, mime: false, draw: false, vf: false, chaise: false, pred: false, dicton: false, fight: false, calc: false, auto: false } : undefined,
       noscreen: !!noscreen, bankOnly: mode === "solo" || mode === "teams", // solo et équipes : uniquement gages et quiz de l'appli
        nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
@@ -543,6 +543,12 @@ export class Room extends DurableObject {
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (g.stage === "mini" && g.mini && g.players[pid]) { // mini-jeux
       const d = g.mini, now = Date.now();
+      if (m.t === "mdi" && d.type === "dicton" && d.step === "play" && !d.ans[pid]) {
+        d.tries ||= {}; const t = String(m.s || "").slice(0, 80);
+        if (norm(t).replace(/ /g, "") === d.good) { d.ans[pid] = { ms: now - d.at }; d.tries[pid] = null; if (Object.keys(g.players).every((id) => d.ans[id])) this.dictonFinish(); }
+        else d.tries[pid] = (d.tries[pid] || 0) + 1;
+        return true;
+      }
       if (m.t === "mv" && d.type === "vf" && d.step === "play" && !d.ans[pid]) {
         d.ans[pid] = { a: !!m.a, ms: now - d.at };
         if (Object.keys(g.players).every((id) => d.ans[id])) this.vfFinish();
@@ -632,7 +638,7 @@ export class Room extends DurableObject {
   }
 
   duels() { const c = this.cont(), l = []; for (const [k, f] of Object.entries(DUEL_KEYS)) if (c[f] !== false) l.push(k); if (c.df === true && !this.g.minis) l.push("fight"); return l.length ? l : ["calc"]; }
-  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, fight: true, calc: true, auto: false }; }
+  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
@@ -714,7 +720,7 @@ export class Room extends DurableObject {
     d.found.push(pid);
     const rank = d.found.length, pts = rank === 1 ? 3 : rank === 2 ? 2 : 1; // le plus rapide gagne le plus
     this.ptsTo(pid, pts - (d.part?.[pid] || 0)); // le demi-point déjà gagné est déduit
-    if (d.draw) this.ptsTo(d.pid, rank === 1 ? 4 : 1); // dessin : le dessinateur gagne plus que le meilleur devineur (+4 au 1er trouvé, +1 par autre)
+    if (d.draw) { if (rank <= 2) this.ptsTo(d.pid, rank === 1 ? 2 : 1); } // dessin : le dessinateur gagne +2 quand le 1er trouve, +1 au 2e, puis plus rien
     else if (rank === 1) this.ptsTo(d.pid, 1); // le mimeur marque 1 point s'il fait trouver au moins une personne (anti-triche)
     d.pts = { ...(d.pts || {}), [pid]: pts };
     if (Object.keys(g.players).every((id) => id === d.pid || d.found.includes(id))) d.step = "done";
@@ -748,6 +754,12 @@ export class Room extends DurableObject {
     return top;
   }
 
+  dictonFinish() { // dicton : le plus rapide à retrouver les mots gagne 2, les autres bonnes réponses 1
+    const d = this.g.mini; d.step = "done"; d.res = {};
+    let first = true;
+    for (const [id, a] of Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms)) { const n = first ? 2 : 1; first = false; this.ptsTo(id, n); d.res[id] = n; }
+    return true;
+  }
   vfFinish() { // vrai ou faux : le plus rapide parmi les bonnes réponses gagne 2, les autres bonnes réponses 1
     const g = this.g, d = g.mini;
     d.step = "done"; d.res = {};
@@ -1051,6 +1063,7 @@ export class Room extends DurableObject {
     const g = this.g, d = g.mini, now = Date.now();
     if (g.stage !== "mini" || !d) return false;
     if (d.type === "vf" && d.step === "play" && now >= d.until - 300) return this.vfFinish();
+    if (d.type === "dicton" && d.step === "play" && now >= d.until - 300) return this.dictonFinish();
     if ((d.chal || d.auto) && d.step === "done" && d.autoAt && now >= d.autoAt - 300) { this.command({ t: "next" }); return true; }
     if (d.type === "calc" && d.step === "play" && now >= d.until - 300) return this.calcNext();
     if (d.type === "game" && d.step === "play" && now >= d.until - 150) return this.gameTick();
@@ -1142,8 +1155,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.minis || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc };
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.fight && !c.calc) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, dicton: m.dicton === undefined ? true : !!m.dicton, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.dicton && !c.fight && !c.calc) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -1464,6 +1477,7 @@ export class Room extends DurableObject {
         const on = (k) => this.cont()[k] !== false, types = [];
         if (on("vf")) types.push("vf");
         if (on("chaise")) types.push("chaise");
+        if (on("dicton")) types.push("dicton");
         if (on("pred") && ids.length >= 2) types.push("pred");
         if (!types.length) return false;
         let pool = types.filter((t) => t !== g.lastMini);
@@ -1477,6 +1491,17 @@ export class Room extends DurableObject {
           if (!free.length) { g.usedVF = []; free = VF.map((_, i) => i); }
           const i = free[rnd(free.length)]; g.usedVF.push(i);
           d.item = VF[i]; d.ans = {};
+        } else if (type === "dicton") {
+          g.usedDI ||= [];
+          let free = DICTONS.map((_, i) => i).filter((i) => !g.usedDI.includes(i));
+          if (!free.length) { g.usedDI = []; free = DICTONS.map((_, i) => i); }
+          const i = free[rnd(free.length)]; g.usedDI.push(i);
+          const words = DICTONS[i].split(" "), cand = words.map((w, k) => k).filter((k) => norm(words[k]).replace(/ /g, "").length >= 4);
+          const nb = Math.min(cand.length, 1 + rnd(3)), hid = [];
+          while (hid.length < nb) { const k = cand[rnd(cand.length)]; if (!hid.includes(k)) hid.push(k); }
+          hid.sort((x, y) => x - y);
+          d.full = DICTONS[i]; d.show = words.map((w, k) => (hid.includes(k) ? "_".repeat(Math.max(3, w.replace(/[^A-Za-zÀ-ÿœ]/g, "").length)) : w)).join(" ");
+          d.hidden = hid.map((k) => words[k].replace(/[,.;!?]/g, "")); d.good = norm(d.hidden.join(" ")).replace(/ /g, ""); d.ans = {};
         } else if (type === "chaise") d.out = [];
         else if (type === "calc") { // duel de calcul : on provoque un adversaire (par défaut, le mieux classé)
           const top = Math.max(...others.map((id) => g.players[id].pts)), lead = others.filter((id) => g.players[id].pts === top);
@@ -1526,6 +1551,7 @@ export class Room extends DurableObject {
         d.at = Date.now();
         if (g.stage === "mini") {
           if (d.type === "vf") { d.step = "play"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); }
+          else if (d.type === "dicton") { d.step = "play"; d.until = d.at + 25000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); } // 8 s min : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s
           else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "fight" && d.chal) { d.step = "play"; d.until = d.at + 60000; this.ctx.storage.setAlarm(d.until); }
@@ -1584,7 +1610,10 @@ export class Room extends DurableObject {
     if (mn && !mn.botBusy) { // mini-jeux : les faux joueurs participent
       const bots = Object.keys(g.players).filter((id) => g.players[id].bot);
       const humansIn = Object.values(g.players).some((p) => !p.bot);
-      if (mn.type === "vf" && mn.step === "play") {
+      if (mn.type === "dicton" && mn.step === "play") {
+        const todo = bots.filter((id) => !mn.ans[id]);
+        if (todo.length) { mn.botBusy = true; later(3000 + rnd(12000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mdi", s: rnd(10) < 7 ? mn.hidden.join(" ") : "euh" }); });}
+      } else if (mn.type === "vf" && mn.step === "play") {
         const todo = bots.filter((id) => !mn.ans[id]);
         if (todo.length) { mn.botBusy = true; later(1500 + rnd(5000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mv", a: rnd(10) < 6 ? mn.item[1] : !mn.item[1] }); }); }
       } else if (mn.type === "chaise" && mn.step === "buzz" && bots.some((id) => !mn.out.includes(id))) {
@@ -1751,7 +1780,11 @@ export class Room extends DurableObject {
     if (g.mini) {
       const d = g.mini, nm = (id) => g.players[id]?.name || "", n = Object.keys(g.players).length, fin = d.step === "done";
       mini = { type: d.type, step: d.step, at: d.at, auto: !!d.auto, kinds: d.chal || d.auto ? this.duels() : null, left: d.until && d.kind !== "hot" && ["play", "bet", "answer", "buzz", "vote"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
-      if (d.type === "vf") {
+      if (d.type === "dicton") {
+        Object.assign(mini, { text: d.step === "ready" ? "" : d.show, nb: d.hidden.length, answered: Object.keys(d.ans).length, total: n, full: fin ? d.full : null,
+          res: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), ok: !!d.ans[id], pts: d.res?.[id] || 0, ms: d.ans[id]?.ms || 0 })).filter((r) => r.ok) : null });
+        if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meTries = d.tries?.[pid] || 0; }
+      } else if (d.type === "vf") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.item[0], truth: fin ? d.item[1] : null, answered: Object.keys(d.ans).length, total: n,
           res: fin ? Object.entries(d.ans).map(([id, a]) => ({ name: nm(id), a: a.a, pts: d.res?.[id] || 0 })) : null });
         if (role === "p") mini.meA = d.ans[pid] ? d.ans[pid].a : null;

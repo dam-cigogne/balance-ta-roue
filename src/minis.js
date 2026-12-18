@@ -28,3 +28,25 @@ export const DEFIS = [
   "Qui fait la meilleure imitation d'une célébrité ? (les autres jugent)", "Qui tient le plus longtemps en chaise (dos au mur, sans bouger) ?", "Qui chante le mieux le refrain d'une chanson tirée au sort par les autres ?",
   "Qui compte à l'envers de 50 à 0 le plus vite ?", "Qui fait le plus de sauts sur place en 15 secondes ?", "Qui raconte la meilleure blague ? (les autres jugent)",
 ];
+
+// Dictons et proverbes : on cache 1 à 3 mots au hasard, le plus rapide à les retrouver gagne
+export const DICTONS = [
+  "Petit à petit, l'oiseau fait son nid", "Qui sème le vent récolte la tempête", "L'habit ne fait pas le moine", "Tel père, tel fils", "Après la pluie, le beau temps",
+  "Pierre qui roule n'amasse pas mousse", "Rira bien qui rira le dernier", "Chat échaudé craint l'eau froide", "À cœur vaillant rien d'impossible", "Il n'y a pas de fumée sans feu",
+  "Les chiens ne font pas des chats", "Mieux vaut tard que jamais", "Qui va à la chasse perd sa place", "L'argent ne fait pas le bonheur", "Aide-toi, le ciel t'aidera",
+  "La nuit porte conseil", "Tout ce qui brille n'est pas or", "Un tiens vaut mieux que deux tu l'auras", "Les murs ont des oreilles", "Qui aime bien châtie bien",
+  "On n'est jamais si bien servi que par soi-même", "À chaque jour suffit sa peine", "Le temps, c'est de l'argent", "Chaque chose en son temps", "Les petits ruisseaux font les grandes rivières",
+  "Quand le chat n'est pas là, les souris dansent", "Il faut tourner sept fois sa langue dans sa bouche avant de parler", "Rien ne sert de courir, il faut partir à point", "La faim justifie les moyens", "Qui ne dit mot consent",
+  "L'union fait la force", "Un malheur n'arrive jamais seul", "Les bons comptes font les bons amis", "Loin des yeux, loin du cœur", "Toute peine mérite salaire",
+  "Il ne faut pas vendre la peau de l'ours avant de l'avoir tué", "La critique est aisée mais l'art est difficile", "Les cordonniers sont toujours les plus mal chaussés", "Après l'effort, le réconfort", "Au royaume des aveugles, les borgnes sont rois",
+  "Ce n'est pas la peine de réveiller le chat qui dort", "On ne change pas une équipe qui gagne", "À l'impossible nul n'est tenu", "Il ne faut pas mettre tous ses œufs dans le même panier", "Les loups ne se mangent pas entre eux",
+  "Qui se ressemble s'assemble", "Qui trop embrasse mal étreint", "Autres temps, autres mœurs", "La curiosité est un vilain défaut", "Mieux vaut prévenir que guérir",
+  "C'est en forgeant qu'on devient forgeron", "Bien mal acquis ne profite jamais", "Il vaut mieux être seul que mal accompagné", "L'appétit vient en mangeant", "Quand on parle du loup, on en voit la queue",
+  "Le mieux est l'ennemi du bien", "Les apparences sont trompeuses", "La parole est d'argent, le silence est d'or", "Un homme averti en vaut deux", "Il n'y a que le premier pas qui coûte",
+  "Pas de nouvelles, bonnes nouvelles", "Les voyages forment la jeunesse", "L'erreur est humaine", "Charité bien ordonnée commence par soi-même", "Le jeu n'en vaut pas la chandelle",
+  "Tout vient à point à qui sait attendre", "Qui veut voyager loin ménage sa monture", "À force de tirer sur la corde, elle finit par casser", "La plus belle fille du monde ne peut donner que ce qu'elle a", "Chassez le naturel, il revient au galop",
+  "Une hirondelle ne fait pas le printemps", "En avril, ne te découvre pas d'un fil", "En mai, fais ce qu'il te plaît", "Noël au balcon, Pâques au tison", "À la Saint-Glinglin",
+  "Ventre affamé n'a point d'oreilles", "Le soleil luit pour tout le monde", "Mauvaise herbe pousse toujours", "Il n'est pire sourd que celui qui ne veut pas entendre", "Dis-moi qui tu hantes, je te dirai qui tu es",
+  "La fin justifie les moyens", "Plus on est de fous, plus on rit", "Après moi le déluge", "Ce qui ne tue pas rend plus fort", "Qui paie ses dettes s'enrichit",
+  "Les jours se suivent et ne se ressemblent pas", "Il faut battre le fer tant qu'il est chaud", "Une fois n'est pas coutume", "Mieux vaut être riche et bien portant que pauvre et malade", "On reconnaît l'arbre à ses fruits"
+];

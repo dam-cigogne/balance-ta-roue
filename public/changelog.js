@@ -5,6 +5,8 @@ const CHANGELOG = [
     "Bras de fer : le gros bouton « TAPE TAPE » s'affiche enfin sur les téléphones (il disparaissait tout seul)",
     "Patate chaude : une mèche qui se consume (visible sur la télé et les téléphones) montre le temps qui reste avant l'explosion",
     "Les règles du jeu restent affichées sur tous les téléphones pendant la partie (même pour un défi lancé par l'animateur)",
+    "Nouveau mini-jeu « 📜 Dicton à trous » dans la roue (solo et équipes) : 1 à 3 mots cachés, la phrase en grand sur la télé avec des traits _____, le plus rapide à écrire les mots gagne +2, les autres bonnes réponses +1 (activable dans « Au programme »)",
+    "Dessin : le dessinateur gagne +2 quand le 1er trouve, +1 quand le 2e trouve (avant +4 puis +1 par autre)",
     "Annonce d'un défi : « DÉFI ! » en très grand sur tout l'écran, la roue laisse la place",
     "Toutes les règles des mini-jeux réécrites en étapes ①②③ pour les débutants ; défi des couleurs : « REGARDE… » puis « À TOI ! » bien visibles",
   ] },
