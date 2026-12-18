@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.26";
+const APP_VERSION = "2.13.27";
 const CHANGELOG = [
+  { v: "2.13.27", d: "18/12/2026", t: "🔤 Petit bac + 🪢 Pendu", n: ["Nouveau mini-jeu « Petit bac » (solo et équipes) : une lettre et une catégorie, le plus rapide gagne +2, le deuxième +1 ; l'animateur peut refuser un mot", "Nouveau défi « Pendu » : chacun son tour une lettre, le bonhomme se dessine sur la télé à chaque erreur ; celui qui trouve le mot gagne, celui qui fait pendre le bonhomme perd", "Programme : le Petit bac et le Pendu se cochent comme les autres jeux"] },
   { v: "2.13.26", d: "18/12/2026", t: "🔢 Chiffres en lettres acceptés", n: ["Quiz et mime : « quatre » et « 4 » comptent comme la même réponse (aussi « quatre-vingt-dix-sept » = 97, « vingt et un » = 21, « mille » = 1000…)"] },
   { v: "2.13.25", d: "18/12/2026", t: "⏱️ Stop au chrono : temps variable", n: ["Le défi « Stop à 5 secondes » devient « Stop au chrono » : le temps à viser change à chaque fois (4, 5, 6, 7, 8, 9, 10, 12 ou 15 secondes) et s'affiche sur le téléphone"] },
   { v: "2.13.24", d: "18/12/2026", t: "🎨 Couleurs : le temps de se préparer + ⚽ penalty sans spoiler", n: ["Penalty : la voix et les applaudissements attendent la fin du tir à l'écran avant d'annoncer « But ! » ou « Arrêté ! »","Défi des couleurs : 3 secondes de préparation avant que les tuiles s'allument, avec un message « Prépare-toi ! »"] },

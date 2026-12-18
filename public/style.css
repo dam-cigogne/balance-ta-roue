@@ -767,3 +767,19 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 /* v2.13.23 : dicton : phrases longues réduites pour ne jamais dépasser de l'écran */
 .dictbig{box-sizing:border-box;width:100%;padding:0 2vw;overflow-wrap:anywhere}
 .dictbig.dl{font-size:min(5.4vw,calc(8.4*var(--vh)))}
+
+/* petit bac + pendu */
+.bacletter{font-family:"Titre",system-ui,sans-serif;font-size:min(22vw,110px);line-height:1;color:#ffd24d;text-shadow:0 4px 0 rgba(0,0,0,.45);margin:.1em 0}
+.tv .bacletter{font-size:calc(16*var(--vh))}.tv .bacletter.big{font-size:calc(26*var(--vh))}.tv .bacletter~.dictbig{font-size:min(5.6vw,calc(8*var(--vh)))}
+.pdwrap{display:flex;align-items:center;justify-content:center;gap:3vw;margin:.4em 0}
+.pdsvg{width:min(34vw,170px);height:auto;flex:none}
+.tv .pdsvg{width:calc(40*var(--vh))}
+.pdr{min-width:0}
+.pdword{display:flex;flex-wrap:wrap;gap:.25em;justify-content:center}
+.pdl{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.9em;border-bottom:4px solid #e8d9b0;font-family:"Titre",system-ui,sans-serif;font-size:min(7vw,34px);color:#fff}
+.tv .pdl{font-size:calc(8*var(--vh))}
+.pdl.miss{color:#ff8a8a}
+.pdbad{color:#ff6b6b}
+.pdkb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:.6em 0}
+.pdk{padding:.6em 0;font-size:1.05em;border-radius:10px;border:0;background:#2b6cb0;color:#fff;font-weight:700}
+.pdk.used{opacity:.3}.pdk.bad{background:#a33;opacity:.5}

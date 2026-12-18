@@ -1,12 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { BANK } from "./questions.js";
 import { MIMES, DRAWS, DRAWS_HARD } from "./mimes.js";
-import { VF, DEFIS, DICTONS } from "./minis.js";
+import { VF, DEFIS, DICTONS, BAC_LETTERS, BAC_CATS, PENDU_WORDS } from "./minis.js";
 const BGS = ["plage", "neige", "foret", "espace", "fete", "ocean", "automne", "luxe", "noel", "nouvelan"]; // arrière-plans animés de la télé
-const MINIS = ["vf", "chaise", "pred", "dicton"]; // les mini-jeux de la roue, activables un par un (face à face et calcul : réservés aux défis)
+const MINIS = ["vf", "chaise", "pred", "dicton", "bac"]; // les mini-jeux de la roue, activables un par un (face à face et calcul : réservés aux défis)
 const CALC_L = ["facile", "moyen", "dur"];
-const DUEL_KEYS = { calc: "dc", quiz: "dq", vf: "dv", pen: "dp", ref: "dr", tap: "dt", rps: "ds", hot: "dh", arm: "da", s5: "d5", simon: "dm", odd: "do", ttt: "dx", bat: "db" }; // épreuves des défis et de la partie Mini-jeux
-const GAME_K = ["pen", "ref", "tap", "rps", "hot", "arm", "s5", "simon", "odd", "ttt", "bat"];
+const DUEL_KEYS = { calc: "dc", quiz: "dq", vf: "dv", pen: "dp", ref: "dr", tap: "dt", rps: "ds", hot: "dh", arm: "da", s5: "d5", simon: "dm", odd: "do", ttt: "dx", bat: "db", pendu: "dj" }; // épreuves des défis et de la partie Mini-jeux
+const GAME_K = ["pen", "ref", "tap", "rps", "hot", "arm", "s5", "simon", "odd", "ttt", "bat", "pendu"];
 const ODD_PAIRS = [["😀", "😃"], ["🍎", "🍏"], ["🐶", "🐕"], ["⚽", "🏀"], ["🔴", "🟠"], ["🌕", "🌝"], ["😠", "😡"], ["🐱", "🐈"], ["⭐", "🌟"], ["🍋", "🍊"], ["🚗", "🚙"], ["🕐", "🕑"], ["🙂", "🙃"], ["❤️", "🧡"], ["🔵", "🟦"], ["🦆", "🐥"]];
 const TTT_L = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const DUEL_MS = { calc: 15000, quiz: 20000, vf: 12000 };
@@ -203,7 +203,7 @@ export class Room extends DurableObject {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || (minis && mode === "solo" ? "Mini-jeux" : { teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
       minis: !!minis && mode === "solo", // partie « Mini-jeux » : la roue ne contient que les jeux de défi
-      content: minis && mode === "solo" ? { gage: false, quiz: false, mime: false, draw: false, vf: false, chaise: false, pred: false, dicton: false, fight: false, calc: false, auto: false } : undefined,
+      content: minis && mode === "solo" ? { gage: false, quiz: false, mime: false, draw: false, vf: false, chaise: false, pred: false, dicton: false, bac: false, fight: false, calc: false, auto: false } : undefined,
       noscreen: !!noscreen, bankOnly: mode === "solo" || mode === "teams", // solo et équipes : uniquement gages et quiz de l'appli
        nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
@@ -562,6 +562,16 @@ export class Room extends DurableObject {
     if (g.stage === "quiz") return this.quizAction(pid, m);
     if (g.stage === "mini" && g.mini && g.players[pid]) { // mini-jeux
       const d = g.mini, now = Date.now();
+      if (m.t === "mbac" && d.type === "bac" && d.step === "play" && !d.ans[pid]) {
+        const t = String(m.s || "").replace(/\s+/g, " ").trim().slice(0, 40), w = norm(t).replace(/ /g, "");
+        if (!t) return true;
+        d.said ||= {}; d.said[pid] = t;
+        const bad = w[0] !== d.letter.toLowerCase() ? "lettre" : w.length < 3 ? "court" : d.used[w] ? "doublon" : null;
+        if (bad) { d.bad[pid] = bad; d.tries[pid] = (d.tries[pid] || 0) + 1; return true; }
+        d.bad[pid] = null; d.ans[pid] = { ms: now - d.at, w: t }; d.used[w] = pid;
+        if (Object.keys(d.ans).length >= 2 || Object.keys(g.players).every((id) => d.ans[id])) this.bacFinish();
+        return true;
+      }
       if (m.t === "mdi" && d.type === "dicton" && d.step === "play" && !d.ans[pid]) {
         d.tries ||= {}; d.said ||= {}; const t = String(m.s || "").replace(/\s+/g, " ").trim().slice(0, 60); if (t) d.said[pid] = t; // on garde la dernière réponse de chacun : affichée à la télé à la fin
         if (norm(t).replace(/ /g, "") === d.good) { d.ans[pid] = { ms: now - d.at }; d.tries[pid] = null; if (Object.keys(g.players).every((id) => d.ans[id])) this.dictonFinish(); }
@@ -657,7 +667,7 @@ export class Room extends DurableObject {
   }
 
   duels() { const c = this.cont(), l = []; for (const [k, f] of Object.entries(DUEL_KEYS)) if (c[f] !== false) l.push(k); if (c.df === true && !this.g.minis) l.push("fight"); return l.length ? l : ["calc"]; }
-  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, grimace: true, fight: true, calc: true, auto: false }; }
+  cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, bac: true, grimace: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
@@ -779,6 +789,11 @@ export class Room extends DurableObject {
     for (const [id, a] of Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms)) { const n = first ? 2 : 1; first = false; this.ptsTo(id, n); d.res[id] = n; }
     return true;
   }
+  bacFinish() { // petit bac : le plus rapide gagne 2, le deuxième 1 ; l'animateur peut refuser un mot
+    const d = this.g.mini; d.step = "done"; d.res = {};
+    Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms).slice(0, 2).forEach(([id], i) => { const n = i === 0 ? 2 : 1; this.ptsTo(id, n); d.res[id] = n; });
+    return true;
+  }
   vfFinish() { // vrai ou faux : le plus rapide parmi les bonnes réponses gagne 2, les autres bonnes réponses 1
     const g = this.g, d = g.mini;
     d.step = "done"; d.res = {};
@@ -893,7 +908,7 @@ export class Room extends DurableObject {
   // ---- petits jeux de défi sur téléphone : Réflexe (premier à taper quand ça passe au vert) et Penalty (tir / plongeon) ----
   gameBegin() {
     const d = this.g.mini; d.step = "play"; d.sc = {}; d.rd = 0; d.last = null; d.fin = false;
-    const f = { ref: "refRound", tap: "tapBegin", rps: "rpsRound", pen: "penRound", hot: "hotBegin", arm: "armBegin", s5: "s5Begin", simon: "simonRound", odd: "oddRound", ttt: "tttRound", bat: "batBegin" }[d.kind];
+    const f = { ref: "refRound", tap: "tapBegin", rps: "rpsRound", pen: "penRound", hot: "hotBegin", arm: "armBegin", s5: "s5Begin", simon: "simonRound", odd: "oddRound", ttt: "tttRound", bat: "batBegin", pendu: "penduRound" }[d.kind];
     return this[f]();
   }
   // ---- nouveaux jeux : patate chaude, bras de fer, stop à 5 s, Simon, intrus, morpion, bataille navale ----
@@ -945,6 +960,22 @@ export class Room extends DurableObject {
     d.wrong[pid] = 1;
     return d.wrong[d.a] && d.wrong[d.b] ? this.gameRes(null, {}) : true;
   }
+  penduRound() { // pendu : un mot caché, chacun son tour une lettre ; une erreur = une partie du bonhomme (7 = pendu)
+    const d = this.g.mini, g = this.g; g.usedPD ||= [];
+    let free = PENDU_WORDS.map((_, i) => i).filter((i) => !g.usedPD.includes(i)); if (!free.length) { g.usedPD = []; free = PENDU_WORDS.map((_, i) => i); }
+    const i = free[rnd(free.length)]; g.usedPD.push(i);
+    d.w = PENDU_WORDS[i]; d.g = []; d.err = 0; d.ph = "play"; d.tt = (d.rd || 0) % 2 === 0 ? d.a : d.b; d.last = null; d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until); return true;
+  }
+  penduTap(pid, v) {
+    const d = this.g.mini;
+    if (d.ph !== "play" || pid !== d.tt || !Number.isInteger(v) || v < 0 || v > 25) return false;
+    const L = String.fromCharCode(65 + v); if (d.g.includes(L)) return false;
+    d.g.push(L);
+    if (d.w.includes(L)) { if (d.w.split("").every((c) => d.g.includes(c))) return this.gameRes(pid, { word: d.w }); }
+    else if (++d.err >= 7) return this.gameRes(this.otherOf(pid), { word: d.w, hung: true });
+    d.tt = this.otherOf(pid); d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until); return true;
+  }
+  penduBot(mn) { const f = "EAISNRTOLUDCMPVGBFHQJXYZKW".split("").filter((c) => !mn.g.includes(c)); return f[Math.min(f.length - 1, rnd(3))].charCodeAt(0) - 65; }
   tttRound() { const d = this.g.mini; d.bd = Array(9).fill(0); d.ph = "play"; d.tt = (d.rd || 0) % 2 === 0 ? d.a : d.b; d.last = null; d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); return true; }
   tttTap(pid, v) {
     const d = this.g.mini;
@@ -987,6 +1018,7 @@ export class Room extends DurableObject {
     else if (k === "s5") { act = ph === "go" ? bots.filter((id) => !(id in mn.st)) : []; delay = (mn.tg || 5) * 1000 - 500 + rnd(1000); val = () => 0; }
     else if (k === "simon") { act = ph === "in" ? bots.filter((id) => !mn.done[id] && !mn.fail[id]) : []; delay = 500 + rnd(500); val = (id) => { const c = mn.seq[mn.prog[id] || 0]; return rnd(100) < 88 ? c : (c + 1) % 4; }; }
     else if (k === "odd") { act = ph === "play" ? bots.filter((id) => !mn.wrong[id]) : []; val = () => (rnd(100) < 70 ? mn.og.p : (mn.og.p + 1 + rnd(29)) % 30); }
+    else if (k === "pendu") { act = ph === "play" && bots.includes(mn.tt) ? [mn.tt] : []; delay = 1500 + rnd(1500); val = () => this.penduBot(mn); }
     else if (k === "ttt") { act = ph === "play" && bots.includes(mn.tt) ? [mn.tt] : []; delay = 700 + rnd(1300); val = () => this.tttBot(mn); }
     else if (k === "bat") { if (ph === "place") act = bots.filter((id) => mn.ships[id].length < 3); else if (ph === "play" && bots.includes(mn.tt)) act = [mn.tt]; delay = 700 + rnd(1000); val = (id) => this.batBotCell(mn, id); }
     return { act, delay, val };
@@ -1004,12 +1036,13 @@ export class Room extends DurableObject {
   }
   gameTick() {
     const d = this.g.mini;
-    if (d.ph === "res") return d.fin ? this.gameFinish() : this[{ ref: "refRound", rps: "rpsRound", simon: "simonRound", odd: "oddRound", ttt: "tttRound" }[d.kind] || "penRound"]();
+    if (d.ph === "res") return d.fin ? this.gameFinish() : this[{ ref: "refRound", rps: "rpsRound", simon: "simonRound", odd: "oddRound", ttt: "tttRound", pendu: "penduRound" }[d.kind] || "penRound"]();
     if (d.kind === "hot") { const l = d.holder; d.boomed = l; d.sc = { [this.otherOf(l)]: 1, [l]: 0 }; return this.gameFinish(); }
     if (d.kind === "arm") { if (d.ph === "wait") { d.ph = "go"; d.until = Date.now() + 20000; this.ctx.storage.setAlarm(d.until); return true; } return this.armEnd(); }
     if (d.kind === "s5") { if (d.ph === "wait") { d.ph = "go"; d.t0 = Date.now(); d.until = d.t0 + ((d.tg || 5) + 4) * 1000; this.ctx.storage.setAlarm(d.until); return true; } return this.s5End(); }
     if (d.kind === "simon") { if (d.ph === "show") { d.ph = "in"; d.until = Date.now() + 8000 + d.len * 1500; this.ctx.storage.setAlarm(d.until); return true; } return this.simonResolve(); }
     if (d.kind === "odd") return this.gameRes(null, {});
+    if (d.kind === "pendu") { const f = []; for (let i = 0; i < 26; i++) if (!d.g.includes(String.fromCharCode(65 + i))) f.push(i); return this.penduTap(d.tt, f[rnd(f.length)]); }
     if (d.kind === "ttt") { const f = d.bd.map((x, i) => (x ? -1 : i)).filter((i) => i >= 0); return this.tttTap(d.tt, f[rnd(f.length)]); }
     if (d.kind === "bat") { if (d.ph === "place") { for (const id of [d.a, d.b]) while (d.ships[id].length < 3) { const f = this.batFree(id); d.ships[id].push(f[rnd(f.length)]); } return this.batStart(); } const f = []; for (let i = 0; i < 16; i++) if (!d.sh[d.tt].includes(i)) f.push(i); return this.batTap(d.tt, f[rnd(f.length)]); }
     if (d.kind === "tap") { if (d.ph === "wait") { d.ph = "go"; d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); return true; } return this.gameFinish(); }
@@ -1023,7 +1056,7 @@ export class Room extends DurableObject {
     if (w) d.sc[w] = (d.sc[w] || 0) + 1;
     d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : d.kind === "pen" ? 5600 : 3500); this.ctx.storage.setAlarm(d.until);
     const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
-    const need = { ref: 2, rps: 2, simon: 2, odd: 3, ttt: 2 }[d.kind], cap = { ref: 5, rps: 7, simon: 5, odd: 5, ttt: 5 }[d.kind];
+    const need = { ref: 2, rps: 2, simon: 2, odd: 3, ttt: 2, pendu: 1 }[d.kind], cap = { ref: 5, rps: 7, simon: 5, odd: 5, ttt: 5, pendu: 1 }[d.kind];
     d.fin = need ? sa >= need || sb >= need || d.rd >= cap : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
     d.last = { w, ...extra }; return true;
   }
@@ -1041,7 +1074,7 @@ export class Room extends DurableObject {
   }
   gameTap(pid, v) {
     const d = this.g.mini, now = Date.now();
-    if (["hot", "arm", "s5", "simon", "odd", "ttt", "bat"].includes(d.kind)) return this[d.kind + "Tap"](pid, v);
+    if (["hot", "arm", "s5", "simon", "odd", "ttt", "bat", "pendu"].includes(d.kind)) return this[d.kind + "Tap"](pid, v);
     if (d.kind === "ref") {
       const other = pid === d.a ? d.b : d.a;
       if (d.ph === "wait") return this.gameRes(other, { fs: pid });
@@ -1083,6 +1116,7 @@ export class Room extends DurableObject {
     if (g.stage !== "mini" || !d) return false;
     if (d.type === "vf" && d.step === "play" && now >= d.until - 300) return this.vfFinish();
     if (d.type === "dicton" && d.step === "play" && now >= d.until - 300) return this.dictonFinish();
+    if (d.type === "bac" && d.step === "play" && now >= d.until - 300) return this.bacFinish();
     if ((d.chal || d.auto) && d.step === "done" && d.autoAt && now >= d.autoAt - 300) { this.command({ t: "next" }); return true; }
     if (d.type === "calc" && d.step === "play" && now >= d.until - 300) return this.calcNext();
     if (d.type === "game" && d.step === "play" && now >= d.until - 150) return this.gameTick();
@@ -1174,8 +1208,8 @@ export class Room extends DurableObject {
         g.noscreen = !!m.on; return true;
       case "contentset": { // pop-up de départ (solo / équipes) : on choisit gages, quiz, mime à chaque partie
         if (!g.bankOnly || g.minis || g.stage !== "lobby") return false;
-        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, dicton: m.dicton === undefined ? true : !!m.dicton, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc, grimace: m.grimace === undefined ? true : !!m.grimace };
-        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.dicton && !c.fight && !c.calc && !c.grimace) return false;
+        const c = { gage: !!m.gage, quiz: !!m.quiz, mime: !!m.mime, draw: !!m.draw, vf: !!m.vf, chaise: !!m.chaise, pred: !!m.pred, dicton: m.dicton === undefined ? true : !!m.dicton, bac: m.bac === undefined ? true : !!m.bac, fight: !!m.fight, calc: m.calc === undefined ? true : !!m.calc, grimace: m.grimace === undefined ? true : !!m.grimace };
+        if (!c.gage && !c.quiz && !c.mime && !c.draw && !c.vf && !c.chaise && !c.pred && !c.dicton && !c.bac && !c.fight && !c.calc && !c.grimace) return false;
         g.content = c; g.contentOk = true; return true;
       }
       case "start":
@@ -1449,6 +1483,10 @@ export class Room extends DurableObject {
         if (!c.gage && !c.quiz && !c.mime && !c.draw && c.grimace === false && MINIS.every((k) => c[k] === false)) return false;
         g.content = c; return true;
       }
+      case "bacrej": { // l'animateur refuse un mot du petit bac : le joueur perd ses points
+        const d = g.mini; if (g.stage !== "mini" || !d || d.type !== "bac" || d.step !== "done" || !d.res?.[m.pid]) return false;
+        this.ptsTo(m.pid, -d.res[m.pid]); d.res[m.pid] = 0; (d.rej ||= {})[m.pid] = true; return true;
+      }
       case "adefi": return this.adminDuel(m.k, m.a, m.b);
       case "mime": { // un joueur mime un mot secret, le premier qui trouve buzze
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
@@ -1499,6 +1537,7 @@ export class Room extends DurableObject {
         if (on("vf")) types.push("vf");
         if (on("chaise")) types.push("chaise");
         if (on("dicton")) types.push("dicton");
+        if (on("bac") && ids.length >= 2) types.push("bac");
         if (on("pred") && ids.length >= 2) types.push("pred");
         if (!types.length) return false;
         let pool = types.filter((t) => t !== g.lastMini);
@@ -1524,6 +1563,12 @@ export class Room extends DurableObject {
           hid.sort((x, y) => x - y);
           d.full = DICTONS[i]; d.show = words.map((w, k) => (hid.includes(k) ? "_".repeat(Math.max(3, w.replace(/[^A-Za-zÀ-ÿœ]/g, "").length)) : w)).join(" ");
           d.hidden = hid.map((k) => words[k].replace(/[,.;!?]/g, "")); d.good = norm(d.hidden.join(" ")).replace(/ /g, ""); d.ans = {};
+        } else if (type === "bac") {
+          g.usedBAC ||= [];
+          let free = BAC_CATS.map((_, i) => i).filter((i) => !g.usedBAC.includes(i));
+          if (!free.length) { g.usedBAC = []; free = BAC_CATS.map((_, i) => i); }
+          const i = free[rnd(free.length)]; g.usedBAC.push(i);
+          d.cat = BAC_CATS[i]; d.letter = BAC_LETTERS[rnd(BAC_LETTERS.length)]; d.ans = {}; d.used = {}; d.tries = {}; d.bad = {};
         } else if (type === "chaise") d.out = [];
         else if (type === "calc") { // duel de calcul : on provoque un adversaire (par défaut, le mieux classé)
           const top = Math.max(...others.map((id) => g.players[id].pts)), lead = others.filter((id) => g.players[id].pts === top);
@@ -1574,6 +1619,7 @@ export class Room extends DurableObject {
         if (g.stage === "mini") {
           if (d.type === "vf") { d.step = "play"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "dicton") { d.step = "play"; d.until = d.at + 25000; this.ctx.storage.setAlarm(d.until); }
+          else if (d.type === "bac") { d.step = "play"; d.until = d.at + 30000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "chaise") { d.step = "music"; d.stopAt = d.at + 8000 + rnd(7000); this.ctx.storage.setAlarm(d.stopAt); } // 8 s min : le temps de dire « 3, 2, 1, c'est parti », puis la musique joue 3 à 10 s
           else if (d.type === "pred") { d.step = "bet"; d.until = d.at + 8000; this.ctx.storage.setAlarm(d.until); }
           else if (d.type === "fight" && d.chal) { d.step = "play"; d.until = d.at + 60000; this.ctx.storage.setAlarm(d.until); }
@@ -1632,7 +1678,10 @@ export class Room extends DurableObject {
     if (mn && !mn.botBusy) { // mini-jeux : les faux joueurs participent
       const bots = Object.keys(g.players).filter((id) => g.players[id].bot);
       const humansIn = Object.values(g.players).some((p) => !p.bot);
-      if (mn.type === "dicton" && mn.step === "play") {
+      if (mn.type === "bac" && mn.step === "play") {
+        const todo = bots.filter((id) => !mn.ans[id]);
+        if (todo.length) { mn.botBusy = true; later(3000 + rnd(9000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mbac", s: mn.letter + "ot" + rnd(9999) }); }); }
+      } else if (mn.type === "dicton" && mn.step === "play") {
         const todo = bots.filter((id) => !mn.ans[id]);
         if (todo.length) { mn.botBusy = true; later(3000 + rnd(12000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mdi", s: rnd(10) < 7 ? mn.hidden.join(" ") : "euh" }); });}
       } else if (mn.type === "vf" && mn.step === "play") {
@@ -1802,7 +1851,11 @@ export class Room extends DurableObject {
     if (g.mini) {
       const d = g.mini, nm = (id) => g.players[id]?.name || "", n = Object.keys(g.players).length, fin = d.step === "done";
       mini = { type: d.type, step: d.step, at: d.at, auto: !!d.auto, kinds: d.chal || d.auto ? this.duels() : null, left: d.until && d.kind !== "hot" && ["play", "bet", "answer", "buzz", "vote"].includes(d.step) ? Math.max(0, d.until - Date.now()) : null, turnName: tp?.name || "" };
-      if (d.type === "dicton") {
+      if (d.type === "bac") {
+        Object.assign(mini, { letter: d.letter, cat: d.cat, answered: Object.keys(d.ans).length, total: n,
+          res: fin ? Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms).map(([id, a]) => ({ pid: id, name: nm(id), w: a.w, ms: a.ms, pts: d.res?.[id] || 0, rej: !!d.rej?.[id] })) : null });
+        if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meW = d.ans[pid]?.w || ""; mini.meBad = d.bad?.[pid] || null; mini.meTries = d.tries?.[pid] || 0; }
+      } else if (d.type === "dicton") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.show, nb: d.hidden.length, answered: Object.keys(d.ans).length, total: n, full: fin ? d.full : null,
           res: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), ok: !!d.ans[id], pts: d.res?.[id] || 0, ms: d.ans[id]?.ms || 0 })).filter((r) => r.ok) : null,
           says: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), a: d.said?.[id] || "", ok: !!d.ans[id] })).filter((r) => r.a) : null });
@@ -1821,7 +1874,7 @@ export class Room extends DurableObject {
       } else if (d.type === "game") {
         const nmk = (id) => id ? nm(id) : null;
         Object.assign(mini, { kind: d.kind, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc?.[d.a] || 0, sb: d.sc?.[d.b] || 0, rd: d.rd || 0, ph: d.ph || null,
-          last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), len: d.last.len || 0, draw: !!d.last.draw, pa: d.last.pa ?? null, pb: d.last.pb ?? null, shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
+          last: d.last ? { w: nmk(d.last.w), fs: nmk(d.last.fs), ms: d.last.ms || 0, shooter: nmk(d.last.shooter), keeper: nmk(d.last.keeper), len: d.last.len || 0, draw: !!d.last.draw, word: d.last.word || null, hung: !!d.last.hung, pa: d.last.pa ?? null, pb: d.last.pb ?? null, shot: d.last.shot ?? null, dive: d.last.dive ?? null, goal: !!d.last.goal } : null,
           shooter: d.step === "play" && d.kind === "pen" ? nmk(d.shooter) : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
         const k = d.kind, x = {}, fin = d.step === "done";
         if (k === "hot") Object.assign(x, { holder: nm(d.holder), meHold: pid === d.holder, passes: d.passes || 0, fl: d.ph === "play" && d.until ? Math.max(0, d.until - Date.now()) : 0, ft: d.tot || 1, boom: fin && d.boomed ? nm(d.boomed) : null });
@@ -1830,6 +1883,7 @@ export class Room extends DurableObject {
         else if (k === "s5") Object.assign(x, { tg: d.tg || 5, sa: d.a in (d.st || {}), sb: d.b in (d.st || {}), meStopped: pid in (d.st || {}), ta: fin || d.ph === "res" ? d.st?.[d.a] ?? null : null, tb: fin || d.ph === "res" ? d.st?.[d.b] ?? null : null });
         else if (k === "simon") Object.assign(x, { len: d.len, seq: d.ph === "show" ? d.seq : null, pa: d.prog?.[d.a] || 0, pb: d.prog?.[d.b] || 0, da: !!d.done?.[d.a], db: !!d.done?.[d.b], fa: !!d.fail?.[d.a], fb: !!d.fail?.[d.b], meFin: !!(d.done?.[pid] || d.fail?.[pid]) });
         else if (k === "odd") Object.assign(x, { og: d.og || null, meWrong: !!d.wrong?.[pid] });
+        else if (k === "pendu") Object.assign(x, { mask: d.w ? d.w.split("").map((c) => (d.g.includes(c) ? c : "_")) : [], g: d.g || [], bad: (d.g || []).filter((c) => !(d.w || "").includes(c)), err: d.err || 0, tt: d.tt ? nm(d.tt) : null, meTurn: pid === d.tt, word: d.w && (d.ph === "res" || fin) ? d.w : null });
         else if (k === "ttt") Object.assign(x, { bd: d.bd || null, tt: d.tt ? nm(d.tt) : null, meTurn: pid === d.tt, line: d.last?.line || null });
         else if (k === "bat" && d.ships) {
           const hit = (shooter, opp) => (d.sh[shooter] || []).map((i) => [i, d.ships[opp].includes(i)]);
