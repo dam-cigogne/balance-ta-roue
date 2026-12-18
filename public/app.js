@@ -43,6 +43,8 @@ const quizTitle = (d, tn) => d.x2 ? `✖️2 Quitte ou double pour ${esc(tn || "
 const lobbyChips = (s) => {
   const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48;
   const fs = n <= 8 ? 2.2 : n <= 16 ? 1.8 : n <= 30 ? 1.5 : 1.25;
+  const ph = Math.round(n <= 6 ? 11 : n <= 12 ? 8 : n <= 24 ? 5.5 : 4), faces = s.lobp && s.lobp.length ? s.lobp : null; // photos des inscrits sous leur nom
+  if (faces) return `<div class="chips lobbychips withfaces" style="--fs:${fs}vh;--ph:${ph}vh">${faces.slice(0, max).map((x) => `<span class="lp"><b>${esc(x.n)}</b>${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
   return `<div class="chips lobbychips" style="--fs:${fs}vh">${names.slice(0, max).map((x) => `<span>${esc(x)}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
 };
 const boardHtml = (s) => {

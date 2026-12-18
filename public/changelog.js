@@ -1,6 +1,9 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.2";
+const APP_VERSION = "2.13.3";
 const CHANGELOG = [
+  { v: "2.13.3", d: "18/12/2026", t: "📸 Photos des inscrits à l'écran d'attente", n: [
+    "Pendant l'attente, la photo de chaque inscrit s'affiche sous son nom (qui bat doucement) ; sans photo, on voit son initiale",
+  ] },
   { v: "2.13.2", d: "18/12/2026", t: "🛠 Bras de fer réparé, défi plein écran, règles claires", n: [
     "Bras de fer : le gros bouton « TAPE TAPE » s'affiche enfin sur les téléphones (il disparaissait tout seul)",
     "Patate chaude : une mèche qui se consume (visible sur la télé et les téléphones) montre le temps qui reste avant l'explosion",

@@ -1882,6 +1882,7 @@ export class Room extends DurableObject {
       winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]
         : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins,
       names: g.stage === "lobby" ? players.map(([, p]) => p.name) : undefined,
+      lobp: g.stage === "lobby" ? players.slice(-48).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : undefined,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
       anecLeft: all.filter((e) => !e.used && e.kind === "anec").length,
     };
