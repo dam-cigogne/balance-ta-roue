@@ -41,10 +41,11 @@ const grimPhone = (s) => {
 };
 const quizTitle = (d, tn) => d.x2 ? `✖️2 Quitte ou double pour ${esc(tn || "")}` : d.steal ? `🎯 ${esc(tn || "")} tente de voler des points à ${esc(d.steal)}` : d.solo ? `❓ Quiz pour ${esc(tn || "")} seulement` : "❓ Quiz pour tous";
 const lobbyChips = (s) => {
+  if (s.lobp && s.lobp.length >= 3) return ""; // au-delà de 2 joueurs, leurs photos passent à gauche, à la place du logo
   const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48;
   const fs = n <= 8 ? 2.2 : n <= 16 ? 1.8 : n <= 30 ? 1.5 : 1.25;
-  const ph = Math.round(n <= 6 ? 11 : n <= 12 ? 8 : n <= 24 ? 5.5 : 4), faces = s.lobp && s.lobp.length ? s.lobp : null; // photos des inscrits sous leur nom
-  if (faces) return `<div class="chips lobbychips withfaces" style="--fs:${fs}vh;--ph:${ph}vh">${faces.slice(0, max).map((x) => `<span class="lp"><b>${esc(x.n)}</b>${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
+  const ph = n <= 2 ? 24 : n <= 4 ? 18 : n <= 8 ? 13 : n <= 15 ? 9.5 : n <= 28 ? 7 : 5, faces = s.lobp && s.lobp.length ? s.lobp : null; // photos des inscrits sous leur nom
+  if (faces) return `<div class="chips lobbychips withfaces" style="--fs:${fs}vh;--ph:${ph}vh">${faces.slice(0, max).map((x) => `<span class="lp">${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b></span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
   return `<div class="chips lobbychips" style="--fs:${fs}vh">${names.slice(0, max).map((x) => `<span>${esc(x)}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
 };
 const boardHtml = (s) => {
@@ -1812,7 +1813,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
   const say = (text, force) => {
     if (off() || (!force && (!S?.voice || mute()))) return;
-    const clean = String(text).replace(/[«»]/g, "").slice(0, 300);
+    let clean = String(text).replace(/[«»]/g, "").slice(0, 300);
+    { // la voix ne dit que les prénoms : « Cyril DEJEANS » devient « Cyril »
+      const nm = new Set([S?.turn?.name, S?.mini?.a, S?.mini?.b, S?.mini?.turnName, S?.mini?.win, S?.duel?.who, S?.quiz?.who, S?.mime?.mimer, S?.name, ...(S?.board || []).map((x) => x?.name), ...(S?.names || []), ...(S?.lobp || []).map((x) => x.n), ...(S?.players || []).map((x) => x?.name)].filter((x) => typeof x === "string" && x.includes(" ")));
+      for (const full of [...nm].sort((x, y) => y.length - x.length)) clean = clean.split(full).join(full.trim().split(/\s+/)[0]);
+    }
     clearTimeout(speakEnd); quiet(true);
     speakEnd = setTimeout(() => quiet(false), 2500 + clean.length * 110); // filet de sécurité ; la fin réelle de la voix coupe avant
     if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
@@ -1874,7 +1879,19 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     }
     header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${s.stage === "lobby" ? "" : boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
     let h = "";
-    document.body.classList.toggle("lobbyon", s.stage === "lobby"); // avant le départ : le logo en très grand, la roue reste une surprise
+    document.body.classList.toggle("lobbyon", s.stage === "lobby");
+    { // attente : plus il y a de joueurs, plus le logo rétrécit et plus leurs photos prennent la place
+      const st = app.querySelector(".stage"), fl = s.stage === "lobby" && s.lobp ? s.lobp : [], n = fl.length;
+      let gr = st?.querySelector(".lobgrid");
+      if (!st || n < 3) { gr?.remove(); document.body.dataset.lobn = ""; }
+      else {
+        document.body.dataset.lobn = n <= 5 ? "s" : n <= 12 ? "m" : n <= 24 ? "l" : "xl";
+        if (!gr) { gr = document.createElement("div"); gr.className = "lobgrid"; st.appendChild(gr); }
+        const ph = n <= 5 ? 20 : n <= 12 ? 14 : n <= 24 ? 9.5 : 6.5;
+        const html = `<div class="chips lobbychips withfaces" style="--ph:${ph}vh">${fl.slice(0, 60).map((x) => `<span class="lp">${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b></span>`).join("")}</div>`;
+        if (gr.dataset.h !== html) { gr.dataset.h = html; gr.innerHTML = html; }
+      }
+    } // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
     else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Scanne et rejoins la partie !" : "Scanne et balance !"}</h2><div class="qr">${qr(link)}</div><div class="code">${code}</div>
       <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
