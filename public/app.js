@@ -89,7 +89,7 @@ function connect(code, helloFn, handler) {
   ws.onclose = () => setTimeout(() => connect(code, helloFn, handler), 1500);
 }
 /* « Dessine, c'est gagné » : dessin partagé en direct */
-let drawS = { key: "", strokes: [] };
+let drawS = { key: "", strokes: [] }, penDown = false, penAt = 0; // penDown : le doigt dessine, on ne reconstruit pas l'écran (le canvas serait remplacé en plein trait)
 const drawTool = { c: "#111111", w: 10 }, DRAW_COLORS = ["#111111", "#e53935", "#1e88e5", "#43a047", "#fdd835", "#fb8c00", "#8d6e63"];
 const cloneSt = (a) => (a || []).map((x) => ({ c: x.c, w: x.w, p: [...x.p] }));
 function syncDraw(m) {
@@ -124,9 +124,9 @@ function bindPad(c) {
   let cur = null, buf = [], timer = null;
   const pos = (e) => { const r = c.getBoundingClientRect(); if (!(r.width > 5 && r.height > 5)) return null; return [Math.max(0, Math.min(1000, Math.round(((e.clientX - r.left) / r.width) * 1000))), Math.max(0, Math.min(1000, Math.round(((e.clientY - r.top) / r.height) * 1000)))]; };
   const flush = () => { timer = null; while (buf.length) send({ t: "dr", p: buf.splice(0, 60) }); };
-  c.onpointerdown = (e) => { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} const q = pos(e); if (!q) return; const [x, y] = q; cur = { c: drawTool.c, w: drawTool.w, p: [x, y] }; drawS.strokes.push(cur); send({ t: "dr", n: 1, c: cur.c, w: cur.w, p: [x, y] }); paintPad(c); };
-  c.onpointermove = (e) => { if (!cur) return; e.preventDefault(); const q = pos(e); if (!q) return; const [x, y] = q; cur.p.push(x, y); buf.push(x, y); paintPad(c); if (!timer) timer = setTimeout(flush, 90); };
-  c.onpointerup = c.onpointercancel = () => { flush(); cur = null; };
+  c.onpointerdown = (e) => { penDown = true; penAt = Date.now(); e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch {} const q = pos(e); if (!q) return; const [x, y] = q; cur = { c: drawTool.c, w: drawTool.w, p: [x, y] }; drawS.strokes.push(cur); send({ t: "dr", n: 1, c: cur.c, w: cur.w, p: [x, y] }); paintPad(c); };
+  c.onpointermove = (e) => { if (!cur) return; penAt = Date.now(); e.preventDefault(); const q = pos(e); if (!q) return; const [x, y] = q; cur.p.push(x, y); buf.push(x, y); paintPad(c); if (!timer) timer = setTimeout(flush, 90); };
+  c.onpointerup = c.onpointercancel = () => { flush(); cur = null; penDown = false; if (window.__pend) setTimeout(() => { window.__pend = false; if (!penDown) window.__render?.(); }, 120); };
 }
 new MutationObserver(() => { document.querySelectorAll("canvas.drawpad:not([data-b])").forEach(bindPad); document.body.classList.toggle("drawing", !!document.querySelector('canvas.drawpad[data-edit="1"]')); }).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener("click", (e) => {
@@ -446,6 +446,8 @@ function guest(code) {
   selfie.setAttribute("capture", "user");
   for (const i of [selfie, gallery]) { i.onchange = async () => { if (i.files[0]) await sendPhoto(code, "", i.files[0], `/api/face?r=${code}&t=${encodeURIComponent(token)}`); i.value = ""; }; document.body.append(i); }
   const render = () => {
+    window.__render = render;
+    if (penDown && Date.now() - penAt < 4000) { window.__pend = true; return; } // le doigt dessine : on ne remplace pas le canvas en plein trait
     const s = S;
     let body = "";
     if (s.hold > 0) body = `<div class="card"><h2>🎡 La roue s'arrête…</h2><p class="sub">Regarde l'écran 👀</p></div>`;
@@ -1102,7 +1104,7 @@ function remote(code, role, key) {
   let aw = null; // roue en direct sur l'écran de l'animateur
   let pendingR = false;
   const render = () => {
-    if (["song", "gtc", "diin"].includes(document.activeElement?.id)) { pendingR = true; return; } // iPhone : ne jamais remplacer le champ pendant la saisie (le clavier se fermerait)
+    if ((penDown && Date.now() - penAt < 4000) || ["song", "gtc", "diin"].includes(document.activeElement?.id)) { pendingR = true; window.__pend = true; return; } // iPhone : ne jamais remplacer le champ pendant la saisie (le clavier se fermerait)
     pendingR = false;
     window.__render = render;
     const s = S, c = s.cur, boss = role === "a";
@@ -1882,8 +1884,13 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     requestAnimationFrame(loop);
   })(prev);
 
+  let seeK = null;
   function panel() {
     const s = S, c = s.cur;
+    if (viewer && Q.get("v")) { // l'écran de la télé affiché sur le téléphone d'un invité : dès qu'une épreuve commence, on le ramène sur SON jeu (sinon il ne peut pas répondre)
+      const k = s.stage + "|" + (s.mini?.kind || "") + "|" + (s.mini?.step || "") + (s.mini?.rd ?? "") + "|" + (s.duel?.step || "");
+      if (k !== seeK) { const first = seeK === null; seeK = k; if (!first && !["idle", "spinning", "lobby", "end", "bonus"].includes(s.stage)) { try { if (window.top !== window.self) window.top.document.getElementById("seeov")?.remove(); else location.href = `/?r=${code}`; } catch {} } }
+    }
     initial = turnName(s).slice(0, 1).toUpperCase();
     const fid = GROUP(s) ? (s.turn?.face ? `${s.turn.pid}:${s.turn.face}` : 0) : s.photo;
     if (fid !== faceId) {
