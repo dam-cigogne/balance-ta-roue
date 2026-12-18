@@ -1901,7 +1901,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       else {
         document.body.dataset.lobn = n <= 5 ? "s" : n <= 12 ? "m" : n <= 24 ? "l" : "xl";
         if (!gr) { gr = document.createElement("div"); gr.className = "lobgrid"; st.appendChild(gr); }
-        const ph = n <= 5 ? 20 : n <= 12 ? 14 : n <= 24 ? 9.5 : 6.5;
+        const ph = n <= 5 ? 24 : n <= 12 ? 17 : n <= 24 ? 11.5 : 7.5;
         const html = `<div class="chips lobbychips withfaces" style="--ph:${ph}vh">${fl.slice(0, 60).map((x) => `<span class="lp">${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b></span>`).join("")}</div>`;
         if (gr.dataset.h !== html) { gr.dataset.h = html; gr.innerHTML = html; }
       }

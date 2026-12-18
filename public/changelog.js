@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.8";
+const APP_VERSION = "2.13.9";
 const CHANGELOG = [
+  { v: "2.13.9", d: "18/12/2026", t: "📺 Attente : photos sur toute la largeur", n: ["Écran d'attente : à partir de 3 joueurs, les photos occupent toute la largeur sous le logo et le QR, plus grosses et sans être coupées ; le logo reste bien visible"] },
   { v: "2.13.8", d: "18/12/2026", t: "🪑 Chaise musicale : musique à part", n: ["Chaise musicale : une musique bien différente de la playlist habituelle (tubes de fête de type Macarena, Village People…) pour ne pas confondre ; la playlist reprend après le jeu"] },
   { v: "2.13.7", d: "18/12/2026", t: "📺 Attente : plus de place pour les photos", n: ["Écran d'attente : le bloc « Scanne et rejoins » remonte juste sous le titre, les photos ne sont plus coupées"] },
   { v: "2.13.6", d: "18/12/2026", t: "📺 Attente : QR plus petit, noms lisibles", n: ["Écran d'attente : QR code plus petit avec le code et le nombre d'inscrits à côté, pour laisser la place aux photos ; les noms ne se chevauchent plus"] },

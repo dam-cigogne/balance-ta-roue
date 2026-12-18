@@ -734,3 +734,13 @@ body.lobbyon .tv .side{justify-content:flex-start!important;gap:calc(1*var(--vh)
 body.lobbyon .tv .side>h2{margin:0}
 body.lobbyon .tv .side .lobbychips.withfaces{max-height:none;overflow:visible;margin-top:calc(1*var(--vh))}
 body.lobbyon .tv .side .lobbychips .lp img,body.lobbyon .tv .side .lobbychips .lp i{max-width:100%}
+/* v2.13.9 : photos sur toute la largeur sous le logo et le QR, rien n'est coupé */
+body.lobbyon .stage .lobgrid{position:fixed;top:calc(38*var(--vh));left:2vw;right:2vw;bottom:calc(2*var(--vh));z-index:3;padding:calc(2.5*var(--vh)) 0 calc(1*var(--vh));overflow:hidden}
+body.lobbyon .stage .lobgrid .lobbychips{justify-content:center;align-content:center}
+body.lobbyon[data-lobn="s"] .lobbylogo{height:calc(34*var(--vh))!important;max-height:calc(34*var(--vh))!important}
+body.lobbyon[data-lobn="m"] .lobbylogo{height:calc(32*var(--vh))!important;max-height:calc(32*var(--vh))!important}
+body.lobbyon[data-lobn="l"] .lobbylogo{height:calc(26*var(--vh))!important;max-height:calc(26*var(--vh))!important}
+body.lobbyon[data-lobn="xl"] .lobbylogo{height:calc(20*var(--vh))!important;max-height:calc(20*var(--vh))!important}
+body.lobbyon .stage .lobgrid{top:calc(41*var(--vh))}
+body.lobbyon .stage .lobgrid .chips,body.lobbyon .stage .lobgrid .lobbychips{max-height:none!important;overflow:visible!important}
+body.lobbyon .stage .lobgrid{left:4vw;right:4vw}
