@@ -756,3 +756,8 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 /* v2.13.14 : la photo de grimace en plein écran, jusqu'à ce que l'animateur passe à la suite */
 .tv.drawfull .grimimg{max-width:94vw;max-height:calc(78*var(--vh));width:auto;height:auto;object-fit:contain;margin:0 auto}
 .tv.drawfull .side>.tag{margin-bottom:0}
+
+/* v2.13.18 : à la télé, la barre de chaque joueur s'allonge avec ses points (la plus longue = le leader) */
+.tv .scorebox .board{flex-direction:column;flex-wrap:nowrap;align-items:flex-start;width:100%}
+.tv .scorebox .board .tm{width:calc(54% + var(--w,0%) * .46);min-width:0;transition:width 1s ease,background .8s,transform .3s;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--a)) 62%,transparent),color-mix(in srgb,var(--c,var(--a)) 30%,var(--card)))}
+.tv .scorebox .board .tm.more{width:auto}

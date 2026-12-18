@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.17";
+const APP_VERSION = "2.13.18";
 const CHANGELOG = [
+  { v: "2.13.18", d: "18/12/2026", t: "📊 Barres de scores qui grandissent", n: ["Télé : la barre de chaque joueur s'allonge avec ses points (le leader a la plus longue, elle remplit tout l'espace à l'objectif)"] },
   { v: "2.13.17", d: "18/12/2026", t: "🤳 Selfie obligatoire pour entrer", n: ["Solo / Équipes : le bouton « J'entre dans la partie » reste grisé tant que le selfie n'est pas pris (ou choisi dans la galerie) ; la photo part toute seule dès l'entrée"] },
   { v: "2.13.16", d: "18/12/2026", t: "☑️ Le pop-up de départ garde tes choix", n: ["« On joue à quoi ? » : les épreuves déjà cochées dans « Au programme » sont cochées d'office au démarrage"] },
   { v: "2.13.15", d: "18/12/2026", t: "🤳 Selfie obligatoire", n: ["Solo / Équipes : le selfie est obligatoire pour jouer. Tant qu'il n'est pas envoyé, le téléphone du joueur n'affiche que le bouton selfie (ou galerie)"] },
