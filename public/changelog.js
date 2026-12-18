@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.19";
+const APP_VERSION = "2.13.20";
 const CHANGELOG = [
+  { v: "2.13.20", d: "18/12/2026", t: "⌨️ Le clavier ne se ferme plus", n: ["Dicton, quiz écrit, calcul… : quand tu tapes ta réponse, la page ne se reconstruit plus (le clavier restait fermé / la page sautait). Elle se met à jour dès que tu quittes le champ ou que l'épreuve change"] },
   { v: "2.13.19", d: "18/12/2026", t: "📜 Dicton : l'annonce à la télé", n: ["Dicton : l'écran d'annonce affichait « undefined » au lieu de l'explication ; corrigé (et plus jamais de texte vide « undefined » sur une annonce)"] },
   { v: "2.13.18", d: "18/12/2026", t: "📊 Barres de scores qui grandissent", n: ["Télé : la barre de chaque joueur s'allonge avec ses points (le leader a la plus longue, elle remplit tout l'espace à l'objectif)"] },
   { v: "2.13.17", d: "18/12/2026", t: "🤳 Selfie obligatoire pour entrer", n: ["Solo / Équipes : le bouton « J'entre dans la partie » reste grisé tant que le selfie n'est pas pris (ou choisi dans la galerie) ; la photo part toute seule dès l'entrée"] },

@@ -139,6 +139,7 @@ document.addEventListener("click", (e) => {
 });
 const padHtml = (edit, tv) => `<canvas class="drawpad${tv ? " tvpad" : ""}" width="800" height="800" data-edit="${edit ? 1 : 0}"></canvas>${edit ? `<div class="drawtools">${DRAW_COLORS.map((c) => `<button class="dc ${drawTool.c === c ? "on" : ""}" data-dc="${c}" style="background:${c}" aria-label="couleur"></button>`).join("")}<button class="alt ${drawTool.c === "#ffffff" ? "on" : ""}" data-dc="#ffffff">🧽 Gomme</button><button class="alt ${drawTool.w === 5 ? "on" : ""}" data-dw="5">fin</button><button class="alt ${drawTool.w === 10 ? "on" : ""}" data-dw="10">moyen</button><button class="alt ${drawTool.w === 24 ? "on" : ""}" data-dw="24">gros</button><button class="alt" id="dclear">🗑 Effacer</button></div>` : ""}`;
 const send = (o) => ws.readyState === 1 && ws.send(JSON.stringify(o));
+document.addEventListener("focusout", () => { if (window.__pend) setTimeout(() => { if (window.__pend && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || "")) { window.__pend = false; window.__render?.(); } }, 150); });
 setInterval(() => ws?.readyState === 1 && ws.send("ping"), 8000);
 // connexion zombie (iPad / iPhone endormi) : plus rien reçu depuis 20 s → on referme, la reconnexion se fait toute seule
 setInterval(() => { if (ws && ws.readyState === 1 && lastRx && performance.now() - lastRx > 20000) { try { ws.close(); } catch {} } }, 5000);
@@ -448,6 +449,12 @@ function guest(code) {
   for (const i of [selfie, gallery]) { i.onchange = async () => { if (i.files[0] && !joined) { pendingFace = i.files[0]; i.value = ""; const st = document.getElementById("facest"); if (st) { st.textContent = "✅ Selfie prêt !"; st.classList.add("ok"); } document.getElementById("in")?.removeAttribute("disabled"); return; } if (i.files[0]) await sendPhoto(code, "", i.files[0], `/api/face?r=${code}&t=${encodeURIComponent(token)}`); i.value = ""; }; document.body.append(i); }
   const render = () => {
     window.__render = render;
+    { // on tape dans un champ (dicton, quiz, calcul…) : on ne reconstruit pas la page tant que l'épreuve ne change pas, sinon le clavier se ferme et le champ saute
+      const ae = document.activeElement, sk = `${S.stage}|${S.mini?.kind || ""}|${S.mini?.step || ""}|${S.mini?.rd ?? ""}|${S.quiz?.step || ""}|${S.quiz?.cur ?? ""}|${S.duel?.step || ""}|${S.mime?.step || ""}|${S.hold > 0}`;
+      const typing = ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.type !== "file" && app.contains(ae);
+      if (typing && sk === window.__sk) { window.__pend = true; return; }
+      window.__sk = sk;
+    }
     if (penDown && Date.now() - penAt < 4000) { window.__pend = true; return; } // le doigt dessine : on ne remplace pas le canvas en plein trait
     const s = S;
     let body = "";
