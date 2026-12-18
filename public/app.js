@@ -1516,6 +1516,20 @@ const music = {
     this.i = d ? 0 : this.i;
     if (this.silent) this.els.forEach((e) => e.pause()); else this.next();
   },
+  // chaise musicale : un morceau bien différent de la playlist habituelle, pour qu'on ne confonde pas avec la musique d'ambiance
+  async chaiseOn() {
+    if (this.chaise || this.silent) return;
+    this.chaise = true;
+    const l = await this.fetch("style=chaise");
+    if (!this.chaise || !l.length) return;
+    this.saved = { tracks: this.tracks, i: this.i, special: this.special };
+    this.special = true; this.tracks = l; this.i = 0; this.next();
+  },
+  chaiseOff() {
+    if (!this.chaise) return;
+    this.chaise = false;
+    if (this.saved) { this.special = this.saved.special; this.tracks = this.saved.tracks; this.i = this.saved.i + 1; this.saved = null; this.next(); }
+  },
   start() { this.live = true; this.next(); },
   next() {
     if (!this.live || this.silent) return;
@@ -2096,6 +2110,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const b = m.mini; if ((b.kind === "ref" || b.kind === "tap") && b.ph === "go") beep(900, 0.3, "square", 0.45);
       else if (b.ph === "res") { if (b.kind === "pen") { b.last?.goal ? (applause(), say("But !")) : say(b.last?.shot == null ? "Pas de tir !" : "Arrêté !"); } else if (b.last?.w) say(`${b.last.w} !`); }
     }
+    if (music.chaise && !(m.mini?.type === "chaise" && (m.mini.step === "music" || m.mini.step === "buzz"))) music.chaiseOff(); // jeu annulé ou terminé : on remet la playlist
     if (old && m.mini) { // mini-jeux : annonces à chaque étape + musique coupée pour la chaise
       const a = old.mini, b = m.mini, tt = m.turn?.name || "";
       if (!a || a.step !== b.step || (a.type !== b.type && !b.chal)) {
@@ -2103,7 +2118,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         if (b.step === "ready") { const f = () => { fanfare(); sy(b.type === "fight" ? `Face à face ! ${b.a} contre ${b.b}. ${b.text}` : { dicton: `Le dicton à trous ! Des mots manquent dans une phrase : écrivez-les sur vos téléphones, le plus rapide gagne. ${tt}, dis quand tu es prêt.`, vf: `Vrai ou faux express ! ${tt}, dis quand tu es prêt.`, chaise: `Chaise musicale du buzz ! Je vais vous envoyer une musique. Dès qu'elle s'arrête, la personne qui buzze le plus rapidement gagne les points. Ne buzzez pas trop tôt ! ${tt}, dis quand vous êtes prêts.`, pred: `Le pari ! ${tt} va répondre à une question. Dis quand tu es prêt.`, game: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies, puis dis quand tu es prêt.` : `${miniT(b).replace(/^\S+\s/, "")} ! ${tt}, choisis ton adversaire, puis dis quand tu es prêt.`, calc: b.chal ? `Attention ! ${b.a} lance un défi ! ${b.a}, choisis qui tu défies et le niveau, puis dis quand tu es prêt.` : `${miniT(b).replace(/^\S+\s/, "")} ! ${tt}, choisis qui tu provoques, puis dis quand tu es prêt.` }[b.type]); }; if (old.stage === "spinning") afterLand = f; else if (b.chal) { flash("ATTENTION !", ["⚠️", "⚔️"]); beep(1000, 0.25, "square", 0.35); setTimeout(() => beep(700, 0.25, "square", 0.35), 260); f(); } else { flash(miniT(b).slice(2), ["🎲", "✨"]); f(); } }
         else if (b.type === "vf" && b.step === "play") sy(`Vrai ou faux ? ${b.text}`);
         else if (b.type === "vf" && b.step === "done") { b.truth ? applause() : sadTrombone(); sy(b.truth ? "C'était vrai !" : "C'était faux !"); }
-        else if (b.type === "chaise" && b.step === "music") sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !");
+        else if (b.type === "chaise" && b.step === "music") { sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !"); music.chaiseOn(); }
         else if (b.type === "chaise" && b.step === "buzz") { music.els.forEach((e) => e.pause()); beep(880, 0.25, "square", 0.4); flash("STOP !", ["🛑"]); }
         else if (b.type === "chaise" && b.step === "done") sy(b.win ? `${b.win} a buzzé le premier !` : "Personne n'a buzzé !");
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);
@@ -2114,7 +2129,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         else if (b.type === "calc" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
         else if (b.type === "fight" && b.chal && b.step === "vote") sy(`Place au vote ! Qui a gagné entre ${b.a} et ${b.b} ?`);
         else if (b.type === "fight" && b.step === "done") sy(b.win === "tie" ? "Égalité !" : `${b.win} remporte le face à face !`);
-        if (a?.type === "chaise" && a.step === "buzz" && b.step !== "buzz" && S?.music && music.live && !music.silent) music.el.play().catch(() => {});
+        if (a?.type === "chaise" && a.step === "buzz" && b.step !== "buzz") music.chaiseOff(); // fin du jeu : retour à la playlist
       }
     }
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer

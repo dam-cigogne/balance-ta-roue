@@ -97,6 +97,7 @@ export default {
         disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
         annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
         annees2000: ["Black Eyed Peas", "Shakira", "Tragédie", "Sean Paul", "Rihanna", "David Guetta"],
+        chaise: ["Boots Randolph", "Los del Rio", "Vengaboys", "Village People", "Aqua", "Mr. President"], // chaise musicale : musique très différente des playlists
         latino: ["Daddy Yankee", "Shakira", "Luis Fonsi", "Gipsy Kings", "Enrique Iglesias", "J Balvin"],
       };
       const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 6);
