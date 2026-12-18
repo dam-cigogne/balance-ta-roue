@@ -1420,7 +1420,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     const startGame = () => { // solo / équipes : un gros pop-up pour choisir le programme, à chaque partie
       if (!S.bankOnly || S.minis) return send({ t: "start" });
       document.getElementById("cpop")?.remove();
-      const sel = new Set(), d = Object.assign(document.createElement("div"), { id: "cpop" });
+      const cc = S.content || {}, sel = new Set(["gage", "quiz", "mime", "vf", "chaise", "pred", "dicton", "grimace"].filter((k) => cc[k] !== false).concat(cc.draw === true ? ["draw"] : [])), d = Object.assign(document.createElement("div"), { id: "cpop" }); // le pop-up reprend ce qui est déjà coché dans « Au programme »
       const draw = () => {
         d.innerHTML = `<div class="cbox"><h1>🎲 On joue à quoi ?</h1><p class="sub">Choisis ce qui sera dans la roue (au moins un)</p><div class="cpills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mimes"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"], ["dicton", "📜 Dicton"], ["grimace", "🤪 Grimace"]].map(([k, v]) => `<button class="alt ${sel.has(k) ? "on" : ""}" data-k="${k}">${sel.has(k) ? "✅ " : ""}${v}</button>`).join("")}</div><button class="hot" id="cok" ${sel.size ? "" : "disabled"}>▶ Valider et commencer</button><button class="alt" id="ccancel">Annuler</button></div>`;
         d.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { sel.has(b.dataset.k) ? sel.delete(b.dataset.k) : sel.add(b.dataset.k); draw(); }));
