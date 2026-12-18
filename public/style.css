@@ -729,3 +729,8 @@ body.lobbyon .stage .lobgrid{padding:calc(1.5*var(--vh)) 0}
 .tv .side .qrrow .qrinfo p{margin:0}
 .lobbychips .lp{max-width:calc(var(--ph,6vh)*1.6);min-width:0}
 .lobbychips .lp b{white-space:normal!important;max-width:100%!important;text-align:center;line-height:1.1;overflow-wrap:anywhere;font-size:max(1.5vh,calc(var(--ph,6vh)*.17))!important}
+/* v2.13.7 : à l'attente, le bloc QR remonte sous « SOIRÉE » et les photos prennent tout le reste */
+body.lobbyon .tv .side{justify-content:flex-start!important;gap:calc(1*var(--vh))}
+body.lobbyon .tv .side>h2{margin:0}
+body.lobbyon .tv .side .lobbychips.withfaces{max-height:none;overflow:visible;margin-top:calc(1*var(--vh))}
+body.lobbyon .tv .side .lobbychips .lp img,body.lobbyon .tv .side .lobbychips .lp i{max-width:100%}
