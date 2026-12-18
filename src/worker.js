@@ -48,9 +48,26 @@ const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/['’\-]/g, " ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 const STOP = new Set(["un", "une", "le", "la", "les", "l", "d", "de", "des", "du", "au", "aux", "en", "a", "et", "sur", "se", "s", "faire", "passer", "prendre", "jouer", "avoir", "etre"]);
+// nombres écrits en lettres → chiffres (« quatre » = « 4 », « quatre vingt dix sept » = « 97 ») pour les réponses des quiz
+const NUMW = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, cent: 100, cents: 100, mille: 1000, milles: 1000 };
+const numFr = (str) => {
+  const tk = str.split(" "), out = []; let i = 0;
+  while (i < tk.length) {
+    if (!(tk[i] in NUMW)) { out.push(tk[i++]); continue; }
+    let tot = 0, cur = 0, n = 0, j = i;
+    while (j < tk.length && (tk[j] in NUMW || (tk[j] === "et" && n && tk[j + 1] in NUMW))) {
+      const w = tk[j++]; if (w === "et") continue; const v = NUMW[w]; n++;
+      if (v === 100) cur = (cur || 1) * 100; else if (v === 1000) { tot += (cur || 1) * 1000; cur = 0; }
+      else if ((w === "vingt" || w === "vingts") && cur % 10 === 4 && cur >= 4) cur = cur - 4 + 80; // quatre-vingt
+      else cur += v;
+    }
+    out.push(String(tot + cur)); i = j;
+  }
+  return out.join(" ");
+};
 // réponse du mime : tolère majuscules, accents, petites fautes et articles
 const mimeMatch = (typed, word) => {
-  const t = norm(typed), w = norm(word);
+  const t = numFr(norm(typed)), w = numFr(norm(word));
   if (!t) return false;
   const near = (a, b) => lev(a, b) <= (b.length >= 9 ? 2 : b.length >= 4 ? 1 : 0);
   if (near(t.replace(/ /g, ""), w.replace(/ /g, ""))) return true;
