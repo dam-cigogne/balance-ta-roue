@@ -2132,7 +2132,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && m.mini?.type === "game" && old.mini?.type === "game" && old.mini.ph !== m.mini.ph) { // réflexe / penalty : signaux sonores
       const b = m.mini; if ((b.kind === "ref" || b.kind === "tap") && b.ph === "go") beep(900, 0.3, "square", 0.45);
-      else if (b.ph === "res") { if (b.kind === "pen") { b.last?.goal ? (applause(), say("But !")) : say(b.last?.shot == null ? "Pas de tir !" : "Arrêté !"); } else if (b.last?.w) say(`${b.last.w} !`); }
+      else if (b.ph === "res") { if (b.kind === "pen") { const l = b.last; setTimeout(() => { l?.goal ? (applause(), say("But !")) : say(l?.shot == null ? "Pas de tir !" : "Arrêté !"); }, l?.shot == null ? 300 : 2300); } // on attend la fin du tir à l'écran avant d'annoncer else if (b.last?.w) say(`${b.last.w} !`); }
     }
     if (music.chaise && !(m.mini?.type === "chaise" && (m.mini.step === "music" || m.mini.step === "buzz"))) music.chaiseOff(); // jeu annulé ou terminé : on remet la playlist
     if (old && m.mini) { // mini-jeux : annonces à chaque étape + musique coupée pour la chaise
