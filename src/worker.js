@@ -1054,7 +1054,7 @@ export class Room extends DurableObject {
   gameRes(w, extra = {}) { // fin d'une manche / d'un tir : on montre le résultat 2,5 s puis on enchaîne
     const d = this.g.mini, now = Date.now();
     if (w) d.sc[w] = (d.sc[w] || 0) + 1;
-    d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : d.kind === "pen" ? 5600 : 3500); this.ctx.storage.setAlarm(d.until);
+    d.rd = (d.rd || 0) + 1; d.ph = "res"; d.until = now + (d.kind === "ref" ? 2500 : d.kind === "pen" ? 5600 : d.kind === "pendu" ? 5500 : 3500); this.ctx.storage.setAlarm(d.until);
     const sa = d.sc[d.a] || 0, sb = d.sc[d.b] || 0;
     const need = { ref: 2, rps: 2, simon: 2, odd: 3, ttt: 2, pendu: 1 }[d.kind], cap = { ref: 5, rps: 7, simon: 5, odd: 5, ttt: 5, pendu: 1 }[d.kind];
     d.fin = need ? sa >= need || sb >= need || d.rd >= cap : d.rd >= 10 || (d.rd >= 6 && d.rd % 2 === 0 && sa !== sb);
