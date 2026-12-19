@@ -783,3 +783,13 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 .pdkb{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:.6em 0}
 .pdk{padding:.6em 0;font-size:1.05em;border-radius:10px;border:0;background:#2b6cb0;color:#fff;font-weight:700}
 .pdk.used{opacity:.3}.pdk.bad{background:#a33;opacity:.5}
+
+.pdfig{transform-box:view-box;transform-origin:85px 28px}
+.pdfig.swing{animation:pdswing 1.6s ease-in-out infinite}
+.pdfig.joy{transform-origin:85px 92px;animation:pdjoy .7s ease-in-out infinite}
+@keyframes pdswing{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@keyframes pdjoy{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px) rotate(4deg)}}
+.pdban{font-family:"Titre",system-ui,sans-serif;text-align:center;font-size:min(14vw,64px);line-height:1.1;margin:.2em 0;animation:pdpop .6s cubic-bezier(.3,1.6,.5,1) both}
+.tv .pdban{font-size:calc(11*var(--vh))}
+.pdban.win{color:#3cff8f;text-shadow:0 4px 0 rgba(0,0,0,.45)}.pdban.lose{color:#ff6b6b;text-shadow:0 4px 0 rgba(0,0,0,.45)}
+@keyframes pdpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
