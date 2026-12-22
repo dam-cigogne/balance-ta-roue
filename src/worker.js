@@ -117,6 +117,7 @@ export default {
           "ABBA", "Queen", "Michael Jackson", "Madonna", "Prince", "Whitney Houston", "Elton John", "AC/DC", "Europe", "Survivor", "Bon Jovi", "Rihanna", "Beyoncé", "Lady Gaga", "Dua Lipa", "The Weeknd", "Ed Sheeran", "Coldplay", "Mark Ronson", "Pharrell Williams", "Justin Timberlake", "Shakira", "Maroon 5", "Taylor Swift",
           "Les Rita Mitsouko", "Joe Dassin", "Dalida", "Gloria Gaynor", "Boney M", "Village People", "Kool & The Gang", "Earth, Wind & Fire", "Chic", "Bee Gees", "Scorpions", "Oasis", "Mika", "David Guetta", "Martin Solveig", "Alvaro Soler", "Los del Rio", "Gipsy Kings", "Lorie", "Alizée", "Vitaa", "Slimane"],
         gims: ["Maître Gims", "Gims", "Sexion d'Assaut", "Dadju", "Vitaa", "Soprano", "Slimane", "Dany Synthé"],
+        rapold: ["IAM", "NTM", "MC Solaar", "Doc Gynéco", "Ménélik", "Passi", "Ministère A.M.E.R.", "Assassin", "Oxmo Puccino", "Booba", "Sexion d'Assaut", "Diam's", "Kery James", "Lunatic", "Fonky Family", "113", "2Pac", "The Notorious B.I.G.", "Dr. Dre", "Snoop Dogg", "Eminem", "50 Cent", "Ice Cube", "Run-DMC", "Public Enemy", "Coolio", "Missy Elliott", "Nelly", "Ludacris", "Jay-Z"],
         disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
         annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
         annees2000: ["Black Eyed Peas", "Shakira", "Tragédie", "Sean Paul", "Rihanna", "David Guetta"],
