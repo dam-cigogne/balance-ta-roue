@@ -799,3 +799,14 @@ body.lobbyon .stage .lobgrid{width:auto!important;box-sizing:border-box}
 .tv .pdban{font-size:calc(11*var(--vh))}
 .pdban.win{color:#3cff8f;text-shadow:0 4px 0 rgba(0,0,0,.45)}.pdban.lose{color:#ff6b6b;text-shadow:0 4px 0 rgba(0,0,0,.45)}
 @keyframes pdpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+/* lobby télé : titre sur une ligne tout en haut, logo + photos à gauche, QR à droite (les photos ne cachent plus le QR) */
+@media (orientation:landscape){
+body.lobbyon:not(.viewer) .tv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:calc(1*var(--vh)) 2vw;padding:calc(1.2*var(--vh)) 2vw}
+body.lobbyon:not(.viewer) .tv>header{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2vw;text-align:center}
+body.lobbyon:not(.viewer) .tv header h1.sign{white-space:nowrap;max-width:none;flex:0 0 auto;margin:0;font-size:min(calc(3.2*var(--vh)),3vw)}
+body.lobbyon:not(.viewer) .tv header .scorebox{flex:0 0 auto;max-width:none;flex-basis:auto;font-size:min(calc(2.4*var(--vh)),2.4vw)}
+body.lobbyon:not(.viewer) .tv .stage{grid-column:1;grid-row:2;min-width:0;min-height:0}
+body.lobbyon:not(.viewer) .tv .side{grid-column:2;grid-row:2;min-width:0;align-self:start;height:calc(31*var(--vh))}
+}
+
+.dsays.live{margin-top:calc(1.5*var(--vh))}.dsays.live .dsay{font-size:min(calc(3.6*var(--vh)),4vw)}

@@ -983,7 +983,7 @@ export class Room extends DurableObject {
     if (d.ph !== "play" || pid !== d.tt || !Number.isInteger(v) || v < 0 || v > 25) return false;
     const L = String.fromCharCode(65 + v); if (d.g.includes(L)) return false;
     d.g.push(L);
-    if (d.w.includes(L)) { if (d.w.split("").every((c) => d.g.includes(c))) return this.gameRes(pid, { word: d.w }); }
+    if (d.w.includes(L)) { if (d.w.split("").every((c) => d.g.includes(c))) return this.gameRes(pid, { word: d.w }); d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until); return true; } // bonne lettre : on rejoue, la main ne passe qu'après une erreur
     else if (++d.err >= 7) return this.gameRes(this.otherOf(pid), { word: d.w, hung: true });
     d.tt = this.otherOf(pid); d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until); return true;
   }
@@ -1866,6 +1866,7 @@ export class Room extends DurableObject {
       if (d.type === "bac") {
         Object.assign(mini, { letter: d.letter, cat: d.cat, answered: Object.keys(d.ans).length, total: n,
           res: fin ? Object.entries(d.ans).sort((x, y) => x[1].ms - y[1].ms).map(([id, a]) => ({ pid: id, name: nm(id), w: a.w, ms: a.ms, pts: d.res?.[id] || 0, rej: !!d.rej?.[id] })) : null });
+        mini.says = d.step === "play" ? Object.keys(g.players).map((id) => ({ name: nm(id), a: d.ans[id]?.w || d.said?.[id] || "", ok: !!d.ans[id], bad: d.ans[id] ? null : d.bad?.[id] || null })).filter((r) => r.a) : null; // mots tentés, affichés en direct à la télé
         if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meW = d.ans[pid]?.w || ""; mini.meBad = d.bad?.[pid] || null; mini.meTries = d.tries?.[pid] || 0; }
       } else if (d.type === "dicton") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.show, nb: d.hidden.length, answered: Object.keys(d.ans).length, total: n, full: fin ? d.full : null,
