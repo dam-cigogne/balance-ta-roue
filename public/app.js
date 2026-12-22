@@ -494,6 +494,7 @@ function guest(code) {
     else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub turnline">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
     body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
+      + (s.stage === "lobby" && !Q.get("ov") && joined ? `<div class="card"><h2>🥽 Casque VR (Quest)</h2><p class="sub">Ouvre ce lien dans le navigateur de ton casque : tu joues dedans, avec la roue en 3D.</p><input readonly id="vrlink" value="${location.origin}/vr.html?r=${code}&tk=${encodeURIComponent(token)}"><button class="alt" id="vrcopy">📋 Copier le lien</button></div>` : "")
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
     if (GROUP(s) && !s.myFace && !embed && s.stage !== "end" && !s.rulesOpen) body = `<div class="card facecard facegate"><h2>🤳 Ton selfie pour jouer</h2><p class="sub">Il est obligatoire : ta tête apparaît au centre de la roue quand c'est ton tour. Fais une belle tête !</p><button class="big" id="selfie">📷 Prendre mon selfie</button><button class="alt" id="gal">🖼️ Ou choisir dans la galerie</button></div>` + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : ""); // selfie obligatoire : rien d'autre tant qu'il n'est pas envoyé
     body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
@@ -507,6 +508,7 @@ function guest(code) {
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
     on("#sendpic", () => pick.click());
+    on("#vrcopy", () => { const i = document.getElementById("vrlink"); i.select(); try { navigator.clipboard.writeText(i.value); } catch { document.execCommand("copy"); } document.getElementById("vrcopy").textContent = "✅ Lien copié"; });
     on("#leave", () => { send({ t: "leave" }); store.set("btr-in-" + code, ""); store.set("btr-first", ""); store.set("btr-last", ""); setTimeout(() => location.reload(), 400); });
     on("#selfie", () => selfie.click());
     on("#gal", () => gallery.click());

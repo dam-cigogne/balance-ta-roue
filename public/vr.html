@@ -4,13 +4,16 @@
 <style>html,body{margin:0;height:100%;background:#06130e;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
 #hud{position:fixed;left:0;right:0;top:0;padding:10px 14px;text-align:center;font-size:15px;pointer-events:none;text-shadow:0 2px 4px #000}
 #hud b{color:#ffd54a}#spin{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);font:bold 18px system-ui;padding:12px 26px;border-radius:30px;border:0;background:#ffd54a;color:#241800}
+#app > div:has(> .tv),#app .tv,#app .card.live,#app .piccard,#app .facecard,#app .reactbar{display:none!important}
 #vrb{position:fixed;left:0;right:0;bottom:80px;text-align:center}</style></head>
 <body><div id="hud">🎡 <b>Balance ta Roue</b> — test réalité virtuelle. Sur Quest : appuie sur « ENTER VR », puis la gâchette pour lancer la roue.</div>
-<div id="vrb"></div><button id="spin">🎡 Lancer la roue</button>
+<main id="app" style="position:fixed;left:0;top:0;width:460px;height:720px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#0a2018;border-radius:24px"></main><canvas id="fx" style="display:none"></canvas><div id="vrb"></div><button id="spin">🎡 Lancer la roue</button>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from "three";
 import { VRButton } from "/vendor/VRButton.js";
+import { HTMLMesh } from "/vendor/HTMLMesh.js";
+import { InteractiveGroup } from "/vendor/InteractiveGroup.js";
 const KINDS = [["GAGE","#e0453a"],["QUIZ","#2f7de1"],["MIME","#2fb36d"],["DESSIN","#f2a21b"],["GRIMACE","#e0457f"],["MINI-JEU","#17a5b5"],["DÉFI","#8a6d3b"],["BONUS","#d9c326"]];
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; document.body.appendChild(renderer.domElement);
 document.getElementById("vrb").appendChild(VRButton.createButton(renderer));
@@ -44,6 +47,26 @@ const pc = document.createElement("canvas"); pc.width = 1024; pc.height = 256; c
 function panel(txt, sub) { const x = pc.getContext("2d"); x.clearRect(0, 0, 1024, 256); x.fillStyle = "rgba(0,0,0,.55)"; x.roundRect(0, 0, 1024, 256, 40); x.fill(); x.textAlign = "center"; x.fillStyle = "#ffd54a"; x.font = "bold 110px system-ui"; x.fillText(txt, 512, 130); x.fillStyle = "#fff"; x.font = "44px system-ui"; x.fillText(sub, 512, 205); pt.needsUpdate = true; }
 panel("Prêt ?", "Gâchette = lancer la roue");
 const pan = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshBasicMaterial({ map: pt, transparent: true })); pan.position.set(0, 3.5, -2.9); scene.add(pan);
+
+// ===== Mode jeu : ?r=CODE&tk=TOKEN → le casque est un joueur ; l'écran du jeu devient un panneau flottant =====
+const Q = new URLSearchParams(location.search), GAME = Q.get("r");
+let ig = null, panelMesh = null;
+if (GAME) {
+  try { if (Q.get("tk")) { localStorage.setItem("btr-token", Q.get("tk")); localStorage.setItem("btr-in-" + GAME, "1"); if (!localStorage.getItem("btr-first")) localStorage.setItem("btr-first", "Casque"); } } catch {}
+  document.getElementById("spin").style.display = "none"; document.getElementById("hud").innerHTML = "🥽 <b>Balance ta Roue</b> — connexion à la partie " + GAME + "…";
+  const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/style.css"; document.head.appendChild(css);
+  for (const f of ["/qr.js", "/gages.js", "/changelog.js", "/app.js"]) await new Promise((ok) => { const sc = document.createElement("script"); sc.src = f; sc.onload = ok; sc.onerror = ok; document.body.appendChild(sc); });
+  document.body.dataset.theme = "anniv";
+  ig = new InteractiveGroup(renderer, cam); ig.position.set(0, 1.3, -1.45); ig.rotation.x = -.12; scene.add(ig);
+  const mk = () => { const el = document.getElementById("app"); el.style.opacity = 1; panelMesh = new HTMLMesh(el); panelMesh.scale.setScalar(1.7); ig.add(panelMesh); };
+  const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
+  const hide = () => { document.querySelectorAll(HIDE).forEach((e) => { if (e.style.display !== "none") e.style.display = "none"; }); document.querySelectorAll("#app *").forEach((e) => { if (e.style.display !== "none" && getComputedStyle(e).display === "none") e.style.display = "none"; }); };
+  new MutationObserver(hide).observe(document.getElementById("app"), { childList: true, subtree: true }); hide();
+  setTimeout(mk, 1500);
+  window.__vrWheel = { prev: "", tween: null };
+  wheelGroup.position.set(0, 3.3, -3.6); wheelGroup.scale.setScalar(.8); stand.visible = false; pan.visible = false;
+}
+
 // tir : animation du tour
 let spinning = false, ang = 0, vel = 0, t0 = 0;
 function spin() { if (spinning) return; spinning = true; const target = Math.random() * Math.PI * 2 + Math.PI * 2 * (5 + Math.random() * 2); const dur = 5200, from = wheel.rotation.z; t0 = performance.now(); panel("…", "La roue tourne !"); wheel.userData = { from, target, dur }; }
@@ -51,6 +74,17 @@ function tick(now) {
   const u = wheel.userData;
   if (spinning) { const k = Math.min(1, (now - t0) / u.dur), e = 1 - Math.pow(1 - k, 3); wheel.rotation.z = u.from + u.target * e;
     if (k >= 1) { spinning = false; const a = ((Math.PI / 2 - wheel.rotation.z) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); const i = Math.floor(a / seg) % n; panel(KINDS[i][0] + " !", "Touche la gâchette pour relancer"); } }
+  if (GAME && typeof S !== "undefined" && S) {
+    const st = S.stage, w = window.__vrWheel, dtw = Math.min(.05, (now - (w.l || now)) / 1000); w.l = now;
+    if (st === "spinning") { wheel.rotation.z += dtw * 7; w.tween = null; }
+    else if (w.prev === "spinning") { // la roue s'arrête sur la case choisie par le jeu
+      const idx = st === "quiz" ? 1 : st === "mime" ? (S.mime?.draw ? 3 : 2) : st === "grimace" ? 4 : st === "mini" ? 5 : st === "duel" ? 6 : st === "idle" ? 7 : 0;
+      const want = Math.PI / 2 - (idx + .5) * seg, from = wheel.rotation.z, d = ((want - from) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI * 2 * 3; // trois tours de ralentissement
+      w.tween = { t0: now, from, to: from + d + Math.PI * 2 * 3, dur: 2600 };
+    }
+    if (w.tween) { const k = Math.min(1, (now - w.tween.t0) / w.tween.dur); wheel.rotation.z = w.tween.from + (w.tween.to - w.tween.from) * (1 - Math.pow(1 - k, 3)); if (k >= 1) w.tween = null; }
+    w.prev = st;
+  }
   const slot = Math.floor((Math.PI / 2 - wheel.rotation.z) / seg);
   if (lastSlot !== null && slot !== lastSlot) { flapA = -0.6; flapV = 0; } lastSlot = slot; // cheville qui pousse le loquet
   const dt = Math.min(.05, (now - (tick.l || now)) / 1000); tick.l = now; flapV += (-flapA * 260 - flapV * 16) * dt; flapA += flapV * dt; flap.rotation.z = flapA;
@@ -59,7 +93,7 @@ function tick(now) {
 }
 renderer.setAnimationLoop(tick);
 document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) => { if (e.code === "Space") spin(); });
-for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
+for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); if (!GAME) c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
 renderer.xr.addEventListener("sessionstart", () => { document.getElementById("hud").style.display = "none"; document.getElementById("spin").style.display = "none"; });
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 window.__vr = { spin, ready: true, flap: () => flapA };

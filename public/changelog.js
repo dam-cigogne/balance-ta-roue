@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.30";
+const APP_VERSION = "2.13.31";
 const CHANGELOG = [
+  { v: "2.13.31", d: "22/12/2026", t: "🥽 Jouer dans le casque VR", n: ["Casque VR (Quest) : on peut maintenant rejoindre une vraie partie depuis le casque. L'écran du jeu (quiz, boutons…) devient un panneau flottant que l'on clique avec la manette, avec la roue en 3D qui tourne comme dans le jeu","Sur le téléphone, dans le salon d'attente : un bloc « Casque VR » donne le lien à ouvrir dans le navigateur du casque"] },
   { v: "2.13.30", d: "22/12/2026", t: "🥽 VR : le loquet bouge", n: ["Roue en réalité virtuelle : le loquet du haut est poussé par chaque cheville qui passe et claque, puis se stabilise quand la roue s'arrête"] },
   { v: "2.13.29", d: "22/12/2026", t: "🥽 Test casque VR (Quest)", n: ["Nouvelle page de test /vr.html : la roue en 3D dans une salle virtuelle, à ouvrir dans le navigateur du casque Meta Quest (bouton ENTER VR, gâchette pour lancer la roue)"] },
   { v: "2.13.28", d: "19/12/2026", t: "🪢 Pendu : fin animée", n: ["Pendu : à la fin le bonhomme se balance (perdu) ou fait la fête (sauvé), avec un gros « PERDU » ou « GAGNÉ » sur la télé et sur le téléphone des deux joueurs (marche aussi sans écran)"] },
