@@ -32,7 +32,12 @@ KINDS.forEach(([t, col], i) => {
 });
 const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .06, 12, 64), new THREE.MeshStandardMaterial({ color: 0xffd54a, metalness: .6, roughness: .3 })); wheelGroup.add(rim);
 const hub = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .1, 24), new THREE.MeshStandardMaterial({ color: 0x241800 })); hub.rotation.x = Math.PI / 2; hub.position.z = .05; wheelGroup.add(hub);
-const ptr = new THREE.Mesh(new THREE.ConeGeometry(.12, .3, 3), new THREE.MeshStandardMaterial({ color: 0xffffff })); ptr.position.set(0, R + .12, .05); ptr.rotation.z = Math.PI; wheelGroup.add(ptr);
+// loquet : pivote en haut et se fait pousser par chaque cheville qui passe
+const flap = new THREE.Group(); flap.position.set(0, R + .24, .08); wheelGroup.add(flap);
+const ptr = new THREE.Mesh(new THREE.ConeGeometry(.1, .34, 3), new THREE.MeshStandardMaterial({ color: 0xffffff })); ptr.position.set(0, -.15, 0); ptr.rotation.z = Math.PI; flap.add(ptr);
+const pivot = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 12), new THREE.MeshStandardMaterial({ color: 0xffd54a, metalness: .6 })); flap.add(pivot);
+for (let i = 0; i < KINDS.length; i++) { const pg = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .12, 10), new THREE.MeshStandardMaterial({ color: 0xffd54a, metalness: .6, roughness: .3 })); const a2 = i * Math.PI * 2 / KINDS.length; pg.position.set(Math.cos(a2) * (R - .05), Math.sin(a2) * (R - .05), .06); pg.rotation.x = Math.PI / 2; wheel.add(pg); }
+let flapA = 0, flapV = 0, lastSlot = null;
 const stand = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 1.4, 12), new THREE.MeshStandardMaterial({ color: 0x5a4a2a })); stand.position.set(0, .7, -3.2); scene.add(stand);
 // panneau résultat
 const pc = document.createElement("canvas"); pc.width = 1024; pc.height = 256; const pt = new THREE.CanvasTexture(pc);
@@ -46,6 +51,9 @@ function tick(now) {
   const u = wheel.userData;
   if (spinning) { const k = Math.min(1, (now - t0) / u.dur), e = 1 - Math.pow(1 - k, 3); wheel.rotation.z = u.from + u.target * e;
     if (k >= 1) { spinning = false; const a = ((Math.PI / 2 - wheel.rotation.z) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); const i = Math.floor(a / seg) % n; panel(KINDS[i][0] + " !", "Touche la gâchette pour relancer"); } }
+  const slot = Math.floor((Math.PI / 2 - wheel.rotation.z) / seg);
+  if (lastSlot !== null && slot !== lastSlot) { flapA = -0.6; flapV = 0; } lastSlot = slot; // cheville qui pousse le loquet
+  const dt = Math.min(.05, (now - (tick.l || now)) / 1000); tick.l = now; flapV += (-flapA * 260 - flapV * 16) * dt; flapA += flapV * dt; flap.rotation.z = flapA;
   wheelGroup.rotation.y = Math.sin(now / 3000) * .04;
   renderer.render(scene, cam);
 }
@@ -54,5 +62,5 @@ document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) 
 for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
 renderer.xr.addEventListener("sessionstart", () => { document.getElementById("hud").style.display = "none"; document.getElementById("spin").style.display = "none"; });
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-window.__vr = { spin, ready: true };
+window.__vr = { spin, ready: true, flap: () => flapA };
 </script></body></html>

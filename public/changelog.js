@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.29";
+const APP_VERSION = "2.13.30";
 const CHANGELOG = [
+  { v: "2.13.30", d: "22/12/2026", t: "🥽 VR : le loquet bouge", n: ["Roue en réalité virtuelle : le loquet du haut est poussé par chaque cheville qui passe et claque, puis se stabilise quand la roue s'arrête"] },
   { v: "2.13.29", d: "22/12/2026", t: "🥽 Test casque VR (Quest)", n: ["Nouvelle page de test /vr.html : la roue en 3D dans une salle virtuelle, à ouvrir dans le navigateur du casque Meta Quest (bouton ENTER VR, gâchette pour lancer la roue)"] },
   { v: "2.13.28", d: "19/12/2026", t: "🪢 Pendu : fin animée", n: ["Pendu : à la fin le bonhomme se balance (perdu) ou fait la fête (sauvé), avec un gros « PERDU » ou « GAGNÉ » sur la télé et sur le téléphone des deux joueurs (marche aussi sans écran)"] },
   { v: "2.13.27", d: "18/12/2026", t: "🔤 Petit bac + 🪢 Pendu", n: ["Nouveau mini-jeu « Petit bac » (solo et équipes) : une lettre et une catégorie, le plus rapide gagne +2, le deuxième +1 ; l'animateur peut refuser un mot", "Nouveau défi « Pendu » : chacun son tour une lettre, le bonhomme se dessine sur la télé à chaque erreur ; celui qui trouve le mot gagne, celui qui fait pendre le bonhomme perd", "Programme : le Petit bac et le Pendu se cochent comme les autres jeux"] },
