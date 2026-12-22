@@ -111,7 +111,8 @@ export default {
       }
       // extraits gratuits de 30 s de l'API publique Deezer
       const lists = {
-        fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes",
+        fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Maître Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes", "Gloria Gaynor", "Village People", "Los del Rio", "Soprano", "Alvaro Soler"],
+        vrac: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes",
           "Johnny Hallyday", "Jean-Jacques Goldman", "Michel Sardou", "Céline Dion", "Indochine", "Téléphone", "Mylène Farmer", "Francis Cabrel", "Stromae", "Angèle", "Aya Nakamura", "Jul", "Soprano", "Maître Gims", "Vianney", "Louane", "Orelsan", "PNL",
           "ABBA", "Queen", "Michael Jackson", "Madonna", "Prince", "Whitney Houston", "Elton John", "AC/DC", "Europe", "Survivor", "Bon Jovi", "Rihanna", "Beyoncé", "Lady Gaga", "Dua Lipa", "The Weeknd", "Ed Sheeran", "Coldplay", "Mark Ronson", "Pharrell Williams", "Justin Timberlake", "Shakira", "Maroon 5", "Taylor Swift",
           "Les Rita Mitsouko", "Joe Dassin", "Dalida", "Gloria Gaynor", "Boney M", "Village People", "Kool & The Gang", "Earth, Wind & Fire", "Chic", "Bee Gees", "Scorpions", "Oasis", "Mika", "David Guetta", "Martin Solveig", "Alvaro Soler", "Los del Rio", "Gipsy Kings", "Lorie", "Alizée", "Vitaa", "Slimane"],

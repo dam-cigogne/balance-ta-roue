@@ -371,7 +371,7 @@ function home() {
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
-      <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
+      <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="vrac">🎲 Un peu de tout (vrac)</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button>
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
     <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button><p class="sub">Adresse courte pour la télé : <b>balance-ta-roue.dam-cigogne.workers.dev/ecran</b></p></div>
@@ -1125,7 +1125,7 @@ function bindDuel() {
 }
 
 const tuneFor = (g) => { const own = JSON.parse(store.get("btr-mus") || "{}"); return own[g] ?? TUNES.find(([k]) => g.includes(k))?.[1]; };
-const STYLES = { fete: "🎶 Fête", disco: "🪩 Disco", annees80: "📼 80", annees2000: "💿 2000", latino: "💃 Latino" };
+const STYLES = { fete: "🎶 Fête", vrac: "🎲 Vrac", disco: "🪩 Disco", annees80: "📼 80", annees2000: "💿 2000", latino: "💃 Latino" };
 const QUICK = { "🕺 Slow": "Richard Sanderson Reality", "🐛 Chenille": "La Bande à Basile La chenille", "🎂 Anniversaire": "Joyeux anniversaire", "🥁 Suspense": "Mission Impossible Theme", "🏆 Victoire": "Queen We Are The Champions", "😂 Comique": "Yakety Sax" };
 const CATS = { "": "🎲 Au hasard", musique: "🎵 Musique", monde: "🌍 Monde", general: "🧠 Culture G", sport: "⚽ Sport", cuisine: "🍳 Cuisine", cine: "🎬 Ciné & musique" };
 const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
