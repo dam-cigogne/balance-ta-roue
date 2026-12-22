@@ -116,6 +116,7 @@ export default {
           "Johnny Hallyday", "Jean-Jacques Goldman", "Michel Sardou", "Céline Dion", "Indochine", "Téléphone", "Mylène Farmer", "Francis Cabrel", "Stromae", "Angèle", "Aya Nakamura", "Jul", "Soprano", "Maître Gims", "Vianney", "Louane", "Orelsan", "PNL",
           "ABBA", "Queen", "Michael Jackson", "Madonna", "Prince", "Whitney Houston", "Elton John", "AC/DC", "Europe", "Survivor", "Bon Jovi", "Rihanna", "Beyoncé", "Lady Gaga", "Dua Lipa", "The Weeknd", "Ed Sheeran", "Coldplay", "Mark Ronson", "Pharrell Williams", "Justin Timberlake", "Shakira", "Maroon 5", "Taylor Swift",
           "Les Rita Mitsouko", "Joe Dassin", "Dalida", "Gloria Gaynor", "Boney M", "Village People", "Kool & The Gang", "Earth, Wind & Fire", "Chic", "Bee Gees", "Scorpions", "Oasis", "Mika", "David Guetta", "Martin Solveig", "Alvaro Soler", "Los del Rio", "Gipsy Kings", "Lorie", "Alizée", "Vitaa", "Slimane"],
+        gims: ["Maître Gims", "Gims", "Sexion d'Assaut", "Dadju", "Vitaa", "Soprano", "Slimane", "Dany Synthé"],
         disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
         annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
         annees2000: ["Black Eyed Peas", "Shakira", "Tragédie", "Sean Paul", "Rihanna", "David Guetta"],
