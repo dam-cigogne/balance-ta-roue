@@ -2174,7 +2174,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);
         else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! La réponse était ${b.good}.`); }
         else if (b.type === "calc" && b.step === "play") sy(b.kind === "calc" ? "Top départ ! Calculez vite !" : "Top départ ! Répondez vite !");
-        else if (b.type === "game" && b.step === "play") sy({ hot: "Patate chaude ! Renvoyez la bombe vite !", arm: "Bras de fer ! Tapez, tapez, tapez !", s5: "Stop au chrono ! Visez le temps annoncé, puis arrêtez-le à l'aveugle.", simon: "Simon ! Regardez bien la suite de couleurs.", odd: "Trouve l'intrus ! Le plus rapide marque.", ttt: "Morpion ! Alignez trois symboles.", pendu: "Le pendu ! Chacun son tour, une lettre. Attention au bonhomme !", bat: "Bataille navale ! Placez vos bateaux.", ref: "Réflexe ! Attendez le vert…", tap: "Tape-tape ! Préparez vos doigts…", rps: "Pierre, feuille, ciseaux ! Choisissez en secret." }[b.kind] || "Penalty ! Tirez et plongez !");
+        else if (b.type === "game" && b.step === "play") sy({ hot: "Patate chaude ! Renvoyez la bombe vite !", arm: "Bras de fer ! Tapez, tapez, tapez !", s5: "Stop au chrono ! Visez le temps annoncé, puis arrêtez-le à l'aveugle.", simon: "Simon ! Regardez bien la suite de couleurs.", odd: "Trouve l'intrus ! Le plus rapide marque.", ttt: "Morpion ! Alignez trois symboles.", pendu: "Le pendu ! Une bonne lettre, tu rejoues. Une erreur, c'est à l'autre. Attention au bonhomme !", bat: "Bataille navale ! Placez vos bateaux.", ref: "Réflexe ! Attendez le vert…", tap: "Tape-tape ! Préparez vos doigts…", rps: "Pierre, feuille, ciseaux ! Choisissez en secret." }[b.kind] || "Penalty ! Tirez et plongez !");
         else if (b.type === "game" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
         else if (b.type === "calc" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
         else if (b.type === "fight" && b.chal && b.step === "vote") sy(`Place au vote ! Qui a gagné entre ${b.a} et ${b.b} ?`);
@@ -2182,6 +2182,10 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         if (a?.type === "chaise" && a.step === "buzz" && b.step !== "buzz") music.chaiseOff(); // fin du jeu : retour à la playlist
       }
     }
+    { const mm = m.mini, gx = mm?.gx; // duels au tour par tour : la voix dit à qui c'est de jouer
+      if (mm && mm.type === "game" && ["pendu", "ttt", "bat"].includes(mm.kind) && mm.step === "play" && gx?.tt && (mm.kind !== "pendu" || mm.ph === "play") && (mm.kind !== "bat" || mm.ph === "play")) {
+        const key = `${mm.kind}:${mm.rd}:${gx.tt}`; if (window.__ttKey !== key) { const first = !window.__ttKey || !window.__ttKey.startsWith(mm.kind + ":" + mm.rd + ":"); window.__ttKey = key; setTimeout(() => say(first && mm.kind === "pendu" ? `${gx.tt}, à toi de choisir une lettre !` : `${gx.tt}, à toi de jouer !`), 600); }
+      } else if (!mm || mm.step !== "play") window.__ttKey = null; }
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
