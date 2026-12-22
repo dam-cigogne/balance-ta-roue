@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.37";
+const APP_VERSION = "2.13.38";
 const CHANGELOG = [
+  { v: "2.13.38", d: "22/12/2026", t: "Encart casque VR retiré du lobby", n: ["La VR est mise en pause : l'encart « Casque VR » n'apparaît plus sur les téléphones."] },
   { v: "2.13.37", d: "22/12/2026", t: "🥽 Casque : recharger + diagnostic", n: ["Bouton « Recharger » dans le casque et encadré de diagnostic qui montre ce que touche la gâchette (pour trouver pourquoi les boutons du jeu ne répondent pas)."] },
   { v: "2.13.36", d: "22/12/2026", t: "🥽 Casque : clics et texte corrigés", n: ["Clic à la gâchette refait : un point blanc montre où tu vises et la manette vibre quand tu cliques.", "Panneau plus étroit, texte plus gros qui passe à la ligne sans être coupé, bandeau parasite en haut à gauche supprimé."] },
   { v: "2.13.35", d: "22/12/2026", t: "📱 Roue entière sur téléphone · 🥽 casque mieux cadré", n: ["Sans télé : les joueurs sont rangés sur 2 colonnes compactes, la roue s'affiche en entier même à 4 joueurs ou plus.", "Casque : panneau plus près et plus bas, roue au loin, texte qui ne se chevauche plus. Attrape un élément avec la gâchette latérale (grip) et déplace-le ; joystick haut/bas pour l'agrandir ou le réduire."] },
