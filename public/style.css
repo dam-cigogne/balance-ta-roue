@@ -810,3 +810,9 @@ body.lobbyon:not(.viewer) .tv .side{grid-column:2;grid-row:2;min-width:0;align-s
 }
 
 .dsays.live{margin-top:calc(1.5*var(--vh))}.dsays.live .dsay{font-size:min(calc(3.6*var(--vh)),4vw)}
+
+/* tableau des scores télé : plus de grand rectangle noir décalé derrière les barres, chaque barre a son propre fond */
+body.hasbg .tv header .scorebox{background:none!important}
+.tv .scorebox .board .tm{background-color:rgba(2,12,10,.62)}
+/* en jeu : le titre du mode tient sur une ligne (plus de bloc géant sur 3 lignes) */
+body:not(.lobbyon):not(.viewer) .tv header h1.sign{white-space:nowrap;font-size:min(calc(3.2*var(--vh)),2.6vw);padding:.3em .9em;max-width:100%}

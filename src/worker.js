@@ -111,14 +111,17 @@ export default {
       }
       // extraits gratuits de 30 s de l'API publique Deezer
       const lists = {
-        fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes"],
+        fete: ["Magic System", "Claude François", "Gala", "Kendji Girac", "Daft Punk", "Patrick Sébastien", "Gims", "Black Eyed Peas", "Bruno Mars", "Les Négresses Vertes",
+          "Johnny Hallyday", "Jean-Jacques Goldman", "Michel Sardou", "Céline Dion", "Indochine", "Téléphone", "Mylène Farmer", "Francis Cabrel", "Stromae", "Angèle", "Aya Nakamura", "Jul", "Soprano", "Maître Gims", "Vianney", "Louane", "Orelsan", "PNL",
+          "ABBA", "Queen", "Michael Jackson", "Madonna", "Prince", "Whitney Houston", "Elton John", "AC/DC", "Europe", "Survivor", "Bon Jovi", "Rihanna", "Beyoncé", "Lady Gaga", "Dua Lipa", "The Weeknd", "Ed Sheeran", "Coldplay", "Mark Ronson", "Pharrell Williams", "Justin Timberlake", "Shakira", "Maroon 5", "Taylor Swift",
+          "Les Rita Mitsouko", "Joe Dassin", "Dalida", "Gloria Gaynor", "Boney M", "Village People", "Kool & The Gang", "Earth, Wind & Fire", "Chic", "Bee Gees", "Scorpions", "Oasis", "Mika", "David Guetta", "Martin Solveig", "Alvaro Soler", "Los del Rio", "Gipsy Kings", "Lorie", "Alizée", "Vitaa", "Slimane"],
         disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
         annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
         annees2000: ["Black Eyed Peas", "Shakira", "Tragédie", "Sean Paul", "Rihanna", "David Guetta"],
         chaise: ["Boots Randolph", "Los del Rio", "Vengaboys", "Village People", "Aqua", "Mr. President"], // chaise musicale : musique très différente des playlists
         latino: ["Daddy Yankee", "Shakira", "Luis Fonsi", "Gipsy Kings", "Enrique Iglesias", "J Balvin"],
       };
-      const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 6);
+      const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 14); // beaucoup d'artistes différents = un vrai mélange
       try {
         // la recherche "artist:…" de Deezer mélange n'importe quoi : on passe par la fiche de l'artiste
         const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -126,7 +129,7 @@ export default {
         const found = await Promise.all(names.map(async (n) => {
           const hit = (await get(`/search/artist?limit=5&q=${encodeURIComponent(n)}`))
             .filter((x) => norm(x.name) === norm(n)).sort((x, y) => y.nb_fan - x.nb_fan)[0];
-          return hit ? get(`/artist/${hit.id}/top?limit=8`) : [];
+          return hit ? (await get(`/artist/${hit.id}/top?limit=20`)).sort(() => Math.random() - 0.5).slice(0, 3) : []; // 3 titres au hasard par artiste
         }));
         const t = found.flat().filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
         for (let i = t.length - 1; i > 0; i--) { const j = rnd(i + 1); [t[i], t[j]] = [t[j], t[i]]; }
@@ -786,10 +789,10 @@ export class Room extends DurableObject {
     return this.mimeWin(x.pid);
   }
 
-  soloBoard() { // tableau solo : les 5 premiers, le joueur du moment s'il est plus loin, et « +N autres » (lisible même à 15 joueurs)
+  soloBoard() { // tableau solo : tous si 4 joueurs ou moins, sinon les 3 premiers (le classement complet = bouton de l'animateur), le joueur du moment s'il est plus loin, et « +N autres » (lisible même à 15 joueurs)
     const g = this.g;
     const all = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, rank: i + 1 }));
-    const top = all.slice(0, 5), act = all.find((x) => x.active && x.rank > 5);
+    const lim = all.length <= 4 ? 4 : 3, top = all.slice(0, lim), act = all.find((x) => x.active && x.rank > lim);
     if (act) top.push(act);
     if (all.length > top.length) top.push({ more: all.length - top.length });
     return top;
