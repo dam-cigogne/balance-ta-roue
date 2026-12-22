@@ -7,7 +7,14 @@
 #app > div:has(> .tv),#app .tv,#app .card.live,#app .piccard,#app .facecard,#app .reactbar{display:none!important}
 #vrb{position:fixed;left:0;right:0;bottom:80px;text-align:center}</style></head>
 <body><div id="hud">🎡 <b>Balance ta Roue</b> — test réalité virtuelle. Sur Quest : appuie sur « ENTER VR », puis la gâchette pour lancer la roue.</div>
-<main id="app" style="position:fixed;left:0;top:0;width:460px;height:720px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#0a2018;border-radius:24px"></main><canvas id="fx" style="display:none"></canvas><div id="vrb"></div><button id="spin">🎡 Lancer la roue</button>
+<main id="app" style="position:fixed;left:0;top:0;width:460px;height:720px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#0a2018;border-radius:24px"></main><canvas id="fx" style="display:none"></canvas><div id="join" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);padding:18px;border-radius:20px;background:rgba(6,19,14,.92);border:2px solid #ffd54a;text-align:center;z-index:5">
+<h2 style="margin:0 0 8px;color:#ffd54a">🥽 Rejoindre une partie</h2>
+<p style="margin:0 0 10px;font-size:15px">Inscris-toi d'abord avec ton téléphone. Il t'affiche ton <b>code casque</b>.</p>
+<input id="jc" placeholder="Code de la partie (5 lettres)" maxlength="5" autocapitalize="characters" style="width:100%;box-sizing:border-box;font:20px system-ui;padding:10px;margin:4px 0;text-transform:uppercase;text-align:center">
+<input id="jp" placeholder="Code casque (4 chiffres)" maxlength="4" inputmode="numeric" style="width:100%;box-sizing:border-box;font:20px system-ui;padding:10px;margin:4px 0;text-align:center">
+<button id="jgo" style="width:100%;font:bold 20px system-ui;padding:12px;margin-top:8px;border:0;border-radius:14px;background:#ffd54a;color:#241800">Entrer</button>
+<p id="jerr" style="color:#ff8a80;min-height:1.2em;margin:8px 0 0"></p></div>
+<div id="vrb"></div><button id="spin">🎡 Lancer la roue</button>
 <script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -52,7 +59,7 @@ const pan = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshBasi
 const Q = new URLSearchParams(location.search), GAME = Q.get("r");
 let ig = null, panelMesh = null;
 if (GAME) {
-  try { if (Q.get("tk")) { localStorage.setItem("btr-token", Q.get("tk")); localStorage.setItem("btr-in-" + GAME, "1"); if (!localStorage.getItem("btr-first")) localStorage.setItem("btr-first", "Casque"); } } catch {}
+  try { if (Q.get("tk")) { localStorage.setItem("btr-vr", JSON.stringify({ r: GAME, tk: Q.get("tk") })); localStorage.setItem("btr-token", Q.get("tk")); localStorage.setItem("btr-in-" + GAME, "1"); if (!localStorage.getItem("btr-first")) localStorage.setItem("btr-first", "Casque"); } } catch {}
   document.getElementById("spin").style.display = "none"; document.getElementById("hud").innerHTML = "🥽 <b>Balance ta Roue</b> — connexion à la partie " + GAME + "…";
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/style.css"; document.head.appendChild(css);
   for (const f of ["/qr.js", "/gages.js", "/changelog.js", "/app.js"]) await new Promise((ok) => { const sc = document.createElement("script"); sc.src = f; sc.onload = ok; sc.onerror = ok; document.body.appendChild(sc); });
@@ -96,5 +103,13 @@ document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) 
 for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); if (!GAME) c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
 renderer.xr.addEventListener("sessionstart", () => { document.getElementById("hud").style.display = "none"; document.getElementById("spin").style.display = "none"; });
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+if (!GAME) {
+  let last = null; try { last = JSON.parse(localStorage.getItem("btr-vr") || "null"); } catch {}
+  if (last?.r && last?.tk && !Q.get("demo")) location.replace(`/vr.html?r=${last.r}&tk=${encodeURIComponent(last.tk)}`);
+  else { const j = document.getElementById("join"); j.style.display = "block"; document.getElementById("hud").style.display = "none";
+    document.getElementById("jgo").onclick = async () => { const r = document.getElementById("jc").value.trim().toUpperCase(), pin = document.getElementById("jp").value.trim(), e = document.getElementById("jerr"); e.textContent = "…";
+      try { const x = await fetch(`/api/vrclaim?r=${r}&pin=${pin}`); const d = await x.json(); if (!x.ok) { e.textContent = "❌ " + (d.error || "partie introuvable"); return; }
+        localStorage.setItem("btr-vr", JSON.stringify({ r, tk: d.token })); location.replace(`/vr.html?r=${r}&tk=${encodeURIComponent(d.token)}`); } catch { e.textContent = "❌ connexion impossible"; } }; }
+} else { const h = document.getElementById("hud"); h.style.pointerEvents = "auto"; h.insertAdjacentHTML("beforeend", ' · <a href="#" id="vrout" style="color:#ffd54a">changer de partie</a>'); document.getElementById("vrout").onclick = (e) => { e.preventDefault(); try { localStorage.removeItem("btr-vr"); } catch {} location.replace("/vr.html?demo=1"); }; }
 window.__vr = { spin, ready: true, flap: () => flapA };
 </script></body></html>

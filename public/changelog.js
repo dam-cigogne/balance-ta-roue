@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.31";
+const APP_VERSION = "2.13.32";
 const CHANGELOG = [
+  { v: "2.13.32", d: "22/12/2026", t: "🥽 Entrer dans le casque avec un code", n: ["Casque VR : plus de lien à copier. Dans le casque, ouvre /vr, tape le code de la partie et le « code casque » à 4 chiffres affiché sur ton téléphone. Le casque retient la partie pour les fois suivantes"] },
   { v: "2.13.31", d: "22/12/2026", t: "🥽 Jouer dans le casque VR", n: ["Casque VR (Quest) : on peut maintenant rejoindre une vraie partie depuis le casque. L'écran du jeu (quiz, boutons…) devient un panneau flottant que l'on clique avec la manette, avec la roue en 3D qui tourne comme dans le jeu","Sur le téléphone, dans le salon d'attente : un bloc « Casque VR » donne le lien à ouvrir dans le navigateur du casque"] },
   { v: "2.13.30", d: "22/12/2026", t: "🥽 VR : le loquet bouge", n: ["Roue en réalité virtuelle : le loquet du haut est poussé par chaque cheville qui passe et claque, puis se stabilise quand la roue s'arrête"] },
   { v: "2.13.29", d: "22/12/2026", t: "🥽 Test casque VR (Quest)", n: ["Nouvelle page de test /vr.html : la roue en 3D dans une salle virtuelle, à ouvrir dans le navigateur du casque Meta Quest (bouton ENTER VR, gâchette pour lancer la roue)"] },

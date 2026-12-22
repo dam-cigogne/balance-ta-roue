@@ -45,6 +45,7 @@ const tune = (t) => globalThis.TUNES.find(([k]) => t.includes(k))?.[1];
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const vrPin = (pid) => { let h = 7; for (const c of pid + "vr") h = (h * 31 + c.charCodeAt(0)) >>> 0; return String(1000 + (h % 9000)); }; // code à 4 chiffres affiché sur le téléphone du joueur, pour entrer dans le casque
 const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/['’\-]/g, " ").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 const STOP = new Set(["un", "une", "le", "la", "les", "l", "d", "de", "des", "du", "au", "aux", "en", "a", "et", "sur", "se", "s", "faire", "passer", "prendre", "jouer", "avoir", "etre"]);
@@ -145,7 +146,8 @@ export default {
       }
       return json({ error: "réessayez" }, 500);
     }
-    if (url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/vr") return Response.redirect(url.origin + "/vr.html", 302);
+    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -292,6 +294,7 @@ export class Room extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/api/photo") return this.photo(req, url);
+    if (url.pathname === "/api/vrclaim") return this.vrClaim(url);
     if (url.pathname === "/api/face") return this.face(req, url);
     if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
     if (url.pathname === "/api/bg") return this.bgFile(req, url);
@@ -373,6 +376,15 @@ export class Room extends DurableObject {
   }
 
   // selfie d'un joueur (modes équipes et solo) : au centre de la roue pendant son tour
+  vrClaim(url) { // le casque donne le code de la partie + le code casque affiché sur le téléphone : il reçoit l'identité du joueur
+    const g = this.g, now = Date.now();
+    if (!g) return json({ error: "absente" }, 404);
+    this.vrF = (this.vrF || []).filter((t) => now - t < 60000);
+    if (this.vrF.length >= 10) return json({ error: "trop d'essais, attends une minute" }, 429);
+    const pin = (url.searchParams.get("pin") || "").trim(), ids = Object.keys(g.players).filter((id) => vrPin(id) === pin);
+    if (ids.length !== 1) { this.vrF.push(now); return json({ error: "code casque inconnu" }, 404); }
+    return json({ token: g.players[ids[0]].token, name: g.players[ids[0]].name });
+  }
   async face(req, url) {
     const g = this.g;
     if (!g) return json({ error: "absente" }, 404);
@@ -1925,7 +1937,7 @@ export class Room extends DurableObject {
       const inDuel = g.duel?.opp === pid;
       return {
         ...base, jokerOthers: g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid ? Object.entries(g.players).filter(([id, q]) => id !== pid && !(g.mode === "teams" && q.team === g.players[pid].team)).map(([id, q]) => ({ id, name: q.name })) : null,
-        dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
+        vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
