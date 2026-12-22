@@ -404,17 +404,19 @@ function home() {
   });
   on("#waitscreen", () => (location.href = "/?wait=1"));
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
+  // « Lancer sur cet écran » depuis un téléphone = on joue sur le téléphone : mode sans écran automatique ; « écran sur un autre appareil » = mode avec écran
+  const phoneGo = (btn) => btn.id === "go" && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 700;
   on("#go,#gom", async (btn) => {
     const name = app.querySelector("#name").value.trim();
     if (!name && mode !== "teams" && mode !== "solo" && mode !== "minis") return app.querySelector("#name").focus();
     btn.disabled = true;
     try {
-      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mem: (() => { let m = store.get("btr-mem"); if (!m) { m = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); store.set("btr-mem", m); } return m; })(), mode: mode === "minis" ? "solo" : mode, minis: mode === "minis", name, teams: app.querySelector("#nt").value, noscreen: btn.id === "gom", target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
+      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mem: (() => { let m = store.get("btr-mem"); if (!m) { m = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); store.set("btr-mem", m); } return m; })(), mode: mode === "minis" ? "solo" : mode, minis: mode === "minis", name, teams: app.querySelector("#nt").value, noscreen: phoneGo(btn), target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
       if (!r.code) throw 0;
       store.set("btr-tv-" + r.code, r.tvKey);
       const file = (mode === "teams" || mode === "solo" || mode === "minis" ? null : app.querySelector("#photo").files[0]);
       if (file) await sendPhoto(r.code, r.tvKey, file);
-      location.href = btn.id === "gom" ? `/?r=${r.code}&a=${r.aKey}` : `/?tv=${r.code}`;
+      location.href = btn.id === "gom" || phoneGo(btn) ? `/?r=${r.code}&a=${r.aKey}` : `/?tv=${r.code}`;
     } catch { btn.disabled = false; btn.textContent = "Erreur, réessayer"; }
   });
 }
