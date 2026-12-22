@@ -216,6 +216,12 @@ body.viewer #wheel{width:min(46dvh,94vw);height:min(46dvh,94vw)}
 body.viewer .tv header h1.sign{font-size:min(calc(2.6*var(--vh)),5.4vw);border-width:calc(.4*var(--vh))}
 body.viewer .tv header .scorebox span{font-size:min(calc(2.4*var(--vh)),4.4vw)}
 body.viewer .tv header .board .tm{padding:calc(.4*var(--vh)) 2vw;font-size:min(calc(1.9*var(--vh)),3.6vw);min-width:0}
+body.viewer .tv header{flex-wrap:wrap}body.viewer .tv header .scorebox{flex:1 1 100%;max-width:100%}body.viewer .tv header .board{flex:1 1 100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(.5*var(--vh)) 1.5vw;width:calc(100vw - 64px);margin-right:auto}body.viewer .tv header .scorebox{display:block}
+body.viewer .tv header .board .tm{padding:calc(.3*var(--vh)) 1.6vw;gap:1.2vw;min-width:0;width:100%;box-sizing:border-box;border-width:1.5px;border-radius:10px;font-size:min(calc(1.7*var(--vh)),3.4vw)}
+body.viewer .tv header .board .tm b{flex-direction:row;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;min-width:0}
+body.viewer .tv header .board .tm b small{display:none}
+body.viewer .tv header .board .tm em{min-width:1.4em;height:1.4em;font-size:.95em}
+body.viewer .tv header .board .tm span{font-size:1.2em}
 body.viewer .side .quote{font-size:min(calc(3.4*var(--vh)),6vw)}
 body.viewer .side{font-size:min(calc(2.6*var(--vh)),4.4vw)}
 }

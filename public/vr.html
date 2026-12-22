@@ -64,18 +64,25 @@ if (GAME) {
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/style.css"; document.head.appendChild(css);
   for (const f of ["/qr.js", "/gages.js", "/changelog.js", "/app.js"]) await new Promise((ok) => { const sc = document.createElement("script"); sc.src = f; sc.onload = ok; sc.onerror = ok; document.body.appendChild(sc); });
   document.body.dataset.theme = "anniv";
-  ig = new InteractiveGroup(renderer, cam); ig.position.set(0, 1.3, -1.45); ig.rotation.x = -.12; scene.add(ig);
-  const mk = () => { const el = document.getElementById("app"); el.style.opacity = 1; panelMesh = new HTMLMesh(el); panelMesh.scale.setScalar(1.7); ig.add(panelMesh); };
-  const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
+  ig = new InteractiveGroup(renderer, cam); ig.position.set(0, 1.1, -1.0); ig.rotation.x = -.18; scene.add(ig);
+  const mk = () => { const el = document.getElementById("app"); el.style.opacity = 1; panelMesh = new HTMLMesh(el); panelMesh.scale.setScalar(1.35); ig.add(panelMesh); };
+  const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react, #app .vrcard"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
   const hide = () => { document.querySelectorAll(HIDE).forEach((e) => { if (e.style.display !== "none") e.style.display = "none"; }); document.querySelectorAll("#app *").forEach((e) => { if (e.style.display !== "none" && getComputedStyle(e).display === "none") e.style.display = "none"; }); };
-  new MutationObserver(hide).observe(document.getElementById("app"), { childList: true, subtree: true }); hide();
+  const splitWords = () => { const root = document.getElementById("app"), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; while (w.nextNode()) list.push(w.currentNode);
+    const rg = document.createRange();
+    for (const n of list) { const t = n.nodeValue; if (!t.trim() || !n.parentNode || n.parentNode.dataset?.w || /^(SCRIPT|STYLE|OPTION)$/.test(n.parentNode.tagName)) continue;
+      rg.selectNode(n); const lines = new Set(Array.from(rg.getClientRects()).map((r) => Math.round(r.top))); if (lines.size < 2) continue;
+      const fr = document.createDocumentFragment(); t.split(/(\s+)/).forEach((x) => { if (!x) return; if (/^\s+$/.test(x)) fr.appendChild(document.createTextNode(" ")); else { const sp = document.createElement("span"); sp.dataset.w = "1"; sp.textContent = x; fr.appendChild(sp); } });
+      n.parentNode.replaceChild(fr, n); } };
+  let busy = false; const mo = new MutationObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { try { mo.disconnect(); splitWords(); hide(); } finally { mo.observe(document.getElementById("app"), { childList: true, subtree: true }); busy = false; } }); });
+  mo.observe(document.getElementById("app"), { childList: true, subtree: true }); hide();
   const st = document.createElement("style"); st.textContent = "#app button:not(.alt){background:#e8b84a!important;color:#241800!important}#app button.alt{background:#1d3a2e!important;color:#fff!important;border:1px solid #8a6d2a!important}#vrq{position:fixed;left:0;top:0;width:260px;height:64px;opacity:0;pointer-events:none;z-index:-1;border-radius:16px;background:#7a1f1f;color:#fff;font:bold 24px system-ui;display:flex;align-items:center;justify-content:center}"; document.head.appendChild(st);
   const q = document.createElement("div"); q.id = "vrq"; q.textContent = "🏠 Quitter la partie"; document.body.appendChild(q);
-  const mkq = () => { q.style.opacity = 1; const m = new HTMLMesh(q); m.scale.setScalar(.8); m.position.set(.72, .5, .02); m.userData.quit = true; ig.add(m); q.addEventListener("click", leave); };
+  const mkq = () => { q.style.opacity = 1; const m = new HTMLMesh(q); m.scale.setScalar(.8); m.position.set(.62, .42, .02); m.userData.quit = true; ig.add(m); q.addEventListener("click", leave); };
   const leave = () => { try { localStorage.removeItem("btr-vr"); } catch {} location.replace("/vr.html?demo=1"); };
   setTimeout(mk, 1500); setTimeout(mkq, 1700);
   window.__vrWheel = { prev: "", tween: null };
-  wheelGroup.position.set(0, 3.3, -3.6); wheelGroup.scale.setScalar(.8); stand.visible = false; pan.visible = false;
+  wheelGroup.position.set(0, 2.45, -3.2); wheelGroup.scale.setScalar(.55); stand.visible = false; pan.visible = false;
 }
 
 // tir : animation du tour
@@ -102,9 +109,23 @@ function tick(now) {
   wheelGroup.rotation.y = Math.sin(now / 3000) * .04;
   renderer.render(scene, cam);
 }
-renderer.setAnimationLoop(tick);
+renderer.setAnimationLoop((now) => { for (let i = 0; i < 2; i++) { const g = grabbed[i], gp = ctrls[i].userData.src?.gamepad; if (g && gp && gp.axes.length >= 4) { const y = gp.axes[3], x = gp.axes[2]; if (Math.abs(y) > .25) { const f = 1 - y * .02; g.scale.multiplyScalar(f); g.scale.clampScalar(.25, 3); } if (Math.abs(x) > .25) { g.position.z += 0; } } } tick(now); });
 document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) => { if (e.code === "Space") spin(); });
 for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); if (!GAME) c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
+// attraper un élément avec la gâchette latérale (grip) et le déplacer ; le joystick (haut/bas) agrandit / réduit, (avant/arrière) rapproche
+const grabbed = [null, null], ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)], ray = new THREE.Raycaster();
+ctrls.forEach((c, i) => {
+  c.addEventListener("connected", (e) => { c.userData.src = e.data; });
+  c.addEventListener("squeezestart", () => {
+    const targets = []; if (ig) targets.push(ig); targets.push(wheelGroup);
+    const m = new THREE.Matrix4().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(m);
+    let best = null, bd = 1e9; for (const t of targets) { const h = ray.intersectObject(t, true)[0]; if (h && h.distance < bd) { bd = h.distance; best = t; } }
+    if (!best) { let d2 = 1e9; for (const t of targets) { const d = t.getWorldPosition(new THREE.Vector3()).distanceTo(ray.ray.origin); if (d < d2) { d2 = d; best = t; } } }
+    if (best) { c.attach(best); grabbed[i] = best; }
+  });
+  c.addEventListener("squeezeend", () => { const g = grabbed[i]; if (g) { scene.attach(g); grabbed[i] = null; } });
+});
+const _tickPrev = tick;
 renderer.xr.addEventListener("sessionstart", () => { document.getElementById("hud").style.display = "none"; document.getElementById("spin").style.display = "none"; });
 addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 if (!GAME) {

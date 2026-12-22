@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.34";
+const APP_VERSION = "2.13.35";
 const CHANGELOG = [
+  { v: "2.13.35", d: "22/12/2026", t: "📱 Roue entière sur téléphone · 🥽 casque mieux cadré", n: ["Sans télé : les joueurs sont rangés sur 2 colonnes compactes, la roue s'affiche en entier même à 4 joueurs ou plus.", "Casque : panneau plus près et plus bas, roue au loin, texte qui ne se chevauche plus. Attrape un élément avec la gâchette latérale (grip) et déplace-le ; joystick haut/bas pour l'agrandir ou le réduire."] },
   { v: "2.13.34", d: "22/12/2026", t: "🥽 Casque : bouton Quitter + boutons lisibles", n: ["Dans le casque, un bouton « 🏠 Quitter la partie » est toujours sous le panneau (plus jamais bloqué dans une partie). Les boutons dorés ont maintenant un texte lisible."] },
   { v: "2.13.33", d: "22/12/2026", t: "📱 Lancement : tout sur le téléphone", n: ["« Lancer sur cet écran » depuis un téléphone passe tout seul en mode sans écran (roue en haut, jeu en bas). « Écran sur un autre appareil » passe en mode avec écran. Fini les mélanges."] },
   { v: "2.13.32", d: "22/12/2026", t: "🥽 Entrer dans le casque avec un code", n: ["Casque VR : plus de lien à copier. Dans le casque, ouvre /vr, tape le code de la partie et le « code casque » à 4 chiffres affiché sur ton téléphone. Le casque retient la partie pour les fois suivantes"] },
