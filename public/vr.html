@@ -69,7 +69,11 @@ if (GAME) {
   const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
   const hide = () => { document.querySelectorAll(HIDE).forEach((e) => { if (e.style.display !== "none") e.style.display = "none"; }); document.querySelectorAll("#app *").forEach((e) => { if (e.style.display !== "none" && getComputedStyle(e).display === "none") e.style.display = "none"; }); };
   new MutationObserver(hide).observe(document.getElementById("app"), { childList: true, subtree: true }); hide();
-  setTimeout(mk, 1500);
+  const st = document.createElement("style"); st.textContent = "#app button:not(.alt){background:#e8b84a!important;color:#241800!important}#app button.alt{background:#1d3a2e!important;color:#fff!important;border:1px solid #8a6d2a!important}#vrq{position:fixed;left:0;top:0;width:260px;height:64px;opacity:0;pointer-events:none;z-index:-1;border-radius:16px;background:#7a1f1f;color:#fff;font:bold 24px system-ui;display:flex;align-items:center;justify-content:center}"; document.head.appendChild(st);
+  const q = document.createElement("div"); q.id = "vrq"; q.textContent = "🏠 Quitter la partie"; document.body.appendChild(q);
+  const mkq = () => { q.style.opacity = 1; const m = new HTMLMesh(q); m.scale.setScalar(.8); m.position.set(.72, .5, .02); m.userData.quit = true; ig.add(m); q.addEventListener("click", leave); };
+  const leave = () => { try { localStorage.removeItem("btr-vr"); } catch {} location.replace("/vr.html?demo=1"); };
+  setTimeout(mk, 1500); setTimeout(mkq, 1700);
   window.__vrWheel = { prev: "", tween: null };
   wheelGroup.position.set(0, 3.3, -3.6); wheelGroup.scale.setScalar(.8); stand.visible = false; pan.visible = false;
 }
