@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Balance ta Roue — Test casque VR</title>
+<style>html,body{margin:0;height:100%;background:#06130e;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+#hud{position:fixed;left:0;right:0;top:0;padding:10px 14px;text-align:center;font-size:15px;pointer-events:none;text-shadow:0 2px 4px #000}
+#hud b{color:#ffd54a}#spin{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);font:bold 18px system-ui;padding:12px 26px;border-radius:30px;border:0;background:#ffd54a;color:#241800}
+#vrb{position:fixed;left:0;right:0;bottom:80px;text-align:center}</style></head>
+<body><div id="hud">🎡 <b>Balance ta Roue</b> — test réalité virtuelle. Sur Quest : appuie sur « ENTER VR », puis la gâchette pour lancer la roue.</div>
+<div id="vrb"></div><button id="spin">🎡 Lancer la roue</button>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { VRButton } from "/vendor/VRButton.js";
+const KINDS = [["GAGE","#e0453a"],["QUIZ","#2f7de1"],["MIME","#2fb36d"],["DESSIN","#f2a21b"],["GRIMACE","#e0457f"],["MINI-JEU","#17a5b5"],["DÉFI","#8a6d3b"],["BONUS","#d9c326"]];
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; document.body.appendChild(renderer.domElement);
+document.getElementById("vrb").appendChild(VRButton.createButton(renderer));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x06130e); scene.fog = new THREE.Fog(0x06130e, 8, 22);
+const cam = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.05, 60); cam.position.set(0, 1.6, 0);
+const rig = new THREE.Group(); rig.add(cam); scene.add(rig);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x223322, 1.1)); const sun = new THREE.DirectionalLight(0xffffff, 1.2); sun.position.set(2, 5, 3); scene.add(sun);
+// sol et salle
+const floor = new THREE.Mesh(new THREE.CircleGeometry(12, 48), new THREE.MeshStandardMaterial({ color: 0x0d2a1f, roughness: .9 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+for (let i = 0; i < 40; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(.04, 8, 8), new THREE.MeshBasicMaterial({ color: [0xffd54a, 0xff6b6b, 0x6cb4ff, 0x8dffb0][i % 4] })); const a = i / 40 * Math.PI * 2; l.position.set(Math.cos(a) * 6, 2.8 + Math.sin(i * 1.7) * .4, Math.sin(a) * 6 - 0); scene.add(l); }
+// roue
+const R = 1.4, wheelGroup = new THREE.Group(); wheelGroup.position.set(0, 1.7, -3); scene.add(wheelGroup);
+const wheel = new THREE.Group(); wheelGroup.add(wheel);
+function label(t) { const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d"); x.font = "bold 76px system-ui"; x.fillStyle = "#fff"; x.strokeStyle = "rgba(0,0,0,.6)"; x.lineWidth = 10; x.textAlign = "center"; x.textBaseline = "middle"; x.strokeText(t, 256, 64); x.fillText(t, 256, 64); return new THREE.CanvasTexture(c); }
+const n = KINDS.length, seg = Math.PI * 2 / n;
+KINDS.forEach(([t, col], i) => {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(R, 32, i * seg, seg), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: .5 })); wheel.add(m);
+  const tx = new THREE.Mesh(new THREE.PlaneGeometry(1, .25), new THREE.MeshBasicMaterial({ map: label(t), transparent: true })); const a = i * seg + seg / 2; tx.position.set(Math.cos(a) * R * .62, Math.sin(a) * R * .62, .01); tx.rotation.z = a; wheel.add(tx);
+});
+const rim = new THREE.Mesh(new THREE.TorusGeometry(R, .06, 12, 64), new THREE.MeshStandardMaterial({ color: 0xffd54a, metalness: .6, roughness: .3 })); wheelGroup.add(rim);
+const hub = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .1, 24), new THREE.MeshStandardMaterial({ color: 0x241800 })); hub.rotation.x = Math.PI / 2; hub.position.z = .05; wheelGroup.add(hub);
+const ptr = new THREE.Mesh(new THREE.ConeGeometry(.12, .3, 3), new THREE.MeshStandardMaterial({ color: 0xffffff })); ptr.position.set(0, R + .12, .05); ptr.rotation.z = Math.PI; wheelGroup.add(ptr);
+const stand = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 1.4, 12), new THREE.MeshStandardMaterial({ color: 0x5a4a2a })); stand.position.set(0, .7, -3.2); scene.add(stand);
+// panneau résultat
+const pc = document.createElement("canvas"); pc.width = 1024; pc.height = 256; const pt = new THREE.CanvasTexture(pc);
+function panel(txt, sub) { const x = pc.getContext("2d"); x.clearRect(0, 0, 1024, 256); x.fillStyle = "rgba(0,0,0,.55)"; x.roundRect(0, 0, 1024, 256, 40); x.fill(); x.textAlign = "center"; x.fillStyle = "#ffd54a"; x.font = "bold 110px system-ui"; x.fillText(txt, 512, 130); x.fillStyle = "#fff"; x.font = "44px system-ui"; x.fillText(sub, 512, 205); pt.needsUpdate = true; }
+panel("Prêt ?", "Gâchette = lancer la roue");
+const pan = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65), new THREE.MeshBasicMaterial({ map: pt, transparent: true })); pan.position.set(0, 3.5, -2.9); scene.add(pan);
+// tir : animation du tour
+let spinning = false, ang = 0, vel = 0, t0 = 0;
+function spin() { if (spinning) return; spinning = true; const target = Math.random() * Math.PI * 2 + Math.PI * 2 * (5 + Math.random() * 2); const dur = 5200, from = wheel.rotation.z; t0 = performance.now(); panel("…", "La roue tourne !"); wheel.userData = { from, target, dur }; }
+function tick(now) {
+  const u = wheel.userData;
+  if (spinning) { const k = Math.min(1, (now - t0) / u.dur), e = 1 - Math.pow(1 - k, 3); wheel.rotation.z = u.from + u.target * e;
+    if (k >= 1) { spinning = false; const a = ((Math.PI / 2 - wheel.rotation.z) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2); const i = Math.floor(a / seg) % n; panel(KINDS[i][0] + " !", "Touche la gâchette pour relancer"); } }
+  wheelGroup.rotation.y = Math.sin(now / 3000) * .04;
+  renderer.render(scene, cam);
+}
+renderer.setAnimationLoop(tick);
+document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) => { if (e.code === "Space") spin(); });
+for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
+renderer.xr.addEventListener("sessionstart", () => { document.getElementById("hud").style.display = "none"; document.getElementById("spin").style.display = "none"; });
+addEventListener("resize", () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+window.__vr = { spin, ready: true };
+</script></body></html>
