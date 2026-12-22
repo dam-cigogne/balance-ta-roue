@@ -76,11 +76,16 @@ if (GAME) {
       n.parentNode.replaceChild(fr, n); } };
   let busy = false; const mo = new MutationObserver(() => { if (busy) return; busy = true; requestAnimationFrame(() => { try { mo.disconnect(); splitWords(); hide(); } finally { mo.observe(document.getElementById("app"), { childList: true, subtree: true }); busy = false; } }); });
   mo.observe(document.getElementById("app"), { childList: true, subtree: true }); hide();
-  const st = document.createElement("style"); st.textContent = "#app button:not(.alt){background:#e8b84a!important;color:#241800!important}#app button.alt{background:#1d3a2e!important;color:#fff!important;border:1px solid #8a6d2a!important}#vrq{position:fixed;left:0;top:0;width:260px;height:64px;opacity:0;pointer-events:none;z-index:-1;border-radius:16px;background:#7a1f1f;color:#fff;font:bold 24px system-ui;display:flex;align-items:center;justify-content:center}"; document.head.appendChild(st);
+  const st = document.createElement("style"); st.textContent = "#app button:not(.alt){background:#e8b84a!important;color:#241800!important}#app button.alt{background:#1d3a2e!important;color:#fff!important;border:1px solid #8a6d2a!important}#vrr,#vrd{position:fixed;left:0;top:0;opacity:0;pointer-events:none;z-index:-1;border-radius:16px;font:bold 22px system-ui;color:#fff;box-sizing:border-box}#vrr{width:260px;height:64px;background:#1d4a7a;display:flex;align-items:center;justify-content:center}#vrd{width:420px;height:170px;background:#222;font:16px system-ui;padding:10px;line-height:1.3;overflow:hidden}#vrq{position:fixed;left:0;top:0;width:260px;height:64px;opacity:0;pointer-events:none;z-index:-1;border-radius:16px;background:#7a1f1f;color:#fff;font:bold 24px system-ui;display:flex;align-items:center;justify-content:center}"; document.head.appendChild(st);
   const q = document.createElement("div"); q.id = "vrq"; q.textContent = "🏠 Quitter la partie"; document.body.appendChild(q);
   const mkq = () => { q.style.opacity = 1; const m = new HTMLMesh(q); m.scale.setScalar(.8); m.position.set(.62, .42, .02); m.userData.quit = true; ig.add(m); q.addEventListener("click", leave); };
+  const r = document.createElement("div"); r.id = "vrr"; r.textContent = "🔄 Recharger"; document.body.appendChild(r);
+  const dd = document.createElement("div"); dd.id = "vrd"; dd.textContent = "diagnostic : vise le panneau et clique"; document.body.appendChild(dd);
+  window.__dbg = (t) => { dd.textContent = t; };
+  const mkr = () => { r.style.opacity = 1; const m = new HTMLMesh(r); m.scale.setScalar(.8); m.position.set(.62, .26, .02); ig.add(m); r.addEventListener("click", () => location.reload()); };
+  const mkd = () => { dd.style.opacity = 1; const m = new HTMLMesh(dd); m.scale.setScalar(.8); m.position.set(.74, .12, .02); ig.add(m); };
   const leave = () => { try { localStorage.removeItem("btr-vr"); } catch {} location.replace("/vr.html?demo=1"); };
-  setTimeout(mk, 1500); setTimeout(mkq, 1700);
+  setTimeout(mk, 1500); setTimeout(mkq, 1700); setTimeout(mkr, 1800); setTimeout(mkd, 1900);
   window.__vrWheel = { prev: "", tween: null };
   wheelGroup.position.set(0, 2.45, -3.2); wheelGroup.scale.setScalar(.55); stand.visible = false; pan.visible = false;
 }
@@ -119,13 +124,14 @@ const pr = new THREE.Raycaster(), cur = new THREE.Mesh(new THREE.SphereGeometry(
 const _m = new THREE.Matrix4(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 const ctrlHit = (c) => { if (!ig) return null; _m.extractRotation(c.matrixWorld); pr.ray.origin.setFromMatrixPosition(c.matrixWorld); pr.ray.direction.set(0, 0, -1).applyMatrix4(_m); ig.updateMatrixWorld(true); return pr.intersectObjects(ig.children, false)[0] || null; };
 const fire = (h, type) => h.object.dispatchEvent({ type, data: new THREE.Vector2(h.uv.x, 1 - h.uv.y) });
-const downHit = [null, null];
+const downHit = [null, null]; let nSel = 0, nHit = 0;
+const describe = (h) => { if (!h) return "rien touché"; const a = document.getElementById("app"), W = a.offsetWidth, H = a.offsetHeight, x = h.uv.x * W, y = (1 - h.uv.y) * H; let best = null; a.querySelectorAll("*").forEach((e) => { const q = e.getBoundingClientRect(); if (x > q.left && x < q.right && y > q.top && y < q.bottom) best = e; }); return `x=${x | 0} y=${y | 0} → ` + (best ? `${best.tagName}${best.id ? "#" + best.id : ""}${best.className ? "." + String(best.className).split(" ")[0] : ""} "${(best.textContent || "").trim().slice(0, 18)}" ${best.onclick || best.closest("button")?.onclick ? "CLIQUABLE" : "non cliquable"}` : "aucun élément") + ` [${h.object === panelMesh ? "panneau" : "autre"}]`; };
 // attraper un élément avec la gâchette latérale (grip) et le déplacer ; le joystick (haut/bas) agrandit / réduit, (avant/arrière) rapproche
 const grabbed = [null, null], ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)], ray = new THREE.Raycaster();
 ctrls.forEach((c, i) => {
   c.addEventListener("connected", (e) => { c.userData.src = e.data; });
-  c.addEventListener("selectstart", () => { if (!GAME) return; const h = ctrlHit(c); downHit[i] = h; if (h) { fire(h, "mousedown"); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.4, 30); } catch {} } });
-  c.addEventListener("selectend", () => { const h = downHit[i]; downHit[i] = null; if (h) { fire(h, "mouseup"); fire(h, "click"); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.8, 60); } catch {} } });
+  c.addEventListener("selectstart", () => { if (!GAME) return; const h = ctrlHit(c); downHit[i] = h; nSel++; if (h) nHit++; window.__dbg?.(`gâchette ${nSel} fois, ${nHit} sur le panneau\nmain ${i}: ${describe(h)}\njeu: ${typeof S !== "undefined" && S ? S.stage : "?"} ws=${typeof ws !== "undefined" && ws ? ws.readyState : "?"}`); if (h) { fire(h, "mousedown"); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.4, 30); } catch {} } });
+  c.addEventListener("selectend", () => { const h = downHit[i]; downHit[i] = null; if (h) { fire(h, "mouseup"); fire(h, "click"); window.__dbg?.(document.getElementById("vrd").textContent + "\nclic envoyé à " + new Date().toLocaleTimeString()); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.8, 60); } catch {} } });
   c.addEventListener("squeezestart", () => {
     const targets = []; if (ig) targets.push(ig); targets.push(wheelGroup);
     const m = new THREE.Matrix4().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(m);
