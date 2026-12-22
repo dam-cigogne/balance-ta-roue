@@ -7,7 +7,7 @@
 #app > div:has(> .tv),#app .tv,#app .card.live,#app .piccard,#app .facecard,#app .reactbar{display:none!important}
 #vrb{position:fixed;left:0;right:0;bottom:80px;text-align:center}</style></head>
 <body><div id="hud">🎡 <b>Balance ta Roue</b> — test réalité virtuelle. Sur Quest : appuie sur « ENTER VR », puis la gâchette pour lancer la roue.</div>
-<main id="app" style="position:fixed;left:0;top:0;width:460px;height:720px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#0a2018;border-radius:24px"></main><canvas id="fx" style="display:none"></canvas><div id="join" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);padding:18px;border-radius:20px;background:rgba(6,19,14,.92);border:2px solid #ffd54a;text-align:center;z-index:5">
+<main id="app" style="position:fixed;left:0;top:0;width:360px;height:600px;overflow:hidden;opacity:0;pointer-events:none;z-index:-1;background:#0a2018;border-radius:24px"></main><canvas id="fx" style="display:none"></canvas><div id="join" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,420px);padding:18px;border-radius:20px;background:rgba(6,19,14,.92);border:2px solid #ffd54a;text-align:center;z-index:5">
 <h2 style="margin:0 0 8px;color:#ffd54a">🥽 Rejoindre une partie</h2>
 <p style="margin:0 0 10px;font-size:15px">Inscris-toi d'abord avec ton téléphone. Il t'affiche ton <b>code casque</b>.</p>
 <input id="jc" placeholder="Code de la partie (5 lettres)" maxlength="5" autocapitalize="characters" style="width:100%;box-sizing:border-box;font:20px system-ui;padding:10px;margin:4px 0;text-transform:uppercase;text-align:center">
@@ -64,9 +64,9 @@ if (GAME) {
   const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "/style.css"; document.head.appendChild(css);
   for (const f of ["/qr.js", "/gages.js", "/changelog.js", "/app.js"]) await new Promise((ok) => { const sc = document.createElement("script"); sc.src = f; sc.onload = ok; sc.onerror = ok; document.body.appendChild(sc); });
   document.body.dataset.theme = "anniv";
-  ig = new InteractiveGroup(renderer, cam); ig.position.set(0, 1.1, -1.0); ig.rotation.x = -.18; scene.add(ig);
-  const mk = () => { const el = document.getElementById("app"); el.style.opacity = 1; panelMesh = new HTMLMesh(el); panelMesh.scale.setScalar(1.35); ig.add(panelMesh); };
-  const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react, #app .vrcard"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
+  ig = new THREE.Group(); ig.position.set(0, 1.1, -1.0); ig.rotation.x = -.18; scene.add(ig);
+  const mk = () => { const el = document.getElementById("app"); el.style.opacity = 1; panelMesh = new HTMLMesh(el); panelMesh.scale.setScalar(1.72); ig.add(panelMesh); };
+  const HIDE = "#app > div:has(> .tv), #app .tv, #app .card.live, #app .piccard, #app .facecard, #app .react, #app .vrcard, #cbar"; // HTMLMesh ne lit que le style « en ligne » : on le pose après chaque rendu
   const hide = () => { document.querySelectorAll(HIDE).forEach((e) => { if (e.style.display !== "none") e.style.display = "none"; }); document.querySelectorAll("#app *").forEach((e) => { if (e.style.display !== "none" && getComputedStyle(e).display === "none") e.style.display = "none"; }); };
   const splitWords = () => { const root = document.getElementById("app"), w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = []; while (w.nextNode()) list.push(w.currentNode);
     const rg = document.createRange();
@@ -109,13 +109,23 @@ function tick(now) {
   wheelGroup.rotation.y = Math.sin(now / 3000) * .04;
   renderer.render(scene, cam);
 }
-renderer.setAnimationLoop((now) => { for (let i = 0; i < 2; i++) { const g = grabbed[i], gp = ctrls[i].userData.src?.gamepad; if (g && gp && gp.axes.length >= 4) { const y = gp.axes[3], x = gp.axes[2]; if (Math.abs(y) > .25) { const f = 1 - y * .02; g.scale.multiplyScalar(f); g.scale.clampScalar(.25, 3); } if (Math.abs(x) > .25) { g.position.z += 0; } } } tick(now); });
+renderer.domElement.addEventListener("click", (e) => { if (!ig || renderer.xr.isPresenting) return; const r = renderer.domElement.getBoundingClientRect(); pr.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam); ig.updateMatrixWorld(true); const h = pr.intersectObjects(ig.children, false)[0]; if (h) { fire(h, "mousedown"); fire(h, "mouseup"); fire(h, "click"); } });
+renderer.setAnimationLoop((now) => { cur.visible = false; if (ig && renderer.xr.isPresenting) for (let i = 0; i < 2; i++) { const h = ctrlHit(ctrls[i]); if (h) { cur.position.copy(h.point); cur.visible = true; } }
+  for (let i = 0; i < 2; i++) { const g = grabbed[i], gp = ctrls[i].userData.src?.gamepad; if (g && gp && gp.axes.length >= 4) { const y = gp.axes[3], x = gp.axes[2]; if (Math.abs(y) > .25) { const f = 1 - y * .02; g.scale.multiplyScalar(f); g.scale.clampScalar(.25, 3); } if (Math.abs(x) > .25) { g.position.z += 0; } } } tick(now); });
 document.getElementById("spin").onclick = spin; addEventListener("keydown", (e) => { if (e.code === "Space") spin(); });
 for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i); if (!GAME) c.addEventListener("selectstart", spin); const ray = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xffd54a })); ray.rotation.x = Math.PI / 2; ray.position.z = -.6; c.add(ray); rig.add(c); }
+// clics : on lance nous-mêmes le rayon (gâchette = clic) et on envoie l'événement au panneau ; un point blanc montre où on vise
+const pr = new THREE.Raycaster(), cur = new THREE.Mesh(new THREE.SphereGeometry(.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false })); cur.renderOrder = 99; cur.visible = false; scene.add(cur);
+const _m = new THREE.Matrix4(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+const ctrlHit = (c) => { if (!ig) return null; _m.extractRotation(c.matrixWorld); pr.ray.origin.setFromMatrixPosition(c.matrixWorld); pr.ray.direction.set(0, 0, -1).applyMatrix4(_m); ig.updateMatrixWorld(true); return pr.intersectObjects(ig.children, false)[0] || null; };
+const fire = (h, type) => h.object.dispatchEvent({ type, data: new THREE.Vector2(h.uv.x, 1 - h.uv.y) });
+const downHit = [null, null];
 // attraper un élément avec la gâchette latérale (grip) et le déplacer ; le joystick (haut/bas) agrandit / réduit, (avant/arrière) rapproche
 const grabbed = [null, null], ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)], ray = new THREE.Raycaster();
 ctrls.forEach((c, i) => {
   c.addEventListener("connected", (e) => { c.userData.src = e.data; });
+  c.addEventListener("selectstart", () => { if (!GAME) return; const h = ctrlHit(c); downHit[i] = h; if (h) { fire(h, "mousedown"); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.4, 30); } catch {} } });
+  c.addEventListener("selectend", () => { const h = downHit[i]; downHit[i] = null; if (h) { fire(h, "mouseup"); fire(h, "click"); try { c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(.8, 60); } catch {} } });
   c.addEventListener("squeezestart", () => {
     const targets = []; if (ig) targets.push(ig); targets.push(wheelGroup);
     const m = new THREE.Matrix4().extractRotation(c.matrixWorld); ray.ray.origin.setFromMatrixPosition(c.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(m);

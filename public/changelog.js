@@ -1,6 +1,7 @@
 /* Numéro de version et historique : à mettre à jour à chaque publication */
-const APP_VERSION = "2.13.35";
+const APP_VERSION = "2.13.36";
 const CHANGELOG = [
+  { v: "2.13.36", d: "22/12/2026", t: "🥽 Casque : clics et texte corrigés", n: ["Clic à la gâchette refait : un point blanc montre où tu vises et la manette vibre quand tu cliques.", "Panneau plus étroit, texte plus gros qui passe à la ligne sans être coupé, bandeau parasite en haut à gauche supprimé."] },
   { v: "2.13.35", d: "22/12/2026", t: "📱 Roue entière sur téléphone · 🥽 casque mieux cadré", n: ["Sans télé : les joueurs sont rangés sur 2 colonnes compactes, la roue s'affiche en entier même à 4 joueurs ou plus.", "Casque : panneau plus près et plus bas, roue au loin, texte qui ne se chevauche plus. Attrape un élément avec la gâchette latérale (grip) et déplace-le ; joystick haut/bas pour l'agrandir ou le réduire."] },
   { v: "2.13.34", d: "22/12/2026", t: "🥽 Casque : bouton Quitter + boutons lisibles", n: ["Dans le casque, un bouton « 🏠 Quitter la partie » est toujours sous le panneau (plus jamais bloqué dans une partie). Les boutons dorés ont maintenant un texte lisible."] },
   { v: "2.13.33", d: "22/12/2026", t: "📱 Lancement : tout sur le téléphone", n: ["« Lancer sur cet écran » depuis un téléphone passe tout seul en mode sans écran (roue en haut, jeu en bas). « Écran sur un autre appareil » passe en mode avec écran. Fini les mélanges."] },
