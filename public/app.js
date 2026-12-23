@@ -802,7 +802,12 @@ const GAMEHOW = {
   pen: "⚽ PENALTY. ① Chacun son tour : l'un TIRE, l'autre est GARDIEN. ② Le tireur choisit gauche, centre ou droite ; le gardien choisit aussi son côté de plongeon. ③ Même côté = arrêté ! Côté différent = BUT. 3 tirs chacun : le meilleur gagne +2 pts, l'autre −2 pts.",
   ref: "⚡ RÉFLEXE. ① Appuie sur le gros bouton « Attends… » et reste prêt. ② À un moment au hasard il passe au VERT : tape-le immédiatement, le premier gagne la manche. ③ Attention : taper trop tôt (avant le vert) = manche perdue ! Premier à 2 manches : +2 pts, l'autre −2 pts."
 };
-const hotFuse = (x) => (x.fl > 0 ? `<div class="fuse"><i style="width:${Math.min(100, (100 * x.fl) / x.ft)}%;animation:fuse ${x.fl}ms linear forwards"><span>🔥</span></i></div>` : "");
+const hotFuse = () => ""; // l'ancienne barre est remplacée par la mèche de la bombe (hotBomb)
+const hotBomb = (x) => { // bombe dessinée : la mèche brûle et raccourcit, mais pas à vitesse exacte (ordre d'idée seulement)
+  const F = x.fl > 0 ? Math.max(0, Math.min(1, x.fl / x.ft)) * 100 : 100, k = 0.55 + ((((x.ft | 0) * 7919) % 1000) / 1000) * 1.0, D = Math.max(0.2, (x.fl * k) / 1000), P = "M100 54 C100 30 124 16 146 24 S178 18 184 40";
+  const anim = x.fl > 0 ? `<animate attributeName="stroke-dasharray" from="${F} 100" to="0 100" dur="${D}s" fill="freeze"/>` : "", spark = x.fl > 0 ? `<animateMotion dur="${D}s" fill="freeze" calcMode="linear" keyPoints="${F / 100};0" keyTimes="0;1" path="${P}"/>` : `<animateMotion dur="1s" fill="freeze" keyPoints="1;1" keyTimes="0;1" calcMode="linear" path="${P}"/>`;
+  return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="hbg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6b7480"/><stop offset=".45" stop-color="#262b33"/><stop offset="1" stop-color="#0b0d10"/></radialGradient></defs><circle cx="100" cy="124" r="64" fill="url(#hbg)"/><rect x="86" y="52" width="28" height="18" rx="4" fill="#3a4049"/><path d="${P}" pathLength="100" fill="none" stroke="#d8b878" stroke-width="6" stroke-linecap="round" stroke-dasharray="${F} 100">${anim}</path><g><circle r="11" fill="#ff7a2e" opacity=".9"><animate attributeName="r" values="9;14;9" dur=".25s" repeatCount="indefinite"/></circle><circle r="5" fill="#fff2a8"/>${spark}</g></svg>`;
+};
 const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
 let bcval = "", dival = "", tapTot = 0, tapN = 0, tapT = 0;
 const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
@@ -818,8 +823,8 @@ const batGrid = (shots, ships, click) => `<div class="batg">${Array.from({ lengt
 function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la télé (tout le monde voit en direct) et sur les téléphones (avec les boutons)
   const x = d.gx || {}, me = !tv && d.meIn, res = d.ph === "res";
   if (d.kind === "hot") {
-    if (tv) return `<div class="hotbomb">💣</div>${hotFuse(x)}<div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
-    return x.meHold ? `<div class="hotbomb">💣</div>${hotFuse(x)}<button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">💣</div>${hotFuse(x)}<p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
+    if (tv) return `<div class="hotbomb">${hotBomb(x)}</div><div class="author">🔥 ${esc(x.holder)}</div><p>${x.passes} passes</p>`;
+    return x.meHold ? `<div class="hotbomb">${hotBomb(x)}</div><button class="reflex wait hotbtn" data-mg="0">🔥 RENVOIE VITE !</button>` : `<div class="hotbomb away">${hotBomb(x)}</div><p class="sub">${me ? "Elle est chez " + esc(x.holder) + "… ne la reprends pas ! 😅" : esc(x.holder) + " tient la patate…"}</p>`;
   }
   if (d.kind === "arm") {
     const pos = x.pos || 0, lead = pos < -8 ? d.a : pos > 8 ? d.b : null, hot = Math.abs(pos) > 32;

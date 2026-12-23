@@ -822,3 +822,6 @@ body:not(.lobbyon):not(.viewer) .tv header h1.sign{white-space:nowrap;font-size:
 /* bouton ⚔️ Défi : au-dessus de la roue du haut (il était caché derrière) et à gauche des boutons photo/son */
 .chalfab{z-index:80}
 body.ovp .chalfab,body.viewer .chalfab,body.awheel-on .chalfab{right:74px;top:8px}
+
+/* patate chaude : bombe dessinée, la mèche brûle */
+.hotbomb svg{width:1em;height:1em;display:block;margin:0 auto;overflow:visible;filter:drop-shadow(0 .03em .05em #000a)}
