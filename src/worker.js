@@ -584,7 +584,7 @@ export class Room extends DurableObject {
         const t = String(m.s || "").replace(/\s+/g, " ").trim().slice(0, 40), w = norm(t).replace(/ /g, "");
         if (!t) return true;
         d.said ||= {}; d.said[pid] = t;
-        const bad = w[0] !== d.letter.toLowerCase() ? "lettre" : w.length < 3 ? "court" : d.used[w] ? "doublon" : null;
+        const bad = w[0] !== d.letter.toLowerCase() ? "lettre" : w.length < 3 ? "court" : !/^[\p{L}\s'’-]+$/u.test(t) ? "invalide" : d.used[w] ? "doublon" : null; // chiffres et symboles refusés
         if (bad) { d.bad[pid] = bad; d.tries[pid] = (d.tries[pid] || 0) + 1; return true; }
         d.bad[pid] = null; d.ans[pid] = { ms: now - d.at, w: t }; d.used[w] = pid;
         if (Object.keys(d.ans).length >= 2 || Object.keys(g.players).every((id) => d.ans[id])) this.bacFinish();
@@ -1698,7 +1698,7 @@ export class Room extends DurableObject {
       const humansIn = Object.values(g.players).some((p) => !p.bot);
       if (mn.type === "bac" && mn.step === "play") {
         const todo = bots.filter((id) => !mn.ans[id]);
-        if (todo.length) { mn.botBusy = true; later(3000 + rnd(9000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mbac", s: mn.letter + "ot" + rnd(9999) }); }); }
+        if (todo.length) { mn.botBusy = true; later(3000 + rnd(9000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mbac", s: mn.letter + "oto" + String.fromCharCode(97 + rnd(26)) + String.fromCharCode(97 + rnd(26)) }); }); }
       } else if (mn.type === "dicton" && mn.step === "play") {
         const todo = bots.filter((id) => !mn.ans[id]);
         if (todo.length) { mn.botBusy = true; later(3000 + rnd(12000), () => { mn.botBusy = false; const id = todo[0]; if (g.mini !== mn || mn.step !== "play" || mn.ans[id]) return false; return this.guest({ deserializeAttachment: () => ({}) }, id, { t: "mdi", s: rnd(10) < 7 ? mn.hidden.join(" ") : "euh" }); });}
