@@ -370,7 +370,8 @@ function home() {
       <select id="nt" hidden><option value="2">2 équipes : rouge et bleue</option><option value="3">3 équipes</option><option value="4">4 équipes</option></select>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
-      <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option></select>
+      <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option><option value="custom">✏️ Autre nombre de points…</option></select>
+      <input id="targetc" type="number" min="5" max="100" inputmode="numeric" placeholder="Nombre de points (5 à 100)" hidden>
       <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="gims">🕶️ Maître Gims &amp; co</option><option value="rapold">🎤 Rap old school (80-90-2000)</option><option value="vrac">🎲 Un peu de tout (vrac)</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
       <button id="go">Lancer sur cet écran</button>
       <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
@@ -406,12 +407,13 @@ function home() {
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
   // « Lancer sur cet écran » depuis un téléphone = on joue sur le téléphone : mode sans écran automatique ; « écran sur un autre appareil » = mode avec écran
   const phoneGo = (btn) => btn.id === "go" && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 700;
-  on("#go,#gom", async (btn) => {
+  app.querySelector("#target")?.addEventListener("change", (e) => { const c = app.querySelector("#targetc"); c.hidden = e.target.value !== "custom"; if (!c.hidden) c.focus(); });
+    on("#go,#gom", async (btn) => {
     const name = app.querySelector("#name").value.trim();
     if (!name && mode !== "teams" && mode !== "solo" && mode !== "minis") return app.querySelector("#name").focus();
     btn.disabled = true;
     try {
-      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mem: (() => { let m = store.get("btr-mem"); if (!m) { m = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); store.set("btr-mem", m); } return m; })(), mode: mode === "minis" ? "solo" : mode, minis: mode === "minis", name, teams: app.querySelector("#nt").value, noscreen: phoneGo(btn), target: app.querySelector("#target").value, style: app.querySelector("#style").value }) })).json();
+      const r = await (await fetch("/api/create", { method: "POST", body: JSON.stringify({ mem: (() => { let m = store.get("btr-mem"); if (!m) { m = Array.from(crypto.getRandomValues(new Uint8Array(12)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); store.set("btr-mem", m); } return m; })(), mode: mode === "minis" ? "solo" : mode, minis: mode === "minis", name, teams: app.querySelector("#nt").value, noscreen: phoneGo(btn), target: (() => { const v = app.querySelector("#target").value; return v === "custom" ? Math.min(100, Math.max(5, parseInt(app.querySelector("#targetc").value, 10) || 20)) : v; })(), style: app.querySelector("#style").value }) })).json();
       if (!r.code) throw 0;
       store.set("btr-tv-" + r.code, r.tvKey);
       const file = (mode === "teams" || mode === "solo" || mode === "minis" ? null : app.querySelector("#photo").files[0]);
