@@ -819,3 +819,6 @@ body:not(.lobbyon):not(.viewer) .tv header h1.sign{white-space:nowrap;font-size:
 /* règles sur le téléphone de l'animateur (sans écran) : le cadre défile et le bouton reste visible */
 .rules .rbox{max-height:100%;overflow:auto}
 .rules #rulesclosephone{position:sticky;bottom:0;width:100%;margin-top:10px}
+/* bouton ⚔️ Défi : au-dessus de la roue du haut (il était caché derrière) et à gauche des boutons photo/son */
+.chalfab{z-index:80}
+body.ovp .chalfab,body.viewer .chalfab,body.awheel-on .chalfab{right:74px;top:8px}

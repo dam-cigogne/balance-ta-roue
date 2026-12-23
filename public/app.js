@@ -424,6 +424,7 @@ function home() {
 /* ---------- Invité ---------- */
 function guest(code) {
   const embed = Q.get("embed");
+  if (Q.get("ov")) document.body.classList.add("ovp"); // écran joueur ouvert depuis le téléphone animateur
   let app = document.getElementById("app"); // devient la moitié basse quand la roue s'affiche en haut (sans télé)
   let tvFeed = null, tvPrev = null;
   const setupCombo = () => { // roue en haut, jeu en bas : une seule page, une seule connexion
