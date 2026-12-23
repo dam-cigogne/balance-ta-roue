@@ -1391,7 +1391,7 @@ export class Room extends DurableObject {
       }
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
         Object.values(g.entries).forEach((e) => (e.used = false));
-        Object.values(g.players).forEach((p) => { p.pts = 0; p.jk = 2; p.dfl = 2; });
+        Object.values(g.players).forEach((p) => { p.pts = 0; p.jk = 2; p.dfl = 2; p.pen = false; });
         g.ts = [0, 0, 0, 0]; g.tn = {}; g.turn = null;
         Object.assign(g, { contentOk: false, score: 0, joker: true, bonus: 0, spins: 0, dj: null, pause: null, free: false, ...(g.mem ? {} : { usedG: [], usedM: [] }), cur: null, duel: null, mime: null, quiz: null, stage: "lobby" });
         return true;
