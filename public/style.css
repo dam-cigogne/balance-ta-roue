@@ -828,3 +828,6 @@ body.ovp .chalfab,body.viewer .chalfab,body.awheel-on .chalfab{right:74px;top:8p
 
 .rules.ph{z-index:300}
 .rules #rulesclosehide{width:100%;margin-top:8px}
+
+/* téléphone sans télé : un bouton « fixed » dans la moitié basse (qui défile) est rogné par Safari iPhone → il passe dans la page, bien visible */
+body.combo .chalfab{position:static;order:-1;width:100%;margin:0;padding:12px 14px;font-size:1.15rem;flex:none}

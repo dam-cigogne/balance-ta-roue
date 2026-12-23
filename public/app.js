@@ -479,7 +479,7 @@ function guest(code) {
       if (kind === "anec" ? s.anec : s.gage) kind = s.anec ? "gage" : "anec";
       const tile = (k, ico, label, ok) => `<button class="tile ${kind === k ? "on" : ""}" data-k="${k}" ${ok ? "disabled" : ""}><span>${ok ? "✅" : ico}</span>${label}<small>${ok ? "envoyé" : "à écrire"}</small></button>`;
       const grp = GROUP(s);
-      if (s.bankOnly) body = `<div class="card wait"><div class="bigico">⏳</div><h2>Ne fais rien, tu es en attente</h2><p class="sub">La partie va bientôt commencer. Garde ton téléphone ouvert.</p></div>`;
+      if (s.bankOnly) body = `<div class="card wait"><div class="bigico">⏳</div><h2>${s.stage === "idle" && !s.rulesOpen ? "Ce n'est pas ton tour" : "Ne fais rien, tu es en attente"}</h2><p class="sub">${s.stage === "idle" && !s.rulesOpen ? (s.canChal ? "En attendant, tu peux lancer un défi à quelqu'un ⚔️" : "La roue va tourner. Garde ton téléphone ouvert.") : "La partie va bientôt commencer. Garde ton téléphone ouvert."}</p></div>`;
       else body = `<div class="row">${tile("anec", "💬", "Souvenir", s.anec)}${tile("gage", "🎯", "Gage", s.gage)}</div>
       <div class="card"><h2>${kind === "anec" ? (grp ? "Une anecdote ou un secret sur un invité" : `Ta rencontre avec ${esc(s.name)}, ou un souvenir`) : (grp ? "Donne un gage à un invité" : `Donne un gage à ${esc(s.name)}`)}</h2>
         <p class="sub">${kind === "anec" ? (grp ? "Une histoire drôle, un souvenir de groupe, un truc sur toi ou sur un autre. Sans te nommer !" : `Raconte une anecdote croustillante sur ta rencontre avec ${esc(s.name)}, ou un souvenir que vous avez en commun. Donne assez de détails pour que ce soit drôle, mais pas trop : ${esc(s.name)} doit chercher qui a écrit ça, sans deviner trop facilement. Pas de prénom ni de nom dans ton texte !`) : (grp ? "Malin et faisable ici, maintenant." : `Écris un gage que ${esc(s.name)} peut faire dès aujourd'hui, pendant la journée ou la soirée : faisable sur place, drôle mais correct (rien d'humiliant, de dangereux ni de gênant).`)}</p>
@@ -505,7 +505,7 @@ function guest(code) {
     body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     document.body.classList.toggle("ns", !!s.noscreen);
-    app.innerHTML = `<div class="phone">${s.canChal ? `<button class="chalfab" id="chalbtn">⚔️ Défi · ${s.dfl}</button>` : ""}<h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
+    app.innerHTML = `<div class="phone">${s.canChal ? `<button class="chalfab" id="chalbtn">${document.body.classList.contains("combo") ? `⚔️ Lancer un défi (reste ${s.dfl})` : `⚔️ Défi · ${s.dfl}`}</button>` : ""}<h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
     const t = app.querySelector("#txt");
     if (t) { t.oninput = () => (draft = t.value); if (focused) { t.focus(); t.setSelectionRange(draft.length, draft.length); } }
     const idea = app.querySelector("#idea");
