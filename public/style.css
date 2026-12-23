@@ -816,3 +816,6 @@ body.hasbg .tv header .scorebox{background:none!important}
 .tv .scorebox .board .tm{background-color:rgba(2,12,10,.62)}
 /* en jeu : le titre du mode tient sur une ligne (plus de bloc géant sur 3 lignes) */
 body:not(.lobbyon):not(.viewer) .tv header h1.sign{white-space:nowrap;font-size:min(calc(3.2*var(--vh)),2.6vw);padding:.3em .9em;max-width:100%}
+/* règles sur le téléphone de l'animateur (sans écran) : le cadre défile et le bouton reste visible */
+.rules .rbox{max-height:100%;overflow:auto}
+.rules #rulesclosephone{position:sticky;bottom:0;width:100%;margin-top:10px}
