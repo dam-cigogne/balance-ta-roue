@@ -825,3 +825,6 @@ body.ovp .chalfab,body.viewer .chalfab,body.awheel-on .chalfab{right:74px;top:8p
 
 /* patate chaude : bombe dessinée, la mèche brûle */
 .hotbomb svg{width:1em;height:1em;display:block;margin:0 auto;overflow:visible;filter:drop-shadow(0 .03em .05em #000a)}
+
+.rules.ph{z-index:300}
+.rules #rulesclosehide{width:100%;margin-top:8px}
