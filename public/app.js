@@ -406,23 +406,26 @@ const MODE_INFO = {
 };
 function home() {
   let mode = "anniv";
+  const phone = matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 700;
   app.innerHTML = `<div class="phone home2">
     <img class="logo" src="/img/logo.jpg" alt="Balance ta Roue">
     <div class="homenav"><button data-h="new" class="on">Créer</button><button data-h="join">Rejoindre</button><button data-h="tv">Écran télé</button></div>
     <section data-s="new">
     ${games().length ? `<div class="card mine"><h2>Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}${g.time ? " à " + esc(g.time) : ""}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
     <h2 class="stp">À quoi on joue ?</h2>
-      <div class="modes"><button class="on k0" data-m="anniv"><i>🎂</i>Anniversaire</button><button class="k4" data-m="evg"><i>🔥</i>EVG / EVJF</button><button class="k1" data-m="teams"><i>👥</i>Équipes</button><button class="k3" data-m="solo"><i>🙋</i>Solo</button><button class="k2" data-m="minis"><i>🎮</i>Mini-jeux</button></div>
-      <div class="card"><p class="sub" id="modeinfo"></p>
+      <div class="modes"><button class="k0" data-m="anniv"><i>🎂</i>Anniversaire</button><button class="k4" data-m="evg"><i>🔥</i>EVG / EVJF</button><button class="k1" data-m="teams"><i>👥</i>Équipes</button><button class="k3" data-m="solo"><i>🙋</i>Solo</button><button class="k2" data-m="minis"><i>🎮</i>Mini-jeux</button></div>
+      <div id="newform" hidden><div class="card"><h2 id="modename"></h2><p class="sub" id="modeinfo"></p>
       <select id="nt" hidden><option value="2">2 équipes : rouge et bleue</option><option value="3">3 équipes</option><option value="4">4 équipes</option></select>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option><option value="custom">Autre nombre de points…</option></select>
       <input id="targetc" type="number" min="5" max="100" inputmode="numeric" placeholder="Nombre de points (5 à 100)" hidden>
       <select id="style"><option value="fete">Musique : tubes de fête</option><option value="gims">Maître Gims &amp; co</option><option value="rapold">Rap old school (80-90-2000)</option><option value="vrac">Un peu de tout (vrac)</option><option value="disco">Disco funk</option><option value="annees80">Années 80</option><option value="annees2000">Années 2000</option><option value="latino">Latino</option></select></div>
-      <button class="big" id="gom">Créer et animer avec ce téléphone</button>
-      <button class="alt" id="go">Lancer sur cet écran</button>
-      <p class="sub" id="gohint">« Lancer sur cet écran » : pour une télé, un PC, ou pour jouer sans télé depuis un téléphone.</p>
+      <h2 class="stp">Où s'affiche la roue ?</h2>
+      ${phone ? `<button class="big two" id="gom">Sur une télé<small>J'anime avec ce téléphone, la roue est sur un autre écran</small></button>
+      <button class="big two" id="go">Sans télé<small>Tout se passe sur les téléphones</small></button>`
+      : `<button class="big two" id="go">Sur cet écran<small>Cet appareil affiche la roue</small></button>
+      <button class="big two" id="gom">Sur un autre écran<small>J'anime depuis cet appareil</small></button>`}</div>
     </section>
     <section data-s="join" hidden><div class="card"><h2>Rejoindre une partie</h2><p class="sub">Scanne le QR code de l'écran, ou tape le code de la partie.</p><input id="code" class="bigin" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="big" id="join">Entrer</button></div></section>
     <section data-s="tv" hidden>
@@ -435,7 +438,7 @@ function home() {
   app.querySelector("#modeinfo").textContent = MODE_INFO.anniv;
   on("[data-m]", (b) => {
     mode = b.dataset.m; document.body.dataset.theme = mode === "minis" ? "solo" : mode;
-    app.querySelector("#modeinfo").textContent = MODE_INFO[mode];
+    app.querySelector("#modeinfo").textContent = MODE_INFO[mode]; app.querySelector("#modename").textContent = { anniv: "Anniversaire", evg: "EVG / EVJF", teams: "Équipes", solo: "Solo", minis: "Mini-jeux" }[mode]; app.querySelector("#newform").hidden = false;
     app.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b));
     const grp = mode === "teams" || mode === "solo" || mode === "minis";
     app.querySelector("#nt").hidden = mode !== "teams";
@@ -458,7 +461,7 @@ function home() {
   on("#waitscreen", () => (location.href = "/?wait=1"));
   on("#join", () => { const c = app.querySelector("#code").value.trim().toUpperCase(); if (c.length === 5) location.href = `/?r=${c}`; });
   // « Lancer sur cet écran » depuis un téléphone = on joue sur le téléphone : mode sans écran automatique ; « écran sur un autre appareil » = mode avec écran
-  const phoneGo = (btn) => btn.id === "go" && matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 700;
+  const phoneGo = (btn) => btn.id === "go" && phone;
   app.querySelector("#target")?.addEventListener("change", (e) => { const c = app.querySelector("#targetc"); c.hidden = e.target.value !== "custom"; if (!c.hidden) c.focus(); });
     on("#go,#gom", async (btn) => {
     const name = app.querySelector("#name").value.trim();
@@ -1232,7 +1235,7 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 const ATABS = [["jeu", "Jeu", "🎡"], ["joueurs", "Joueurs", "👥"], ["musique", "Musique", "🎵"], ["reglages", "Réglages", "⚙️"]];
 function remote(code, role, key) {
   let atab = "jeu", face2 = false;
-  let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
+  let picId = null, albBack = false, photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
@@ -1261,6 +1264,7 @@ function remote(code, role, key) {
       const A = bossAct();
       const b = ov.querySelector("#pact"), mine = s.stage === "idle" && !s.rulesOpen && s.turn && s.turn.name === `${store.get("btr-first") || ""} ${store.get("btr-last") || ""}`.trim(); b.hidden = !A || mine; b.classList.toggle("soft", A?.[1] === "cancel"); /* à son tour, le bouton est déjà dans son écran joueur */ if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
       const want = !s.tvLive && store.get("btr-in-" + code) && s.stage !== "lobby" ? `/?p=${code}&ov=1` : `/?r=${code}&embed=1&ov=1`; // sans télé : la roue en haut, ses boutons en bas, comme les autres joueurs
+      const pa = ov.querySelector("#palb"); pa.hidden = !s.album?.length; pa.textContent = `📷 ${s.album?.length || 0}`;
       const tb = ov.querySelector("#ptimer"); tb.hidden = s.stage !== "vote" || s.hold > 0; tb.textContent = s.gt ? "⏹ ⏱" : "⏱";
       const pf = ov.querySelector("#pplay"); if (pf.getAttribute("src") !== want) pf.src = want;
     };
@@ -1303,7 +1307,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       <button class="alt" id="voice">🗣 Présentateur : ${s.voice ? "activé" : "coupé"}</button>${(() => { const l = s.spkLive || !window.__phoneSound?.() ? (s.vl || []) : window.__frNames(); return l.length ? `<p class="sub">🗣 Voix du présentateur</p><select id="vsel"><option value="">Auto (la plus nette)</option>${l.map((n) => `<option value="${esc(n)}" ${s.vn === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="alt" id="vtest">▶ Écouter cette voix</button>` : `<p class="sub">🗣 La liste des voix apparaît quand l'écran TV est ouvert.</p>`; })()}<div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
     let b = "";
     const lobbyQr = `<div class="card"><h2>${s.count} ${GROUP(s) ? "joueur" : "invité"}${s.count > 1 ? "s" : ""} inscrit${s.count > 1 ? "s" : ""}${GROUP(s) ? "" : ` · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</h2>${(s.players || []).length ? `<div class="afaces">${s.players.slice(0, 24).map((q) => `<div>${av(q.name, q.id, q.face)}<span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : ""}<div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR, ou tape le code sur le site.</p><button class="alt" id="shareg">Envoyer le lien aux joueurs</button><button class="alt" id="seeg">Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">Ouvrir la page invité</button><button class="alt" id="copyg">Copier</button></div></div></div>`;
-    const lobbyX = GROUP(s) ? "" : s.xOn ? `<p class="sub">Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><h2>Télécommande de ${esc(s.name)}</h2><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`;
+    const lobbyX = GROUP(s) ? "" : s.xOn ? `<p class="sub">Téléphone de ${esc(s.name)} connecté</p>` : `<details class="card rmt"><summary>Téléphone de ${esc(s.name)} (facultatif)</summary><p class="sub">${esc(s.name)} est la personne fêtée. En scannant ce QR code, son téléphone lui sert à faire STOP et à buzzer.</p><div class="qr mid">${qr(xLink())}</div></details>`;
     const lobbyBots = `<div class="card"><h2>Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>`;
     const lobbyTeams = s.teams ? `<button class="alt" id="shuffle">Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "";
     if (s.stage === "end") b = info(s.winners?.length > 1 ? `Égalité : ${s.winners.slice(0, 4).map((q) => esc(q.name)).join(", ")}${s.winners.length > 4 ? "…" : ""}` : s.winner ? `${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
@@ -1329,8 +1333,20 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     else if (s.stage === "guess") b = `<div class="card"><p class="sub">${esc(c.text)}</p><p class="sub">🤫 Écrit par</p><h2>${esc(s.author)}</h2><p class="sub">Quel nom a donné ${esc(turnName(s))} ?</p><div class="row"><button data-j="1">✅ Bon</button><button class="hot" data-j="0">❌ Faux</button></div></div>`;
     else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
+    const picBig = () => { // photo en plein écran sur le téléphone de l'animateur
+      let v = document.getElementById("picbig"); const l = S.album || [], i = l.findIndex((p) => p.id === picId), p = l[i];
+      if (!p) { picId = null; v?.remove(); return; }
+      if (!v) {
+        v = Object.assign(document.createElement("div"), { id: "picbig" }); document.body.append(v);
+        let x0 = null; const go = (d) => { const a = S.album, k = a.findIndex((q) => q.id === picId); picId = a[(k + d + a.length) % a.length]?.id; picBig(); };
+        v.ontouchstart = (e) => { x0 = e.touches[0].clientX; }; v.ontouchend = (e) => { const d = e.changedTouches[0].clientX - x0; if (x0 != null && Math.abs(d) > 60) go(d < 0 ? 1 : -1); x0 = null; };
+        v.onclick = (e) => { const k = e.target.closest("[data-pb]")?.dataset.pb; if (k === "x") { picId = null; picBig(); } else if (k === "-1" || k === "1") go(+k); else if (k === "show") send({ t: "show", id: S.show === picId ? null : picId }); };
+      }
+      const on = S.show === p.id;
+      patch(v, `<div class="pbt"><b>${esc(p.name || "Toi")}</b><span>${i + 1} / ${l.length}</span><button class="alt" data-pb="x">Fermer</button></div><div class="pbi"><img src="${picUrl(code, key, p.id)}" alt=""></div><div class="pbb">${l.length > 1 ? `<button class="alt" data-pb="-1" aria-label="Photo précédente">‹</button>` : ""}<button class="${on ? "hot" : ""}" data-pb="show">${on ? "Ne plus montrer" : S.noscreen ? "Montrer à tous" : "Afficher sur la télé"}</button>${l.length > 1 ? `<button class="alt" data-pb="1" aria-label="Photo suivante">›</button>` : ""}</div>`);
+    };
     const albView = () => `<div class="card"><h2>📸 Photos (${s.album.length})</h2><button id="addpics">➕ Ajouter des photos</button>
-      <p class="sub">Touche une photo pour l'afficher sur la télé. Celles déjà montrées passent en grisé (✓).</p>
+      <p class="sub">Touche une photo pour la voir en grand, puis la montrer ${s.noscreen ? "sur tous les téléphones" : "sur la télé"}. ✓ = déjà montrée.</p>
       <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""} ${p.seen ? "seen" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${p.seen ? "✓ " : ""}${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
       <div class="row"><button class="alt ${s.slide ? "on" : ""}" id="slide" ${s.album.length ? "" : "disabled"}>${s.slide ? "⏹ Stop diaporama" : "▶ Diaporama"}</button><button class="alt" id="hide" ${s.show || s.slide ? "" : "disabled"}>Masquer</button></div>
       <button class="alt" id="closealb">Retour au jeu</button></div>`;
@@ -1384,7 +1400,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     }
     else {
       const jeu = sub ? b : lob ? modeCard() + (s.noscreen || s.tvLive ? "" : pairCard()) + lobbyQr + lobbyX + extra : now + (GROUP(s) ? `<div class="astrip">${(s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).slice(0, 12).map((q) => `<div class="${s.turn?.pid === q.id ? "on" : ""}">${av(q.name, q.id, q.face)}<b>${q.pts ?? 0}</b><span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : scoreCard(s)) + (s.stage === "idle" && !s.pause ? quick : `<div class="abody">${b}</div>${extra}`);
-      patch(app, `<div class="phone anim ${sub ? "" : "main"}"><div class="ahd"><b>Animateur</b><span class="${s.tvLive ? "ok" : ""}">${s.tvLive ? "Télé connectée" : s.noscreen ? "Sans télé" : "Télé non connectée"}</span><em>${code}</em></div>
+      patch(app, `<div class="phone anim ${sub ? "" : "main"}"><div class="ahd"><b>Animateur</b><span class="${s.tvLive ? "ok" : ""}">${s.tvLive ? "Télé connectée" : s.noscreen ? "Sans télé" : "Télé non connectée"}</span><em>${code}</em>${s.album.length && !photos ? `<button class="alt" id="albhd">📷 ${s.album.length}</button>` : ""}</div>
         ${sub ? `<section class="atab" data-at="sub">${jeu}</section>` : T("jeu", jeu)}
         ${sub ? "" : T("joueurs", (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
         + T("musique", `<div class="row player"><button class="alt" id="music">${s.music ? "Pause" : "Musique"}</button><button class="alt" id="skip">Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">Choisir</button></div><button class="alt" id="sndbtn">Volumes : musique, voix, bruitages</button>${soundCard()}`)
@@ -1464,9 +1480,10 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       let ov = document.getElementById("playov");
       if (!ov) {
         ov = document.createElement("div"); ov.id = "playov";
-        ov.innerHTML = `<div id="pstrip"><button id="playback" class="alt">Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1&ov=1" title="Mon écran joueur"></iframe>`;
+        ov.innerHTML = `<div id="pstrip"><button id="playback" class="alt">Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="palb" class="alt" hidden></button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1&ov=1" title="Mon écran joueur"></iframe>`;
         document.body.append(ov);
         ov.querySelector("#playback").onclick = () => { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; };
+        ov.querySelector("#palb").onclick = () => { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; albBack = true; photos = true; dj = catView = choosing = bank = false; render(); scrollTo(0, 0); };
         ov.querySelector("#pskip").onclick = () => send({ t: "skip" });
         ov.querySelector("#ptimer").onclick = () => { if (S.gt) return send({ t: "gtimer", sec: 0 }); const v = parseInt(prompt("Minuteur du gage : combien de secondes ?", "60"), 10); if (v >= 5) send({ t: "gtimer", sec: v }); };
         ov.querySelector("#pact").onclick = (e) => { const t = e.currentTarget.dataset.t; if (t === "start") window.__startGame?.(); else if (t === "back") { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; } else if (t) send({ t }); };
@@ -1539,9 +1556,11 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
-    on("#closealb", () => { photos = false; render(); });
+    on("#closealb", () => { photos = false; if (albBack) { albBack = false; window.__openPlay(); } render(); });
+    on("#albhd", () => { photos = true; dj = catView = choosing = bank = false; render(); scrollTo(0, 0); });
+    picBig();
     on("#addpics", () => pick.click());
-    on("[data-p]", (el) => send({ t: "show", id: S.show === el.dataset.p ? null : el.dataset.p }));
+    on("[data-p]", (el) => { picId = el.dataset.p; picBig(); });
     on("[data-pdel]", (el) => confirm("Supprimer cette photo ?") && send({ t: "pdel", id: el.dataset.pdel }));
     on("#slide", () => send({ t: "slide" }));
     on("#hide", () => send({ t: "show", id: null }));
@@ -1915,7 +1934,7 @@ function drawWheel(now) {
   pv += (-pa * 140 - pv * 11) * dtp; pa += pv * dtp;
   if (pa < -0.65) { pa = -0.65; pv = Math.max(pv, 0); } else if (pa > 0.25) { pa = 0.25; pv = Math.min(pv, 0); }
   if (Math.abs(pa) < 0.004 && Math.abs(pv) < 0.05) pa = pv = 0;
-  x.save(); x.translate(970, 500); x.rotate(-pa);
+  x.save(); x.translate(951, 500); x.rotate(-pa); x.scale(0.9, 0.9);
   x.beginPath(); x.moveTo(24, -44); x.lineTo(24, 44); x.lineTo(-104, 0); x.closePath(); x.lineJoin = "round";
   x.fillStyle = "#E3202F"; x.fill(); x.lineWidth = 9; x.strokeStyle = "#FFE9A0"; x.stroke(); x.restore();
 }
@@ -1979,10 +1998,10 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
+  let cutMusic = false; // iPhone : la musique n'est mise en pause que pour la lecture d'une question
   const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
     if (speaking === on) return; speaking = on; mix();
-
-    if (music.single && music.live && S?.music && !music.silent) { if (on) music.els[0].pause(); else music.els[0].play().catch(() => {}); }
+    if (music.single && music.live && S?.music && !music.silent) { if (on && cutMusic) music.els[0].pause(); else if (!on && music.els[0].paused) music.els[0].play().catch(() => {}); }
   };
   let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
   const say = (text, force) => {
@@ -1992,7 +2011,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const nm = new Set([S?.turn?.name, S?.mini?.a, S?.mini?.b, S?.mini?.turnName, S?.mini?.win, S?.duel?.who, S?.quiz?.who, S?.mime?.mimer, S?.name, ...(S?.board || []).map((x) => x?.name), ...(S?.names || []), ...(S?.lobp || []).map((x) => x.n), ...(S?.players || []).map((x) => x?.name)].filter((x) => typeof x === "string" && x.includes(" ")));
       for (const full of [...nm].sort((x, y) => y.length - x.length)) clean = clean.split(full).join(full.trim().split(/\s+/)[0]);
     }
-    clearTimeout(speakEnd); quiet(true);
+    clearTimeout(speakEnd); cutMusic = /^Question/.test(clean); if (cutMusic && speaking && music.single && music.live) music.els[0].pause(); quiet(true);
     speakEnd = setTimeout(() => quiet(false), 2500 + clean.length * 110); // filet de sécurité ; la fin réelle de la voix coupe avant
     if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
     if (!window.speechSynthesis) return quiet(false);
@@ -2166,11 +2185,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (id === shownPic) return;
     shownPic = id; big.hidden = !p;
     if (p) { if (!S.slide) { fanfare(); confetti(); } big.classList.remove("rev"); void big.offsetWidth; big.classList.add("rev"); }
-    big.innerHTML = p ? `<img src="${picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}<span class="shutter">📸</span>` : "";
+    big.innerHTML = p ? `<img src="${viewer ? (akey ? picUrl(code, akey, p.id) : `/api/album?r=${code}&id=${p.id}&t=${encodeURIComponent(store.get("btr-token") || "")}`) : picUrl(code, key, p.id)}" alt="">${p.name ? `<p>📸 ${esc(p.name)}</p>` : ""}<span class="shutter">📸</span>` : "";
   };
   const photosTv = (m) => {
     const list = m.album || [], last = list[list.length - 1], sig = list.map((p) => p.id + !!p.seen).join();
-    fab.hidden = !list.length;
+    fab.hidden = !list.length || !!viewer;
     if (sig !== albKey) {
       albKey = sig;
       fab.innerHTML = last ? `📸<b>${list.length}</b>` : "";
@@ -2188,7 +2207,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   fab.onclick = () => (gallery.hidden = !gallery.hidden);
   gallery.onclick = (e) => { const id = e.target.closest("[data-id]")?.dataset.id; if (id) send({ t: "show", id }); gallery.hidden = true; };
-  big.onclick = () => send({ t: "show", id: null });
+  big.onclick = () => { if (viewer) big.hidden = true; else send({ t: "show", id: null }); }; // sur un téléphone : on ferme seulement chez soi
 
   // pause : grand décompte, puis alarme jusqu'à la reprise par l'animateur
   const rest = Object.assign(document.createElement("div"), { className: "pause", hidden: true });
@@ -2324,7 +2343,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       } else if (!mm || mm.step !== "play") window.__ttKey = null; }
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
     if (old && old.stage !== m.stage) {
-      if (m.stage === "spinning") { if (!m.dj) music.next(); flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
+      if (m.stage === "spinning") { if (!m.dj && !music.single) music.next(); /* iPhone : changer de morceau coupe le son, on laisse finir celui en cours */ flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
       if (m.stage === "vote" && old.stage !== "spinning") { flash("Gage !", ["🎯", "😈"]); fanfare(); announce(); }
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "end" && m.stage !== "end") hideWinners();

@@ -437,7 +437,9 @@ export class Room extends DurableObject {
       return json({ ok: true });
     }
     const id = url.searchParams.get("id");
-    const bytes = boss && g.album?.[id] ? await this.ctx.storage.get("al:" + id) : null;
+    // un invité ne peut charger que la photo que l'animateur est en train de montrer (parties sans télé)
+    const tk = url.searchParams.get("t"), seeing = !boss && g.noscreen && (g.slide || g.show === id) && !!tk && Object.values(g.players).some((p) => p.token === tk);
+    const bytes = (boss || seeing) && g.album?.[id] ? await this.ctx.storage.get("al:" + id) : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
