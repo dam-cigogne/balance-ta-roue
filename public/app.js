@@ -157,7 +157,7 @@ function comboMode(s) {
   const bar = document.getElementById("cbar"); if (!bar) return;
   const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
   const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");
-  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : esc(turnName(s));
+  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : d?.a && d?.b && s.stage === "mini" ? `${esc(d.a)} contre ${esc(d.b)}` : esc(turnName(s));
   bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span>${who}${d && d.left != null && s.stage === "mini" ? ` · <em id="mit"></em>` : ""}</span>`;
 }
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
@@ -982,8 +982,8 @@ const miniTimer = `<div class="mimetimer sm" id="mit"></div>`;
 /* épreuves de défi : nom, couleur, règle en une phrase, logo dessiné pour le jeu */
 const EPR = {
   calc: ["Calcul", "#1F6FD6", "5 calculs, le plus rapide marque.", '<rect x="14" y="7" width="36" height="50" rx="7" fill="#F4F8FF"/><rect x="19" y="12" width="26" height="12" rx="3" fill="#17346F"/><path d="M39 15v6" stroke="#7CF0A0" stroke-width="3" stroke-linecap="round"/><g fill="#9FB6DF"><rect x="19" y="29" width="7" height="7" rx="2"/><rect x="28.500" y="29" width="7" height="7" rx="2"/><rect x="19" y="38" width="7" height="7" rx="2"/><rect x="28.500" y="38" width="7" height="7" rx="2"/><rect x="19" y="47" width="7" height="6" rx="2"/><rect x="28.500" y="47" width="7" height="6" rx="2"/></g><rect x="38" y="29" width="7" height="7" rx="2" fill="#F08A24"/><rect x="38" y="38" width="7" height="15" rx="2" fill="#DB412D"/>'],
-  quiz: ["Quiz", "#5A3416", "5 questions, le plus rapide à répondre juste marque.", '<path d="M32 5a19 19 0 0 0-11 34c2 2 3 4 3 7h16c0-3 1-5 3-7A19 19 0 0 0 32 5z" fill="#FFD04A"/><path d="M22 14a14 14 0 0 1 8-5" stroke="#fff" stroke-width="3.500" stroke-linecap="round" fill="none"/><path d="M26.500 20a5.500 5.500 0 1 1 8.500 4.600c-2 1.300-3 2.200-3 4.400" stroke="#0A1630" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="32" cy="35" r="2.600" fill="#0A1630"/><rect x="24" y="48" width="16" height="4" rx="2" fill="#DCE6F8"/><rect x="26" y="54" width="12" height="4" rx="2" fill="#9FB6DF"/>'],
-  vf: ["Vrai ou faux", "#0D5C6B", "5 phrases, le plus rapide à répondre juste marque.", '<rect x="5" y="9" width="33" height="33" rx="9" fill="#2FB457"/><path d="M13 26l6 6 11-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="27" y="23" width="33" height="33" rx="9" fill="#E8412E" stroke="#0D5C6B" stroke-width="3"/><path d="M37 33l13 13M50 33L37 46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'],
+  quiz: ["Quiz", "#5A3416", "5 questions, chacun à son rythme. Le plus de bonnes réponses gagne.", '<path d="M32 5a19 19 0 0 0-11 34c2 2 3 4 3 7h16c0-3 1-5 3-7A19 19 0 0 0 32 5z" fill="#FFD04A"/><path d="M22 14a14 14 0 0 1 8-5" stroke="#fff" stroke-width="3.500" stroke-linecap="round" fill="none"/><path d="M26.500 20a5.500 5.500 0 1 1 8.500 4.600c-2 1.300-3 2.200-3 4.400" stroke="#0A1630" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="32" cy="35" r="2.600" fill="#0A1630"/><rect x="24" y="48" width="16" height="4" rx="2" fill="#DCE6F8"/><rect x="26" y="54" width="12" height="4" rx="2" fill="#9FB6DF"/>'],
+  vf: ["Vrai ou faux", "#0D5C6B", "5 phrases, chacun à son rythme. Le plus de bonnes réponses gagne.", '<rect x="5" y="9" width="33" height="33" rx="9" fill="#2FB457"/><path d="M13 26l6 6 11-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="27" y="23" width="33" height="33" rx="9" fill="#E8412E" stroke="#0D5C6B" stroke-width="3"/><path d="M37 33l13 13M50 33L37 46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'],
   pen: ["Penalty", "#237A35", "3 tirs chacun : trompe le gardien.", '<path d="M6 46V12h52v34" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M14 13v30M22 13v30M30 13v30M38 13v30M46 13v30M54 13v30M8 20h48M8 28h48M8 36h48" stroke="#fff" stroke-width="1" opacity=".5"/><circle cx="32" cy="43" r="15" fill="#fff"/><path d="M32 35l7.500 5.500-2.900 8.800h-9.200l-2.900-8.800z" fill="#17213A"/><path d="M32 35v-7M39.500 40.500l6.500-2M36.600 49.300l4 5.500M27.400 49.300l-4 5.500M24.500 40.500l-6.500-2" stroke="#17213A" stroke-width="2"/>'],
   ref: ["Réflexe", "#B8860B", "Tape dès que ça passe au vert.", '<path d="M36 4L12 36h15l-5 24 28-35H33z" fill="#fff"/><path d="M36 4L12 36h15l1.500-7H21z" fill="#FFE27A"/>'],
   tap: ["Tape-tape", "#C2571B", "Tape le plus de fois possible en 10 secondes.", '<circle cx="27" cy="22" r="17" fill="none" stroke="#fff" stroke-width="2.500" opacity=".55"/><circle cx="27" cy="22" r="10.500" fill="none" stroke="#fff" stroke-width="3"/><path d="M23 22a4 4 0 0 1 8 0v13l14 3c4 1 6 4 5.500 8L49 59H28L16 44c-2-3 1.500-6 4.500-4l2.500 2z" fill="#FFD9B0"/><path d="M28 59h21l.6-5H25z" fill="#1F6FD6"/>'],
@@ -1017,12 +1017,28 @@ function duelReady(d, s, me, boss) { // page de préparation d'un défi ou d'un 
   if (mine) h += `<h2>${d.chal ? `${esc(d.a)} te défie !` : `Tu joues contre ${esc(d.a)}`}</h2>`;
   return h + sum + `<p class="sub">${esc(t)} lance quand il est prêt.</p></div>`;
 }
+function vfdUi(d, tv, boss) { // duel vrai ou faux ou quiz : chacun son écran et son rythme, résultats à la fin
+  const pas = (i) => `<i class="vfpas">${Array.from({ length: d.n }, (_, k) => `<u class="${k < i ? "on" : ""}"></u>`).join("")}</i>`;
+  if (d.step !== "play") {
+    const T = (ms) => (ms / 1000).toFixed(1).replace(".", ",") + " s", pc = (r) => Math.round((r.ok / r.n) * 100);
+    return `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><div class="vfres">${d.res.map((r) => `<div class="${r.name === d.win ? "win" : ""}"><b>${esc(r.name)}</b><strong>${r.ok} / ${r.n}</strong><span>${pc(r)} % justes</span><span class="vfok">${r.rep.map((x) => (x ? "✅" : x === false ? "❌" : "⏱️")).join("")}</span><span>en ${T(r.ms)}</span></div>`).join("")}</div>${d.win !== "tie" ? `<p class="sub">${d.fast ? "Autant de bonnes réponses : le plus rapide gagne. " : ""}${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : `<p class="sub">Personne ne perd de points</p>`}<ol class="vfsol">${d.sol.map((q) => `<li>${esc(q.t)} <b>${esc(q.v)}</b></li>`).join("")}</ol>`;
+  }
+  const avance = `<div class="vfav"><span>${esc(d.a)}${pas(d.vfd.ia)}</span><span>${esc(d.b)}${pas(d.vfd.ib)}</span></div>`;
+  if (tv || boss || !d.meIn) return `<div class="author">Chacun sur son écran !</div>${avance}<p class="sub">${d.kind === "vf" ? `${d.n} phrases, 10` : `${d.n} questions, 20`} secondes maximum chacune. Les résultats à la fin.</p>`;
+  if (d.meFin) return `<div class="author">Terminé !</div><p class="sub">${esc(d.vfd.ia < d.n ? d.a : d.b)} finit ses réponses…</p>${avance}`;
+  const l = d.meLast;
+  return `<p class="sub">${d.kind === "vf" ? "Phrase" : "Question"} ${d.cur + 1} / ${d.n}</p><div class="calcq txt vfq">${esc(d.q)}</div>${d.kind === "vf" ? `<div class="vfbt"><button data-mch="0" data-i="${d.cur}" class="vrai">VRAI</button><button data-mch="1" data-i="${d.cur}" class="faux">FAUX</button></div>` : `<div class="chcol">${d.o.map((x, i) => `<button class="hot" data-mch="${i}" data-i="${d.cur}">${esc(x)}</button>`).join("")}</div>`}${miniTimer}<p class="sub vflast ${l ? (l.ok ? "ok" : "ko") : ""}">${l ? (l.ok ? "✅ Juste !" : `${l.ok === null ? "⏱️ Trop tard" : "❌ Raté"}, c'était ${esc(l.v)}`) : "Réponds à ton rythme, tu n'attends personne"}</p>`;
+}
+function penRole(d) { // tireur ou gardien : impossible de se tromper
+  const t = d.role === "shoot", o = t ? d.gx?.kp : d.shooter;
+  return `<div class="penrole ${t ? "tir" : "gar"}"><i>${t ? "⚽" : "🧤"}</i><b>${t ? "TU TIRES" : "TU ES GARDIEN"}</b><span>${t ? `${esc(o || "")} est dans les buts` : `${esc(o || "")} va tirer`}</span></div>`;
+}
 function miniPhone(d, s, boss) {
   const me = !boss && (d.chal ? d.myChal : s.myTurn), t = d.chal ? d.a : d.turnName || s.turn?.name || "";
   if (d.step === "ready" && (d.chal || d.auto)) return duelReady(d, s, me, boss);
   let h = `<div class="card"><h2>${miniT(d)}</h2>`;
   if (d.step === "ready") {
-    const how = { game: GAMEHOW[d.kind], bac: "🔤 PETIT BAC. ① Une lettre et une catégorie s'affichent. ② Écris vite un mot de cette catégorie qui commence par la lettre. ③ Le plus rapide gagne +2 pts, le deuxième +1. Pas deux fois le même mot !", dicton: "📜 LE DICTON À TROUS. ① Un dicton s'affiche avec 1 à 3 mots cachés (des traits _____). ② Écris sur ton téléphone le ou les mots manquants, dans l'ordre, séparés par un espace. ③ Tu peux réessayer si tu te trompes. Le plus rapide gagne +2 pts, les autres bonnes réponses +1.", vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +1. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2${d.chal ? ", le perdant perd 2" : ""}.`, calc: { quiz: "5 questions à choix : le plus rapide à donner la bonne réponse marque le point (un seul essai). À la fin, le meilleur gagne +2 et le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque le point (un seul essai). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide à donner le bon résultat marque le point (un seul essai par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
+    const how = { game: GAMEHOW[d.kind], bac: "🔤 PETIT BAC. ① Une lettre et une catégorie s'affichent. ② Écris vite un mot de cette catégorie qui commence par la lettre. ③ Le plus rapide gagne +2 pts, le deuxième +1. Pas deux fois le même mot !", dicton: "📜 LE DICTON À TROUS. ① Un dicton s'affiche avec 1 à 3 mots cachés (des traits _____). ② Écris sur ton téléphone le ou les mots manquants, dans l'ordre, séparés par un espace. ③ Tu peux réessayer si tu te trompes. Le plus rapide gagne +2 pts, les autres bonnes réponses +1.", vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +1. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2${d.chal ? ", le perdant perd 2" : ""}.`, calc: { quiz: "5 questions à choix, chacun sur son écran et à son rythme (20 s maximum par question). À la fin, celui qui a le plus de bonnes réponses gagne +2 et le perdant perd 2 points !", vf: "5 phrases vrai ou faux, chacun sur son écran et à son rythme (10 s maximum par phrase). À la fin, celui qui a le plus de bonnes réponses gagne +2 et le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide à donner le bon résultat marque le point (un seul essai par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
     h += `<p class="sub">${d.chal ? "⚔️ DÉFI de " + esc(d.a) + " ! " : ""}${how}</p>`;
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
@@ -1053,8 +1069,8 @@ function miniPhone(d, s, boss) {
       } else if (d.kind === "pen") {
         h += `<p class="sub">Tir ${Math.min(d.rd + (d.ph === "res" ? 0 : 1), 10)}</p>`;
         if (d.ph === "res") h += penScene(d);
-        else if (d.role) h += `<p class="sub">${d.role === "shoot" ? "⚽ Tu tires ! Où ?" : "🧤 Tu es le gardien ! Où tu plonges ?"}</p>` + (d.picked ? `<p class="sub">✅ Choix envoyé, attends l'autre…</p>` : `<div class="goalrow">${[0, 1, 2].map((i) => `<button class="hot goalb" data-mg="${i}">${dirIco[i]}<small>${["Gauche", "Centre", "Droite"][i]}</small></button>`).join("")}</div>`) + miniTimer;
-        else h += `<p class="sub">${esc(d.shooter || "")} tire…</p>` + miniTimer;
+        else if (d.role) h += penRole(d) + (d.ph === "role" ? `<p class="sub">Prépare-toi…</p>` : `<p class="penq">${d.role === "shoot" ? "Où tu tires ?" : "Où tu plonges ?"}</p>`) + (d.ph === "role" ? "" : d.picked ? `<p class="sub">✅ Choix envoyé, attends l'autre…</p>` : `<div class="goalrow">${[0, 1, 2].map((i) => `<button class="hot goalb ${d.role === "shoot" ? "tir" : "gar"}" data-mg="${i}">${dirIco[i]}<small>${["Gauche", "Centre", "Droite"][i]}</small></button>`).join("")}</div>`) + miniTimer;
+        else h += `<p class="penq">⚽ ${esc(d.shooter || "")} tire<br>🧤 ${esc(d.gx?.kp || "")} est gardien</p>` + miniTimer;
       } else if (d.kind === "tap") {
         h += d.ph === "wait" ? `<div class="reflex wait">Prêt ?</div><p class="sub">Dès que ça passe au vert, tape, tape, tape !</p>` : (d.meIn ? `<button class="reflex go tapb" data-tap="1">👆 TAPE !</button>` : `<div class="reflex go">👆 ${esc(d.a)} et ${esc(d.b)} tapent…</div>`) + miniTimer;
       } else {
@@ -1065,6 +1081,8 @@ function miniPhone(d, s, boss) {
         if (d.ph !== "res") h += miniTimer;
       }
     } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}${gameExtra(d)}<p class="sub">La partie reprend dans un instant…</p>`;
+  } else if (d.type === "calc" && d.vfd) {
+    h += vfdUi(d, false, boss);
   } else if (d.type === "calc") {
     h += scoreVs(d);
     if (d.step === "play") {
@@ -1175,7 +1193,7 @@ function mimePhone(m, boss) {
   }
   return h + `</div>`;
 }
-let calcv = "", calcKey = "";
+let calcv = "", calcKey = "", mchT = 0;
 function bindDuel() {
   { // tape-tape : le bouton est placé directement dans la page (plein écran), hors de toute animation qui le décalerait
     const src = app.querySelector("[data-tap]"), old = document.getElementById("tapfs");
@@ -1183,16 +1201,28 @@ function bindDuel() {
     else {
       src.style.visibility = "hidden";
       const b = old || Object.assign(document.createElement("button"), { id: "tapfs", className: "reflex go tapb" });
-      b.textContent = src.textContent; b.dataset.n = tapTot || "";
+      const lab = src.textContent, d = S?.mini, moiA = d && S.name === d.a, k = d?.kind === "arm" ? "arm" : "tap", key = k + d?.a + d?.b;
+      if (b.dataset.k !== key) { // qui prend l'avantage, visible pendant qu'on tape (indispensable sans télé)
+        b.dataset.k = key;
+        b.innerHTML = `<span class="thud"><span class="tnm"><i>${esc(d?.a || "")}</i><i>${esc(d?.b || "")}</i></span>${k === "arm" ? `<span class="ttab"><u>🏁</u><u>🏁</u><em>🤜🤛</em></span>` : ""}<span class="tbar"><s></s></span><strong></strong></span><span class="tlab"></span><b class="tnum"></b>`;
+      }
+      b.querySelector(".tlab").textContent = lab; b.querySelector(".tnum").textContent = tapTot || "";
+      if (d) {
+        const pos = k === "arm" ? d.gx?.pos || 0 : ((d.sb - d.sa) / Math.max(12, d.sa + d.sb)) * 45, me = moiA ? -pos : pos, serre = Math.abs(pos) < (k === "arm" ? 6 : 2), nm = b.querySelectorAll(".tnm i"), st = b.querySelector("strong");
+        if (k === "tap") { nm[0].textContent = `${d.a} · ${d.sa}`; nm[1].textContent = `${d.b} · ${d.sb}`; } else b.querySelector("em").style.transform = `translate(-50%,-50%) translateX(${(pos * 0.0068 * Math.min(innerWidth, 620)).toFixed(1)}px) rotate(${(pos * 0.5).toFixed(1)}deg)`;
+        nm[0].className = moiA ? "moi" : ""; nm[1].className = moiA ? "" : "moi";
+        b.querySelector("s").style.transform = `scaleX(${((50 - pos) / 100).toFixed(3)})`;
+        const mots = serre ? "Égalité !" : me > 0 ? (me > 30 ? "Tu vas gagner !" : "Tu prends l'avantage !") : me < -30 ? "Vite, tu vas perdre !" : `${moiA ? d.b : d.a} prend l'avantage !`; if (st.textContent !== mots) st.textContent = mots; st.className = serre ? "" : me > 0 ? "ok" : "ko";
+      }
       if (!old) {
         document.body.appendChild(b);
         b.ontouchmove = b.ontouchstart = b.oncontextmenu = (e) => e.preventDefault();
-        b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(12); tapN++; tapTot++; b.dataset.n = tapTot; if (!tapT) tapT = setTimeout(() => { send({ t: "mg", v: tapN }); tapN = 0; tapT = 0; }, 200); };
+        b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(12); tapN++; tapTot++; b.querySelector(".tnum").textContent = tapTot; if (!tapT) tapT = setTimeout(() => { send({ t: "mg", v: tapN }); tapN = 0; tapT = 0; }, 200); };
       }
     }
   }
   app.querySelectorAll("[data-mg]").forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(40); send({ t: "mg", v: +b.dataset.mg }); }));
-  app.querySelectorAll("[data-mch]").forEach((b) => (b.onclick = () => { navigator.vibrate?.(30); send({ t: "mcalc", v: b.dataset.mch }); }));
+  app.querySelectorAll("[data-mch]").forEach((b) => (b.onclick = () => { navigator.vibrate?.(30); if (b.dataset.i != null) { if (performance.now() - mchT < 350) return; mchT = performance.now(); app.querySelectorAll("[data-mch]").forEach((x) => (x.disabled = true)); return send({ t: "mcalc", v: b.dataset.mch, i: +b.dataset.i }); } send({ t: "mcalc", v: b.dataset.mch }); }));
   const ci = app.querySelector("#calcin");
   if (ci) {
     const k = S?.mini?.cur + "/" + S?.mini?.a; if (k !== calcKey) { calcKey = k; calcv = ""; }
@@ -1329,9 +1359,9 @@ const spkCard = () => `<div class="card"><h2>🔊 Son sur un autre appareil</h2>
 const soundCard = () => soundCard1() + spkCard();
 const sndWin = () => { try { const w = document.getElementById("sndfr")?.contentWindow; if (w?.__startShow) return w; } catch {} return null; };
 const voiceCard = () => { const here = s.noscreen && !s.spkLive, w = here ? sndWin() : null, l = here ? hostVoices() : s.vl || [], [vN, vS, vA] = String(s.vn || "").split("##"), st = w?.__sndState?.(), ko = w?.__voix?.() === "ko"; return `<div class="card"><h2>Présentateur</h2><p class="sub">La voix qui annonce les tours et lit les questions.</p><button class="${s.voice ? "on" : "alt"}" id="voice">${s.voice ? "Voix activée" : "Voix coupée : touche pour l'activer"}</button>
-  <h3 class="vh">Choisis la voix</h3><div class="vlist">${[""].concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : here ? "Voix du jeu" : "Automatique"}</button>`).join("")}</div>
+  ${here ? `<h3 class="vh">Voix du jeu</h3><div class="vlist">${Object.entries(VJEU).map(([k, v]) => `<button class="${(vN || "jeu:claire") === "jeu:" + k ? "on" : "alt"}" data-vn="jeu:${k}">${v[0]}</button>`).join("")}</div><p class="sub">La musique continue pendant qu'elles parlent.</p>` : ""}${here && !l.length ? "" : `<h3 class="vh">${here ? "Voix du téléphone" : "Choisis la voix"}</h3><div class="vlist">${(here ? [] : [""]).concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : "Automatique"}</button>`).join("")}</div>`}
   <h3 class="vh">Choisis le ton</h3><div class="vlist">${Object.entries(VSTYLE).map(([k, v]) => `<button class="${(vS || "normal") === k ? "on" : "alt"}" data-vs="${k}">${v[0]}</button>`).join("")}</div>
-  ${here ? (vN ? `<h3 class="vh">Il parle</h3><div class="vlist"><button class="${vA === "tout" ? "alt" : "on"}" data-va="">Pour les questions</button><button class="${vA === "tout" ? "on" : "alt"}" data-va="tout">Tout le temps</button></div><p class="sub">Cette voix vient de ton téléphone : la musique s'arrête pendant qu'elle parle. La « Voix du jeu » ne la coupe pas.</p>` : ko ? `<p class="sub">Voix du jeu indisponible pour l'instant : la voix du téléphone lit seulement les questions.</p>` : "") : ""}<p class="sub">${l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
+  ${here ? (vN && !vN.startsWith("jeu:") ? `<h3 class="vh">Il parle</h3><div class="vlist"><button class="${vA === "tout" ? "alt" : "on"}" data-va="">Pour les questions</button><button class="${vA === "tout" ? "on" : "alt"}" data-va="tout">Tout le temps</button></div><p class="sub">Cette voix vient de ton téléphone : la musique s'arrête pendant qu'elle parle. Les voix du jeu ne la coupent pas.</p>` : ko ? `<p class="sub">Voix du jeu indisponibles pour l'instant : la voix du téléphone lit seulement les questions.</p>` : "") : ""}<p class="sub">${here || l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
 const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des questions</h2><p class="sub">${s.memN ? `${s.memN} questions, gages, mimes et défis déjà posés : ils ne reviendront pas aux prochaines parties (même demain).` : "Rien de mémorisé pour l'instant."} Quand tout a été posé, la liste repart toute seule.</p><button class="alt" id="memreset">🗑 Tout remettre à zéro</button></div>`;
     const modeCard = () => `<div class="card"><h2>Avec ou sans télé ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">Avec télé<br><small>ou projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">Sans télé<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
     const pairCard = () => `<div class="card"><h2>Connecter la télé</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
@@ -1847,6 +1877,7 @@ const floatE = (e) => { // l'emoji s'envole à l'écran
   document.body.append(el); setTimeout(() => el.remove(), 3300);
 };
 /* styles du présentateur : nom affiché, vitesse, hauteur */
+const VJEU = { claire: ["Claire", 100, 100, 1], sophie: ["Sophie", 118, 112, 1], marc: ["Marc", 88, 122, 0.82], hugo: ["Hugo", 78, 128, 0.76], mamie: ["Mamie", 150, 82, 1.04], robot: ["Robot", 50, 100, 1] }; // voix du jeu : hauteur, débit, timbre
 const VSTYLE = { normal: ["Normale", 0.98, 1.05], grave: ["Grave", 0.9, 0.55], aigu: ["Aiguë", 1.02, 1.7], show: ["Animateur télé", 1.14, 1.2], lent: ["Mystérieuse", 0.76, 0.75] };
 /* ---------- Télé ---------- */
 let audio;
@@ -2053,7 +2084,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (music.single) { try { const e = music.els[0]; e.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; e.play().catch(() => {}); } catch {} // garde le lecteur simple utilisable en secours
       const wake = () => { if (audio.state !== "running" && !document.hidden && !window.__talk) audio.resume().catch(() => {}); }; // jamais pendant une phrase : relancer la musique couperait la voix
       setInterval(wake, 300); audio.onstatechange = () => setTimeout(wake, 30); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake; }
-    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
+    if (!loc) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain")?.remove();
     if (!viewer && !loc) document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix();
@@ -2106,29 +2137,52 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     }
     const [vN, vS, vA] = String(S?.vn || "").split("##"), key1 = /^(Question|Gage|Un souvenir|Vrai ou faux \?|Parions|Voici les règles|Tout le monde, une photo)/.test(clean);
     if (loc) { // téléphone de l'animateur : la voix du jeu passe dans le même canal que la musique, l'iPhone n'a rien à couper
-      if (!vN && voixOff < Date.now()) return void voixJeu(clean, vS, force, key1);
+      const jeu = !vN || vN.startsWith("jeu:");
+      if (jeu && voixOff < Date.now()) return void voixJeu(clean, vN.slice(4) || "claire", vS, force, key1);
+      if (!jeu) vTok++; try { vNow?.stop(); } catch {}
       if (!force && !key1 && vA !== "tout") return; // voix du téléphone : elle coupe la musique, on la garde pour les questions
     }
     sayTel(clean, force);
   };
   let voixOff = 0, voixKo = 0, vNow = null, vTok = 0; const vBuf = new Map();
-  const voixGet = (t) => { if (!vBuf.has(t)) { const pr = (async () => { const c = new AbortController(), to = setTimeout(() => c.abort(), 9000); try { const r = await fetch(`/api/voix?r=${code}&key=${akey}&t=${encodeURIComponent(t)}`, { signal: c.signal }); if (!r.ok) throw new Error("voix"); const b = await r.arrayBuffer(); return await new Promise((ok, ko) => audio.decodeAudioData(b, ok, ko)); } finally { clearTimeout(to); } })(); vBuf.set(t, pr); pr.catch(() => vBuf.delete(t)); while (vBuf.size > 24) vBuf.delete(vBuf.keys().next().value); } return vBuf.get(t); };
-  const voixJeu = async (t, style, force, key1) => {
+  // voix fabriquée dans le téléphone (SVOX Pico) : ni internet ni voix de l'iPhone, elle est mélangée à la musique
+  let vEng = null;
+  const voixMoteur = () => vEng ||= (async () => {
+    const bin = async (f) => { const r = await fetch("/voix/" + f); if (!r.ok) throw new Error(f); return new Uint8Array(await r.arrayBuffer()); };
+    const [ta, sg, wasmBinary] = await Promise.all(["ta.bin", "sg.bin", "moteur.wasm"].map(bin));
+    if (!window.VoixMoteur) await new Promise((ok, ko) => document.head.append(Object.assign(document.createElement("script"), { src: "/voix/moteur.js", onload: ok, onerror: ko })));
+    const m = await window.VoixMoteur({ wasmBinary }); m.FS.writeFile("/ta.bin", ta); m.FS.writeFile("/sg.bin", sg);
+    if (m.ccall("voix_init", "number", [], [])) throw new Error("voix"); return m;
+  })().catch((e) => { vEng = null; throw e; });
+  const voixGet = async (t, nom, ton) => {
+    const [, p, d, r] = VJEU[nom] || VJEU.claire, [kp, kd] = { grave: [0.8, 0.96], aigu: [1.25, 1.04], show: [1.08, 1.16], lent: [0.88, 0.74] }[ton] || [1, 1], k = [nom, ton, t].join("|");
+    if (vBuf.has(k)) return vBuf.get(k);
+    const m = await Promise.race([voixMoteur(), new Promise((_, ko) => setTimeout(() => ko(new Error("lent")), 9000))]);
+    const txt = t.replace(/[<>\\]/g, " ").replace(/\p{Extended_Pictographic}|\uFE0F/gu, " ").replace(/&/g, " et ").replace(/_{2,}/g, ", hmm hmm, ");
+    const n = m.ccall("voix_dire", "number", ["string"], [`<pitch level="${Math.round(Math.max(50, Math.min(200, p * kp)))}"><speed level="${Math.round(d * kd)}">${txt}</speed></pitch>`]);
+    if (n < 1600) throw new Error("vide");
+    const o = m.ccall("voix_son", "number", [], []) / 2, pcm = m.HEAP16.subarray(o, o + n), up = 2, b = audio.createBuffer(1, n * up, 16000 * up), c = b.getChannelData(0);
+    for (let i = 0; i < n; i++) { const x = pcm[i] / 32768, y = (i + 1 < n ? pcm[i + 1] : 0) / 32768; c[i * 2] = x; c[i * 2 + 1] = (x + y) / 2; }
+    const res = { b, r }; vBuf.set(k, res); while (vBuf.size > 12) vBuf.delete(vBuf.keys().next().value); return res;
+  };
+  if (loc) setTimeout(() => voixMoteur().catch(() => {}), 600); // prête avant le premier appui
+  const voixJeu = async (t, nom, style, force, key1) => {
     if (!audio) return; const tok = ++vTok, t0 = Date.now(); let b;
-    try { b = await voixGet(t); voixKo = 0; } catch { if (++voixKo >= 2) { voixOff = Date.now() + 120000; voixKo = 0; } if (tok === vTok && (force || key1)) sayTel(t, false); return; }
+    let r; try { ({ b, r } = await voixGet(t, nom, style)); voixKo = 0; } catch { if (++voixKo >= 2) { voixOff = Date.now() + 120000; voixKo = 0; } if (tok === vTok && (force || key1)) sayTel(t, false); return; }
     if (tok !== vTok || (!force && Date.now() - t0 > 6000)) return; // une annonce arrivée trop tard ne sert plus à rien
     try { vNow?.stop(); } catch {}
-    const src = audio.createBufferSource(), g = audio.createGain(), sty = { grave: 0.84, aigu: 1.22, show: 1.1, lent: 0.76 }[style] || 1;
-    src.buffer = b; src.playbackRate.value = sty; g.gain.value = 1.5 * (S?.sv?.v ?? 1); src.connect(g).connect(audio.destination);
+    const src = audio.createBufferSource(), g = audio.createGain(), sty = r;
+    src.buffer = b; src.playbackRate.value = sty; g.gain.value = 2 * (S?.sv?.v ?? 1); src.connect(g).connect(audio.destination);
     vNow = src; clearTimeout(speakEnd); talk(true); src.onended = () => { if (vNow === src) { vNow = null; talk(false); } }; src.start(); setTimeout(() => src.onended?.(), (b.duration / sty) * 1000 + 1500); // filet : la musique remonte toujours
   };
   const talk = (on) => { if (speaking === on) return; speaking = on; mix(); }; // la musique baisse, sans jamais s'arrêter
   window.__voix = () => (!loc ? "" : voixOff > Date.now() ? "ko" : "ok");
   const sayTel = (clean, force) => {
+    const HW = loc && window.parent !== window ? window.parent : window, speechSynthesis = HW.speechSynthesis, SpeechSynthesisUtterance = HW.SpeechSynthesisUtterance; // iPhone : la voix doit partir de la page que l'on touche
     clearTimeout(speakEnd); cutMusic = /^(Question|Gage|Un souvenir)/.test(clean); if (cutMusic && speaking && music.single && !music.useWA && music.live) music.els[0].pause(); quiet(true);
     speakEnd = setTimeout(() => quiet(false), 2500 + clean.length * 110); // filet de sécurité ; la fin réelle de la voix coupe avant
     if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
-    if (!window.speechSynthesis) return quiet(false);
+    if (!speechSynthesis) return quiet(false);
     const busy = speechSynthesis.speaking || speechSynthesis.pending; if (busy) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     const [vN, vS] = String(S?.vn || "").split("##"), sty = VSTYLE[vS] || VSTYLE.normal;
@@ -2254,11 +2308,12 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     } else if (s.stage === "mini") {
       const d = s.mini;
       h = `<span class="tag">${miniT(d)}</span>`;
-      if (d.step === "ready") h += `<h2${d.chal || d.auto ? " hidden" : ""}>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal || d.auto ? `<div class="vs"><div>${av(d.a, d.aPid, d.aFace, "xl")}<b>${esc(d.a)}</b></div><h1 class="df">${d.chal ? "Défi !" : "Duel !"}</h1><div>${av(d.b, d.bPid, d.bFace, "xl")}<b>${esc(d.b)}</b></div></div><div class="eprow">${eprLogo(eprKey(d))}<div><b>${EPR[eprKey(d)][0]}${eprKey(d) === "calc" ? " · niveau " + esc(d.lvl) : ""}</b><span>${d.type === "fight" ? "" : EPR[eprKey(d)][2]}</span></div></div>` : ""}<p${(d.chal || d.auto) && d.type !== "fight" ? " hidden" : ""}>${{ calc: { quiz: "5 questions : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", dicton: "Des mots manquent dans le dicton : écris-les vite sur ton téléphone ! Le plus rapide gagne +2, les autres bonnes réponses +1.", fight: esc(d.text) }[d.type] || ""}</p>`;
+      if (d.step === "ready") h += `<h2${d.chal || d.auto ? " hidden" : ""}>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal || d.auto ? `<div class="vs"><div>${av(d.a, d.aPid, d.aFace, "xl")}<b>${esc(d.a)}</b></div><h1 class="df">${d.chal ? "Défi !" : "Duel !"}</h1><div>${av(d.b, d.bPid, d.bFace, "xl")}<b>${esc(d.b)}</b></div></div><div class="eprow">${eprLogo(eprKey(d))}<div><b>${EPR[eprKey(d)][0]}${eprKey(d) === "calc" ? " · niveau " + esc(d.lvl) : ""}</b><span>${d.type === "fight" ? "" : EPR[eprKey(d)][2]}</span></div></div>` : ""}<p${(d.chal || d.auto) && d.type !== "fight" ? " hidden" : ""}>${{ calc: { quiz: "5 questions, chacun sur son écran, 20 s maximum par question. Celui qui a le plus de bonnes réponses gagne +2, le perdant perd 2 points !", vf: "5 phrases, chacun sur son écran, 10 s maximum par phrase. Celui qui a le plus de bonnes réponses gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", dicton: "Des mots manquent dans le dicton : écris-les vite sur ton téléphone ! Le plus rapide gagne +2, les autres bonnes réponses +1.", fight: esc(d.text) }[d.type] || ""}</p>`;
       else if (d.type === "bac") h += d.step === "play" ? `<div class="bacletter big">${esc(d.letter)}</div><div class="dictbig">${esc(d.cat)}</div>${miniTimer}<p>${d.answered}/${d.total} ont répondu</p><div class="dsays live">${(d.says || []).map((r) => `<div class="dsay ${r.ok ? "ok" : "ko"}"><b>${esc(r.name)}</b><span>${r.ok ? "✅" : "❌"} « ${esc(r.a)} »${r.ok ? "" : r.bad === "lettre" ? " · pas la bonne lettre" : r.bad === "court" ? " · trop court" : r.bad === "invalide" ? " · mot invalide" : r.bad === "doublon" ? " · déjà dit" : ""}</span></div>`).join("")}</div>` : `<div class="bacletter">${esc(d.letter)}</div><div class="dictbig">${esc(d.cat)}</div><div class="dsays">${(d.res || []).map((r) => `<div class="dsay ${r.rej ? "ko" : "ok"}"><b>${esc(r.name)}</b><span>${r.rej ? "❌" : "✅"} « ${esc(r.w)} » · ${(r.ms / 1000).toFixed(1)} s${r.rej ? "" : " · +" + r.pts}</span></div>`).join("") || "<p>Personne n'a trouvé 😅</p>"}</div>`;
       else if (d.type === "dicton") h += d.step === "play" ? `<div class="dictbig${d.text.length > 48 ? " dl" : ""}">${esc(d.text)}</div>${miniTimer}<p>${d.nb} mot${d.nb > 1 ? "s" : ""} à retrouver · ${d.answered}/${d.total} ont trouvé</p>` : `<div class="dictbig${d.full.length > 48 ? " dl" : ""}">${esc(d.full)}</div><p>${(d.res || []).map((r) => "✅ " + esc(r.name) + " (" + (r.ms / 1000).toFixed(1) + " s) +" + r.pts).join(" · ") || "Personne n'a trouvé 😅"}</p>${(d.says || []).length ? `<div class="dsays">${d.says.map((r) => `<div class="dsay ${r.ok ? "ok" : "ko"}"><b>${esc(r.name)}</b><span>${r.ok ? "✅" : "❌"} « ${esc(r.a)} »</span></div>`).join("")}</div>` : ""}`;
       else if (d.type === "vf") h += d.step === "play" ? `<div class="card"><div class="quote">${esc(d.text)}</div></div>${rond("mit")}<p>${d.answered}/${d.total} ont répondu</p>` : `<div class="card"><div class="quote">${esc(d.text)}</div></div><div class="author">${d.truth ? "VRAI" : "FAUX"}</div><p>${(d.res || []).map((r) => (r.pts ? "✅ " : "❌ ") + esc(r.name) + " (" + (r.a ? "VRAI" : "FAUX") + ")" + (r.pts ? " +" + r.pts : "")).join(" · ") || "Personne n'a répondu"}</p>`;
       else if (d.type === "game") h += gameTv(d);
+      else if (d.type === "calc" && d.vfd) h += vfdUi(d, true);
       else if (d.type === "calc") h += scoreVs(d) + (d.step === "play" ? `<p>${d.o ? "Question" : "Calcul"} ${d.cur + 1} / ${d.n}</p><div class="calcq${d.o ? " txt" : ""}">${esc(d.q)}</div>${d.o ? `${ansTv(d.o)}` : ""}${miniTimer}${d.prev ? `<p>Avant : ${d.kind && d.kind !== "calc" ? "" : esc(d.prev.t) + " = "}${esc(String(d.prev.v))} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
       else if (d.type === "chaise") h += d.step === "music" ? `<div class="author">🎵 Ne buzzez pas…</div><p>${d.out.length ? "Faux départ : " + d.out.map(esc).join(", ") : "Attendez l'arrêt de la musique !"}</p>` : d.step === "buzz" ? `<div class="author">🛑 BUZZEZ !</div>${miniTimer}` : d.win ? `<div class="author">🏆 ${esc(d.win)}</div><p>+1 · ${(d.ms / 1000).toFixed(2)} s</p>` : `<div class="author">Personne !</div>`;
       else if (d.type === "pred") h += d.step === "bet" ? `<h2>${esc(d.turnName)} va-t-il trouver ?</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.bets}/${d.total} paris</p>` : d.step === "answer" ? `<h2>${esc(d.turnName)} répond…</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.choices.map(esc).join(" · ")}</p>` : `<div class="card"><div class="quote">${esc(d.q)}</div></div><div class="author">${d.ok ? "✅ " + esc(d.turnName) + " a trouvé !" : "❌ Raté !"}</div><p>Réponse : ${esc(d.good)}</p><p>${(d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") ? "Bons pronostics : " + (d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") : "Aucun bon pari"}</p>`;
