@@ -390,7 +390,7 @@ export class Room extends DurableObject {
     const key = url.searchParams.get("key"), boss = !!key && key === g.aKey, tok = url.searchParams.get("t");
     const me = tok ? Object.values(g.players).find((p) => p.token === tok) : null;
     if (req.method === "GET") {
-      const k = cle(url.searchParams.get("n")); if (!boss && (!key || key !== g.tvKey)) return json({ error: "refusé" }, 403);
+      const k = cle(url.searchParams.get("n")); if (!boss && !me && (!key || key !== g.tvKey)) return json({ error: "refusé" }, 403);
       const b = g.nomv?.[k] ? await this.ctx.storage.get("nm:" + k) : null; if (!b) return json({ error: "absent" }, 404);
       return new Response(b, { headers: { "content-type": "audio/wav", "cache-control": "private, max-age=86400" } });
     }
@@ -494,6 +494,14 @@ export class Room extends DurableObject {
       for (const s of this.ctx.getWebSockets()) if (s !== ws && ((r) => r === "tv" || (g.noscreen && (r === "p" || r === "a")))(s.deserializeAttachment()?.role)) try { s.send(JSON.stringify({ t: "react", e: m.e | 0 })); } catch {}
       return;
     }
+    if (me.role === "tv" && m.t === "mus") { // l'appareil qui joue le son dit quel morceau passe et où il en est : relayé aux joueurs à distance
+      if (me.ro && !me.spk) return;
+      const now = Date.now(); if (this.musBy && this.musBy !== ws && now - this.musAt < 12000) return; // deux écrans : un seul mène
+      this.musBy = ws; this.musAt = now;
+      const u = (x) => (typeof x === "string" && /^https:\/\//.test(x) ? x.slice(0, 900) : ""), out = JSON.stringify({ t: "mus", on: !!m.on, u: u(m.u), nx: u(m.nx), p: Math.max(0, Math.min(3600, Number(m.p) || 0)), ti: clean(m.ti, 120), ar: clean(m.ar, 80) });
+      for (const s of this.ctx.getWebSockets()) try { if (s.deserializeAttachment()?.dist) s.send(out); } catch {}
+      return;
+    }
     let changed = false;
     if (me.role === "a" && m.t === "delete") {
       for (const s of this.ctx.getWebSockets()) { s.send(JSON.stringify({ t: "gone" })); s.close(1000, "effacée"); }
@@ -522,7 +530,8 @@ export class Room extends DurableObject {
     if (m.role === "tv") {
       const viewer = (m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40))) || (m.akey && m.akey === g.aKey);
       if (m.key !== g.tvKey && !viewer) return deny("Écran non autorisé");
-      att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true, ...(m.loc ? { loc: true } : {}) } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
+      if (m.dist) att = { role: "tv", ro: true, dist: true }; // joueur à distance : il écoute le même son, sans rien commander
+      else att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true, ...(m.loc ? { loc: true } : {}) } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
       if (att.spk && !att.loc) g.spkOff = false;
     } else if (m.role === "a") {
       if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
@@ -1919,7 +1928,7 @@ export class Room extends DurableObject {
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
-    base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd;
+    base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;

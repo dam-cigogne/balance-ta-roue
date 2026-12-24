@@ -1164,7 +1164,7 @@ body.combo #cbot{overscroll-behavior:contain}
 @media (max-height:640px) and (orientation:portrait){.dfpick h3{display:none}.dfpick .dfgrid svg{width:24px;height:24px}.dfpick .dfgrid b{font-size:.7rem;line-height:1}.dfpick .dfgrid{gap:6px}.dffoot .howsm{display:none}}
 @supports selector(:has(a)){@media (max-height:640px) and (orientation:portrait){.phone.play .dfpick .dfgrid{grid-auto-rows:minmax(50px,1fr)}}}
 @media (orientation:landscape) and (max-height:620px){.dfpick .dfopp{padding-right:70px}.dfpick .dfgrid svg{width:24px;height:24px}.dffoot{padding:6px 9px}.dffoot .stake{display:none}.dfpick .dffoot #migo{padding:9px 16px}}
-#sndfr{position:fixed;left:0;bottom:0;width:4px;height:4px;border:0;opacity:.01;pointer-events:none;z-index:-1}
+#sndfr,#distfr{position:fixed;left:0;bottom:0;width:4px;height:4px;border:0;opacity:.01;pointer-events:none;z-index:-1}
 .vh{margin:14px 0 6px;font-family:Titre;font-weight:400;font-size:1.1rem}.vlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vlist button{margin:0;padding:11px 6px;font-size:.98rem;overflow-wrap:anywhere}
 /* jeux à deux : la grille tient dans la hauteur */
 body.combo[data-cm=duel] #cbot .phone.play>.card>h2:first-child{display:none}
@@ -1267,3 +1267,4 @@ body:not(.viewer) .tv~.exit{left:.5vw;right:auto;top:.6vh;bottom:auto;padding:0;
 .tvver{right:1.2vw}
 @media (orientation:landscape){.waitscr .pincode{font-size:min(calc(34*var(--vh)),17vw);line-height:1.05}}
 @media (orientation:portrait){body.waitpage .waitscr{padding-bottom:16vh}body.waitpage .waitscr .logo{width:min(40vw,30vh)}body.waitpage .soundbtn{bottom:3vh;top:auto}}
+#distbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:9999;background:#ffcf56;color:#07102b;font-weight:800;padding:10px 16px;border-radius:999px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 18px #0008}

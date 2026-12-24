@@ -482,8 +482,21 @@ function home() {
 
 /* ---------- Invité ---------- */
 const CHALMARK = "<!--defi-->";
+/* joueur à distance (visio, autre maison) : le son de la partie sort aussi de son téléphone */
+const distWant = (code) => store.get("btr-dist-" + code) === "1";
+const distWin = () => { try { const w = document.getElementById("distfr")?.contentWindow; return w?.__startShow ? w : null; } catch { return null; } };
+function distSync(code) {
+  let f = document.getElementById("distfr"), b = document.getElementById("distbar");
+  if (!distWant(code)) { f?.remove(); b?.remove(); return; }
+  if (!f) { f = Object.assign(document.createElement("iframe"), { id: "distfr", src: `/?spk=${code}&dist=1&loc=1`, title: "Son", tabIndex: -1 }); f.setAttribute("aria-hidden", "true"); f.allow = "autoplay"; document.body.append(f); }
+  const on = !!distWin()?.__started?.();
+  if (on) b?.remove(); else if (!b) document.body.append(Object.assign(document.createElement("div"), { id: "distbar", textContent: "🔊 Touche l'écran pour lancer le son" }));
+}
+const distKick = () => { const w = distWin(); if (!w) return; try { if (!w.__started()) w.__startShow(); w.__wake?.(); } catch {} }; // le téléphone n'autorise le son que pendant un appui
 function guest(code) {
-  const embed = Q.get("embed");
+  const embed = Q.get("embed"), aDist = !embed && !Q.get("ov");
+  if (aDist && Q.get("son") && store.get("btr-dist-" + code) === null) store.set("btr-dist-" + code, "1"); // lien « à distance » : le son est prévu d'office
+  if (aDist) { for (const ev of ["click", "touchend"]) document.addEventListener(ev, distKick, true); setInterval(() => { if (S?.stage && joined) distSync(code); }, 700); }
   if (Q.get("ov")) { document.body.classList.add("ovp"); for (const ev of ["click", "touchend"]) document.addEventListener(ev, () => { try { window.parent !== window && window.parent.__kick?.(); } catch {} }, true); } // écran joueur ouvert depuis le téléphone animateur
   let app = document.getElementById("app"); // devient la moitié basse quand la roue s'affiche en haut (sans télé)
   let tvFeed = null, tvPrev = null;
@@ -551,7 +564,7 @@ function guest(code) {
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = GROUP(s) && s.myFace && s.stage === "lobby" ? `<div class="row facerow"><button class="alt" id="selfie">Refaire mon selfie</button><button class="alt" id="gal">Galerie</button></div>` : GROUP(s) && !s.myFace && s.stage !== "end" && !s.duel && !s.mime && !s.quiz ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
-    if (s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") top = Q.get("ov") ? `<div class="card pnl"><h2>Les règles d'abord</h2><p class="sub">Explique-les à tout le monde, puis touche « Commencer la partie » en haut.</p><button class="alt" id="ovrules">Voir les règles</button></div>` : `<div class="card pnl"><h2>Écoute les règles</h2><p class="sub">L'animateur les explique. La roue démarre juste après.</p></div>`;
+    if (s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") top = Q.get("ov") ? `<div class="card pnl"><h2>Les règles d'abord</h2><p class="sub">Explique-les à tout le monde, puis touche « Commencer la partie » en haut.</p><button class="alt" id="ovrules">Voir les règles</button></div>` : `<div class="card pnl"><h2>Les règles</h2><p class="sub">L'animateur les explique. La roue démarre juste après.</p><button class="alt" id="myrules">Voir les règles</button></div>`;
     else if (s.myTurn && s.stage === "idle") top = `<div class="ct myturn">${av(s.me, s.turn?.pid, s.myFace, "xl")}<h2>À toi de jouer</h2></div><button class="big" id="gspin">Tourner la roue</button>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
@@ -562,6 +575,7 @@ function guest(code) {
       
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
     if (GROUP(s) && !s.myFace && !embed && s.stage !== "end" && !s.rulesOpen) body = `<div class="card facecard facegate"><h2>🤳 Ton selfie pour jouer</h2><p class="sub">Il est obligatoire : ta tête apparaît au centre de la roue quand c'est ton tour. Fais une belle tête !</p><button class="big" id="selfie">📷 Prendre mon selfie</button><button class="alt" id="gal">🖼️ Ou choisir dans la galerie</button></div>` + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : ""); // selfie obligatoire : rien d'autre tant qu'il n'est pas envoyé
+    if (aDist) body += distWant(code) ? `<button class="alt" id="distbtn">🔊 Son à distance activé · Couper</button>` : `<button class="alt" id="distbtn">🔊 Je joue à distance : activer le son</button>`;
     body += `<button class="alt" id="seetv"${""}>Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     document.body.classList.toggle("ns", !!s.noscreen);
@@ -569,6 +583,12 @@ function guest(code) {
     patch(app, `<div class="phone play"><div class="who">${av(s.me, s.mePid, s.myFace)}<b>${esc(s.me)}</b>${s.rk && s.stage !== "lobby" ? `<span>${s.rk === 1 ? "1er" : s.rk + "e"} sur ${s.np}</span>` : ""}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${sobre(body).replace(CHALMARK, s.canChal ? `<button class="chalfab" id="chalbtn">Lancer un défi<small>${s.dfl} restant${s.dfl > 1 ? "s" : ""}</small></button>` : "")}</div>`);
     { const pk = `${s.stage}|${s.mini?.type || ""}|${s.mini?.step || ""}|${s.quiz?.step || ""}`; if (window.__pk !== pk) { window.__pk = pk; app.scrollTop = 0; const o = app.querySelector(".dfopp .on"); if (o) o.parentNode.scrollLeft = o.offsetLeft - o.parentNode.offsetLeft - 16; } } // nouvelle étape : on repart du haut
     enter(app.firstElementChild, `${s.stage}|${s.hold > 0}|${s.mini?.type || ""}|${s.mini?.step || ""}|${s.quiz?.step || ""}|${s.myTurn}`);
+    if (!s.rulesOpen) { if (document.querySelector(".rules.mine")) lireRegles.stop(); document.querySelector(".rules.mine")?.remove(); }
+    else if (!embed && !Q.get("ov") && s.stage !== "lobby" && s.stage !== "end") { // la même fiche que l'animateur, sur le téléphone du joueur
+      const voir = () => { showRules(S); const ov = document.querySelector(".rules"), r = ov?.querySelector(".rbox"); if (!r || r.querySelector("#rulesok")) return; ov.classList.add("ph", "mine"); r.insertAdjacentHTML("beforeend", `<button class="big" id="ruleslire">🔊 Écouter les règles</button><button class="hot" id="rulesok">J'ai compris</button>`); r.querySelector("#rulesok").onclick = () => { lireRegles.stop(); ov.remove(); }; r.querySelector("#ruleslire").onclick = (e) => lireRegles(r, e.currentTarget); };
+      on("#myrules", voir);
+      if ((s.noscreen || distWant(code)) && (s.myFace || !GROUP(s)) && window.__rulesVu !== s.rulesN) { window.__rulesVu = s.rulesN; setTimeout(() => S?.rulesOpen && voir(), 400); } // sans télé ou à distance : elle s'ouvre toute seule
+    }
     on("#ovrules", () => { try { window.parent.document.querySelector("#rulesshow")?.click(); } catch {} });
     const t = app.querySelector("#txt");
     if (t) { t.oninput = () => (draft = t.value); if (focused) { t.focus(); t.setSelectionRange(draft.length, draft.length); } }
@@ -576,6 +596,7 @@ function guest(code) {
     if (idea) idea.onchange = () => { draft = idea.value; render(); };
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
+    on("#distbtn", () => { const v = !distWant(code); store.set("btr-dist-" + code, v ? "1" : "0"); distSync(code); send({ t: "hello", role: "p", token, ...(v || Q.get("p") ? { wantTv: 1 } : {}) }); render(); });
     on("#sendpic", () => pick.click());
     on("#nommic", () => micNom(prenom(S.me), `/api/nom?r=${code}&t=${encodeURIComponent(token)}`));
     on("#leave", () => { send({ t: "leave" }); store.set("btr-in-" + code, ""); store.set("btr-first", ""); store.set("btr-last", ""); setTimeout(() => location.reload(), 400); });
@@ -628,7 +649,7 @@ function guest(code) {
     });
     on("#fsel", () => selfie.click()); on("#fgal", () => gallery.click());
   };
-  connect(code, () => ({ t: "hello", role: "p", token, ...(embed ? { embed: 1 } : Q.get("p") ? { wantTv: 1 } : {}), ...(joined ? who : {}) }), (m) => {
+  connect(code, () => ({ t: "hello", role: "p", token, ...(embed ? { embed: 1 } : Q.get("p") || (aDist && distWant(code)) ? { wantTv: 1 } : {}), ...(joined ? who : {}) }), (m) => {
     if (m.t === "react") return void floatE(m.e);
     if (m.t === "needName") { nn = [m.name, m.mode, m.teams]; return form(...nn); }
     if (m.t === "exists") {
@@ -1485,7 +1506,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       const jeu = sub ? b : lob ? modeCard() + (s.noscreen || s.tvLive ? "" : pairCard()) + lobbyQr + lobbyX + extra : now + (GROUP(s) ? `<div class="astrip">${(s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).slice(0, 12).map((q) => `<div class="${s.turn?.pid === q.id ? "on" : ""}">${av(q.name, q.id, q.face)}<b>${q.pts ?? 0}</b><span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : scoreCard(s)) + (s.stage === "idle" && !s.pause ? quick : `<div class="abody">${b}</div>${extra}`);
       patch(app, `<div class="phone anim ${sub ? "" : "main"}"><div class="ahd"><b>Animateur</b><span class="${s.tvLive ? "ok" : ""}">${s.tvLive ? "Télé connectée" : s.noscreen ? "Sans télé" : "Télé non connectée"}</span><em>${code}</em>${s.album.length && !photos ? `<button class="alt" id="albhd">📷 ${s.album.length}</button>` : ""}</div>
         ${sub ? `<section class="atab" data-at="sub">${jeu}</section>` : T("jeu", jeu)}
-        ${sub ? "" : T("joueurs", nomsCard() + (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
+        ${sub ? "" : T("joueurs", nomsCard() + (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="hot" id="sharedist">📹 Inviter à distance, avec le son</button><button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
         + T("musique", `<div class="row player"><button class="alt" id="music">${s.music ? "Pause" : "Musique"}</button><button class="alt" id="skip">Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">Choisir</button></div><button class="alt" id="sndbtn">Volumes : musique, voix, bruitages</button>${voiceCard()}${soundCard()}`)
         + T("reglages", `${s.bankOnly && s.stage !== "end" && (lob || s.stage === "idle") ? contentCard() : ""}${s.content?.draw ? `<button class="alt" id="drawbtn">Réglages du dessin</button>` : ""}${s.stage !== "end" ? `<button class="alt" id="bgbtn">Arrière-plan de la télé</button>` : ""}<label class="file alt2">${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="opencat">Liste des gages et quiz</button>${memCard()}${!s.noscreen && (!lob || s.tvLive) ? pairCard() : ""}${s.pin ? `<div class="card"><h2>Écran rétro ou PC</h2><p class="sub">Sur cet écran : « Écran télé », puis « Afficher une partie ici ».</p><p class="codes">Partie <b class="big-code">${code}</b> Écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">Envoyer l'adresse du jeu</button></div>` : ""}<button class="alt" id="updbtn">Mettre à jour l'appli</button>${verHtml()}<div class="card"><h2>La partie</h2>${lob ? "" : `<button class="alt" id="replay">Rejouer avec les mêmes</button>`}${s.stage === "idle" ? `<button class="alt" id="end">Terminer la partie</button>` : ""}<button class="alt" id="quit">Quitter (partie enregistrée)</button><button class="alt danger" id="del">Effacer définitivement</button></div>`)}
         </div>`);
@@ -1689,6 +1710,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("#replay", () => confirm("Remettre les scores à zéro et rejouer avec les mêmes invités et surprises ?") && send({ t: "replay" }));
     on("#del", () => confirm("Effacer la partie, les noms et les souvenirs ? Impossible de revenir en arrière.") && send({ t: "delete" }));
     on("#qrprint", () => (location.href = `/?print=${code}&n=${encodeURIComponent(titleOf(S))}`));
+    on("#sharedist", async () => { const url = `${location.origin}/?r=${code}&son=1`, text = "Rejoins ma partie de Balance ta Roue en direct, avec le son. Ouvre le lien, mets ton prénom et touche l'écran :"; try { if (navigator.share) await navigator.share({ title: "Balance ta Roue", text, url }); else prompt("Copie ce lien :", url); } catch {} });
     on("#share", async () => {
       const url = `${location.origin}/?r=${code}`, text = `${titleOf(S)} : écris ton souvenir et ton gage en secret ! Le jour J, rouvre ce lien et remets exactement le même prénom et nom pour retrouver ta fiche.`;
       try {
@@ -1799,11 +1821,13 @@ const music = {
     const src = audio.createBufferSource(), g = audio.createGain(), now = audio.currentTime, had = !!this.deck; src.buffer = b;
     g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + (had ? 1.2 : 0.4)); src.connect(g).connect(this.out);
     this.stopDeck(1.2); src.start(now); const d = (this.deck = { src, g, at: now, len: b.duration });
+    this.now = t; this.onnow?.();
     const watch = () => { if (this.deck !== d) return; const left = d.len - (audio.currentTime - d.at); if (left < 1.5) this.next(); else d.end = setTimeout(watch, Math.min(4000, Math.max(200, (left - 1.4) * 1000))); }; watch(); // horloge du son : si le téléphone met le son en pause, on ne saute pas de morceau
     const nx = this.tracks[this.i % this.tracks.length]; if (nx) this.buf(nx.url).catch(() => {});
     this.title(t);
   },
   title(t) { const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; },
+  get pos() { return this.useWA ? (this.deck ? audio.currentTime - this.deck.at : -1) : this.el.paused ? -1 : this.el.currentTime; }, // où en est le morceau (-1 : rien ne joue)
   get useWA() { return this.single && this.wa !== false && !!audio; },
   pause() { this.tok++; if (this.useWA) this.stopDeck(); this.els.forEach((e) => e.pause()); },
   async fetch(query) {
@@ -1851,6 +1875,7 @@ const music = {
     clearInterval(this.timer); this.timer = null;
     const t = this.tracks[this.i++ % this.tracks.length];
     if (this.useWA) return void this.playWA(t);
+    this.now = t; if (this.onnow) this.els.forEach((x) => { x.onplaying = () => this.onnow(); });
     if (this.single) { const e = this.els[0]; this.cur = 0; this.els[1].pause(); e.src = t.url; e.volume = this.vol; e.play().catch(() => {}); const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; return; }
     const old = this.el; this.cur = 1 - this.cur; const nw = this.el;
     const id = (this.fadeId = (this.fadeId || 0) + 1), f0 = old._f ?? 1; // un nouveau fondu annule le précédent (sinon deux fondus se battent sur le volume et le son saccade)
@@ -2147,7 +2172,7 @@ const setGlobalS = (v) => { S = v; };
 function tv(code, host = document.getElementById("app"), akey = "", shared = false) {
   let S = null; // l'état de la télé est local : sur un téléphone sans écran, le joueur a son propre état à côté
   const app = host; // peut s'afficher dans la moitié haute de l'écran joueur
-  const spk = !!Q.get("spk") && !!akey, loc = spk && !!Q.get("loc"); // loc : le son du téléphone de l'animateur (sans télé)
+  const dist = !!Q.get("spk") && !!Q.get("dist"), spk = !!Q.get("spk") && (!!akey || dist), loc = spk && !!Q.get("loc"); // loc : le son du téléphone de l'animateur (sans télé)
    // appareil « haut-parleur » : joue le son, n'affiche rien
   const viewer = spk ? "" : Q.get("v") || ((host !== document.getElementById("app") || akey) && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
   const key = store.get("btr-tv-" + code);
@@ -2160,7 +2185,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   let started = false;
   // sans télé : le téléphone de l'animateur fait la télé, il joue donc la musique et les sons (pas les téléphones des invités)
   const phoneSound = () => !!(viewer && S?.noscreen && !S?.tvLive && !S?.spkLive && !S?.spkLoc && (akey || Q.get("ov")));
-  const off = () => loc ? !!(S?.spkLive || !sonIci(S)) : !!((S?.spkLive && !spk) || (S?.psnd && S.spkLoc && !viewer && !spk)); // un autre appareil (haut-parleur) joue le son : celui-ci reste muet
+  const off = () => dist ? false : loc ? !!(S?.spkLive || !sonIci(S)) : !!((S?.spkLive && !spk) || (S?.psnd && S.spkLoc && !viewer && !spk)); // un autre appareil (haut-parleur) joue le son : celui-ci reste muet
   const mute = () => viewer && !phoneSound();
   const startShow = async () => { // débloque le son (un appui suffit) ; sans appui, le jeu s'affiche quand même
     if (started) return; started = true;
@@ -2257,7 +2282,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     vEtat("raté", [...new Set(pb)].join(" / "));
     if (loc && tok === vTok) voixJeu(t, "robot", ton, force, key1); // sur la télé : jamais de robot si on ne l'a pas choisi
   };
-  const nomUrl = (k) => `/api/nom?r=${code}&key=${akey || store.get("btr-tv-" + code) || ""}&n=${encodeURIComponent(k.r)}&v=${S.nomv[k.r]}`;
+  const nomUrl = (k) => `/api/nom?r=${code}&key=${akey || store.get("btr-tv-" + code) || ""}&n=${encodeURIComponent(k.r)}&v=${S.nomv[k.r]}${dist ? "&t=" + encodeURIComponent(store.get("btr-token") || "") : ""}`;
   // un MP3 débarrassé de ses étiquettes : mis bout à bout, les morceaux forment une seule phrase sans trou
   const mp3Nu = (a) => { let i = 0; if (a[0] === 73 && a[1] === 68 && a[2] === 51) i = 10 + ((a[6] & 127) << 21 | (a[7] & 127) << 14 | (a[8] & 127) << 7 | (a[9] & 127));
     if (a[i] === 255 && (a[i + 1] & 224) === 224) { const v1 = (a[i + 1] >> 3 & 3) === 3, br = (v1 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[a[i + 2] >> 4], sr = [44100, 48000, 32000][a[i + 2] >> 2 & 3] / (v1 ? 1 : (a[i + 1] >> 3 & 3) === 2 ? 2 : 4), n = Math.floor((v1 ? 144000 : 72000) * br / sr) + (a[i + 2] >> 1 & 1), h = String.fromCharCode(...a.subarray(i, i + 60)); if (/Xing|Info/.test(h)) i += n; }
@@ -2348,7 +2373,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   const frNames = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.startsWith("fr")).map((v) => v.name);
   let lastVL = "";
   const reportVoices = () => { if (viewer || (S?.spkLive && !spk)) return; const l = frNames().slice(0, 40), k = l.join("|"); if (k && k !== lastVL) { lastVL = k; send({ t: "voices", list: l }); } };
-  window.__frNames = frNames; window.__started = () => started; window.__ding = () => jingle(true); window.__sndState = () => (!started ? "Son pas encore activé." : !music.single ? "" : music.wa ? "Son iPhone : musique continue." : music.wa === false ? "Son iPhone : mode simple (petite coupure entre deux morceaux)." : ""); window.__phoneSound = phoneSound; window.__sayTest = (n, any) => { if (S && (n || any)) S.vn = n; say("Bonjour, je suis votre présentateur. On joue ?", true); };
+  window.__say = say; window.__baisse = (on) => quiet(on); window.__frNames = frNames; window.__started = () => started; window.__ding = () => jingle(true); window.__sndState = () => (!started ? "Son pas encore activé." : !music.single ? "" : music.wa ? "Son iPhone : musique continue." : music.wa === false ? "Son iPhone : mode simple (petite coupure entre deux morceaux)." : ""); window.__phoneSound = phoneSound; window.__sayTest = (n, any) => { if (S && (n || any)) S.vn = n; say("Bonjour, je suis votre présentateur. On joue ?", true); };
   try { reportVoices(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = reportVoices; setTimeout(reportVoices, 1500); setTimeout(reportVoices, 5000); } catch {}
   const mix = () => {
     try { music.els.forEach((e) => { e.muted = off(); }); } catch {}
@@ -2597,7 +2622,28 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else say(c.text ? `Un souvenir ! ${c.text} . Mais qui a écrit ça ?` : "Un souvenir ! Mais à qui est-il ?");
   };
 
+  // joueurs à distance : l'appareil qui joue le son leur dit quel morceau passe et à quelle seconde ; eux le rejouent au même endroit
+  const musDit = () => { if (!S?.dist || !started || dist || viewer || off()) return; const t = music.now, p = music.silent || !music.live ? -1 : music.pos; send({ t: "mus", on: p >= 0 && !!t, u: t?.url || "", ti: t?.title || "", ar: t?.artist || "", p: Math.max(0, p), nx: music.tracks[music.i % (music.tracks.length || 1)]?.url || "" }); };
+  if (!viewer && !dist) { music.onnow = musDit; setInterval(musDit, 4000); }
+  let musLu = null, musCharge = "";
+  const musSuit = async () => {
+    const m = musLu; if (!m || !started || !audio) return;
+    if (!m.on || !m.u) { music.tok++; musCharge = ""; music.stopDeck(0.3); music.els[0].pause(); return; }
+    const pos = () => musLu.p + (performance.now() - musLu.at) / 1000;
+    if (music.deck?.u === m.u && Math.abs(audio.currentTime - music.deck.at - pos()) < 0.35) return;
+    if (musCharge === m.u) return; musCharge = m.u; const tok = ++music.tok; let b = null;
+    try { b = await music.buf(m.u); } catch {}
+    if (musCharge === m.u) musCharge = ""; if (tok !== music.tok || musLu.u !== m.u || !musLu.on) return;
+    if (!b) { const e = music.els[0]; if (e._u === m.u && !e.paused) return; e._u = m.u; e.src = m.u; e.onloadedmetadata = () => { try { e.currentTime = pos(); } catch {} }; e.play().catch(() => {}); return; } // secours : lecteur simple
+    if (!music.out) { music.out = audio.createGain(); music.out.gain.value = music.vol; music.out.connect(audio.destination); }
+    const p = pos(); if (p > b.duration - 0.3) return;
+    const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime; src.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.4); src.connect(g).connect(music.out);
+    music.els[0].pause(); music.stopDeck(0.4); src.start(t, p); music.deck = { src, g, at: t - p, len: b.duration, u: m.u }; music.wa = true;
+    if (musLu.nx) music.buf(musLu.nx).catch(() => {});
+  };
+  if (dist) Object.assign(music, { single: true, wa: true, load: async () => {}, dj: async () => {}, next: () => {}, chaiseOn: async () => {}, chaiseOff: () => {}, start() { this.live = true; musSuit(); } });
   const feed = (m) => {
+    if (m.t === "mus") { if (dist) { musLu = { ...m, at: performance.now() }; musSuit(); } return; }
     if (m.t === "react") return void (viewer ? floatE : floatTv)(m.e);
     if (m.t !== "state") return;
     const old = S; S = m; if (!shared) setGlobalS(m);
@@ -2711,6 +2757,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (!m.rulesOpen) document.querySelector(".rules")?.remove(); // l'animateur a lancé la partie : les règles disparaissent
     if (m.bankOnly && !viewer && ((old && (m.rulesN || 0) !== (old.rulesN || 0)) || (!old && m.rulesOpen))) showRules(m);
     if (!viewer && JSON.stringify(m.vl || []) !== JSON.stringify(frNames().slice(0, 15)) && frNames().length) { lastVL = ""; reportVoices(); }
+    if (m.dist && (old?.dist || 0) !== m.dist) setTimeout(musDit, 200); // quelqu'un vient d'arriver à distance
     if (old && (!!m.psnd !== !!old.psnd || !!m.spkLoc !== !!old.spkLoc || !!m.spkLive !== !!old.spkLive || !!m.noscreen !== !!old.noscreen)) mix();
     if (!old && m.spkLive) mix();
     if (old && (m.vtn || 0) !== (old.vtn || 0) && !viewer) setTimeout(() => say("Bonjour, je suis votre présentateur. On joue ?", true), 50);
@@ -2735,7 +2782,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     panel();
   };
   if (shared) return feed; // une seule connexion : la page joueur lui passe la vue « télé »
-  connect(code, () => ({ t: "hello", role: "tv", key: viewer || spk ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey, ...(spk ? { spk: true } : {}), ...(loc ? { loc: true } : {}) }), feed);
+  connect(code, () => ({ t: "hello", role: "tv", key: viewer || spk ? "" : key, ptoken: viewer === "combo" || dist ? store.get("btr-token") : viewer, akey, ...(dist ? { dist: true } : {}), ...(spk ? { spk: true } : {}), ...(loc ? { loc: true } : {}) }), feed);
 }
 
 /* ---------- QR à imprimer (invités uniquement) ---------- */
@@ -2921,6 +2968,19 @@ function pairPage(pair) {
 }
 
 /* ---------- Règles de la partie (télé) ---------- */
+/* lit la fiche des règles à voix haute, avec la voix française du téléphone (phrase par phrase : une longue lecture se coupe sur certains téléphones) */
+function lireRegles(box, btn) {
+  const sy = window.speechSynthesis; if (!sy) { btn.textContent = "Lecture impossible sur ce téléphone"; return; }
+  if (btn.dataset.on) return lireRegles.stop();
+  const net = (e) => e.textContent.replace(/[\p{Extended_Pictographic}\uFE0F\u200D🔤]/gu, " ").replace(/\+(\d+) s\b/g, "plus $1 secondes").replace(/(\d+) s\b/g, "$1 secondes").replace(/\((\d+) min\)/g, "$1 minute").replace(/[+](\d+)/g, (_, n) => `plus ${n} point${n > 1 ? "s" : ""}`).replace(/[−-](\d+)/g, (_, n) => `moins ${n} point${n > 1 ? "s" : ""}`).replace(/50\/50/g, "cinquante cinquante").replace(/\b1er\b/g, "premier").replace(/\b2e\b/g, "deuxième").replace(/\s+/g, " ").trim();
+  const L = ["Voici les règles."]; box.querySelectorAll(".rgoal, .rrow > b, .rrow > span").forEach((e) => net(e).split(/ · |\. /).forEach((x) => x.trim() && L.push(x.trim())));
+  const v = sy.getVoices().filter((x) => /^fr/i.test(x.lang)), voix = v.find((x) => /premium|enhanced|amélioré/i.test(x.name)) || v.find((x) => /amélie|audrey|thomas|google/i.test(x.name)) || v[0];
+  sy.cancel(); btn.dataset.on = "1"; btn.textContent = "⏹ Arrêter la lecture"; const id = (lireRegles.id = (lireRegles.id || 0) + 1);
+  try { distWin()?.__baisse?.(true); } catch {}
+  L.forEach((t, i) => { const u = new SpeechSynthesisUtterance(t); u.lang = "fr-FR"; if (voix) u.voice = voix; u.rate = 1; if (i === L.length - 1) u.onend = () => { if (id === lireRegles.id) lireRegles.stop(); }; sy.speak(u); });
+}
+lireRegles.stop = () => { lireRegles.id = (lireRegles.id || 0) + 1; try { window.speechSynthesis?.cancel(); } catch {} try { distWin()?.__baisse?.(false); } catch {} const b = document.querySelector("#ruleslire"); if (b) { delete b.dataset.on; b.textContent = "🔊 Écouter les règles"; } };
+
 function showRules(m) {
   document.querySelector(".rules")?.remove();
   const c = m.content || {}, teams = m.mode === "teams";
@@ -2940,7 +3000,7 @@ function showRules(m) {
   d.innerHTML = `<div class="rbox"><h1>Les règles</h1><div class="rgrid">${rows.join("")}</div><p class="sub">L'animateur vous explique les règles, la partie démarre ensuite !</p></div>`;
   document.body.append(d);
   { const b = d.querySelector(".rbox"), g = d.querySelector(".rgrid"); if (g && innerHeight > 680) { let f = 4; const max = innerHeight * 0.93; g.style.fontSize = f + "vh"; while (f > 1.6 && b.scrollHeight > max) { f -= 0.15; g.style.fontSize = f.toFixed(2) + "vh"; } } }
-  try { say("Voici les règles. Écoutez l'animateur : il va vous les expliquer."); } catch {}
+  try { window.__say?.("Voici les règles. Écoutez l'animateur : il va vous les expliquer."); } catch {}
 }
 
 /* la roue en direct (cadre) : si elle décroche de la partie, on la recharge toute seule */
