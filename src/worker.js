@@ -792,9 +792,14 @@ export class Room extends DurableObject {
     return this.mimeWin(x.pid);
   }
 
+  podium(tm, players) { // fin de partie : tous les ex æquo gagnent, puis les suivants
+    const g = this.g, all = (tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true, color: t.color })) : players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 }))).sort((a, b) => b.v - a.v);
+    all.forEach((x) => (x.rank = 1 + all.filter((y) => y.v > x.v).length));
+    return { winners: all.filter((x) => x.rank === 1), podium: all.filter((x) => x.rank > 1).slice(0, 3) };
+  }
   soloBoard() { // tableau solo : tous si 4 joueurs ou moins, sinon les 3 premiers (le classement complet = bouton de l'animateur), le joueur du moment s'il est plus loin, et « +N autres » (lisible même à 15 joueurs)
     const g = this.g;
-    const all = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, rank: i + 1 }));
+    const all = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pid: id, face: p.face || 0, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, rank: i + 1 }));
     const lim = all.length <= 4 ? 4 : 3, top = all.slice(0, lim), act = all.find((x) => x.active && x.rank > lim);
     if (act) top.push(act);
     if (all.length > top.length) top.push({ more: all.length - top.length });
@@ -1910,21 +1915,21 @@ export class Room extends DurableObject {
             mine: role === "p" && (pid === d.a || pid === d.b) ? d.ships[pid] : null, shipsA: fin ? d.ships[d.a] : null, shipsB: fin ? d.ships[d.b] : null });
         }
         mini.gx = x;
-        if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, cur: id === d.b }));
+        if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, face: g.players[id]?.face || 0, cur: id === d.b }));
         if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.role = d.kind === "pen" ? (pid === d.shooter ? "shoot" : pid === d.keeper ? "keep" : null) : null; mini.picked = d.kind === "rps" ? (pid === d.a ? d.pa != null : pid === d.b ? d.pb != null : false) : pid === d.shooter ? d.shot != null : pid === d.keeper ? d.dive != null : false; }
       } else if (d.type === "calc") {
         Object.assign(mini, { kind: d.kind || "calc", o: d.step === "play" ? d.qs[d.cur].o || null : null, chal: !!d.chal, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0, lvl: d.lvl, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, sa: d.sc[d.a] || 0, sb: d.sc[d.b] || 0, cur: d.cur, n: d.qs.length, q: d.step === "play" ? d.qs[d.cur].t : "",
           prev: d.prev ? { t: d.prev.t, v: d.prev.v, who: d.prev.who ? nm(d.prev.who) : null } : null, win: d.step !== "done" ? null : d.win === "tie" ? "tie" : nm(d.win), lose: d.lose ? nm(d.lose) : null });
-        if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, cur: id === d.b }));
+        if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: nm(id), pts: g.players[id]?.pts || 0, face: g.players[id]?.face || 0, cur: id === d.b }));
         if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.myChal = d.chal === pid; mini.meLocked = !!d.wrong[pid]; }
       } else Object.assign(mini, { lose: d.lose ? nm(d.lose) : null, text: d.text, a: nm(d.a), b: nm(d.b), aPid: d.a, bPid: d.b, win: d.win === "tie" ? "tie" : d.win ? nm(d.win) : null });
     }
     if (mini && (g.mini?.chal || g.mini?.auto)) { const d = g.mini; if (d.type === "fight") Object.assign(mini, { nv: Object.keys(d.vt || {}).length, tv: (d.voters || []).length }); if (role === "p") { mini.meIn = pid === d.a || pid === d.b; mini.meVoter = (d.voters || []).includes(pid); mini.meVoted = pid in (d.vt || {}); }
-      Object.assign(mini, { chal: !!d.chal, text: d.text, lvl: d.lvl, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0 }); if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: g.players[id]?.name || "", pts: g.players[id]?.pts || 0, cur: id === d.b })); if (role === "p") mini.myChal = d.chal === pid; }
+      Object.assign(mini, { chal: !!d.chal, text: d.text, lvl: d.lvl, aFace: g.players[d.a]?.face || 0, bFace: g.players[d.b]?.face || 0 }); if (d.step === "ready") mini.opts = d.opts.map((id) => ({ pid: id, name: g.players[id]?.name || "", pts: g.players[id]?.pts || 0, face: g.players[id]?.face || 0, cur: id === d.b })); if (role === "p") mini.myChal = d.chal === pid; }
     let quiz = null;
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
-      quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
+      quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, wp: d.win || d.who || null, wf: g.players[d.win || d.who]?.face || 0, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
         good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true,
         solo: !!d.solo, x2: !!d.x2, steal: d.steal ? g.players[d.steal]?.name || null : null, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
       if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
@@ -1944,7 +1949,7 @@ export class Room extends DurableObject {
       const inDuel = g.duel?.opp === pid;
       return {
         ...base, jokerOthers: g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid ? Object.entries(g.players).filter(([id, q]) => id !== pid && !(g.mode === "teams" && q.team === g.players[pid].team)).map(([id, q]) => ({ id, name: q.name })) : null,
-        vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
+        vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, mePid: pid, np: players.length, rk: g.mode === "solo" ? 1 + players.filter(([, q]) => q.pts > g.players[pid].pts).length : 0, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
@@ -1976,7 +1981,7 @@ export class Room extends DurableObject {
       board: tm ? tm.map((t, i) => ({ ...t, score: g.ts[i], n: players.filter(([, p]) => p.team === i).length, active: g.turn?.team === i }))
         : g.mode === "solo" ? this.soloBoard() : null,
       winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]
-        : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins,
+        : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins, ...(g.stage === "end" && g.bankOnly ? this.podium(tm, players) : {}),
       names: g.stage === "lobby" ? players.map(([, p]) => p.name) : undefined,
       lobp: g.stage === "lobby" ? players.slice(-48).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : undefined,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
@@ -1990,7 +1995,7 @@ export class Room extends DurableObject {
       return {
         ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
-        players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {

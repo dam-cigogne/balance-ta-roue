@@ -52,10 +52,8 @@ const boardHtml = (s) => {
   const b = s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
   const rows = b.map((t, i) => {
     if (t.more) return `<div class="tm more"><b>+ ${t.more} autre${t.more > 1 ? "s" : ""} joueur${t.more > 1 ? "s" : ""}</b></div>`;
-    const v = t.score ?? t.pts ?? 0, w = Math.min(100, (v / (s.target || 20)) * 100);
-    const up = lastSc[t.name] !== undefined && v > lastSc[t.name]; lastSc[t.name] = v;
-    const lead = top > 0 && v === top;
-    return `<div class="tm ${t.active ? "on" : ""} ${lead ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "var(--a)"};--w:${w}%"><em>${lead ? "👑" : t.ico || t.rank || i + 1}</em><b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}${t.active ? `<small class="turn">🎯 à son tour</small>` : ""}</b><span>${v}</span></div>`;
+    const v = t.score ?? t.pts ?? 0, up = lastSc[t.name] !== undefined && v > lastSc[t.name]; lastSc[t.name] = v;
+    return `<div class="tm ${t.active ? "on" : ""} ${top > 0 && v === top ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "#3E7BE0"}"><em>${t.rank || i + 1}</em>${t.color ? `<span class="av"><i style="background:${t.color}"></i></span>` : av(t.name, t.pid, t.face)}<b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}</b><strong>${v}</strong></div>`;
   }).join("");
   return `<div class="board">${rows || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
 };
@@ -159,7 +157,7 @@ function comboMode(s) {
   const bar = document.getElementById("cbar"); if (!bar) return;
   const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
   const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");
-  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : `🎯 ${esc(s.turn?.name || "")}`;
+  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : esc(turnName(s));
   bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span>${who}${d && d.left != null && s.stage === "mini" ? ` · <em id="mit"></em>` : ""}</span>`;
 }
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
@@ -295,6 +293,55 @@ function parseList(text) { // texte à sections [GAGES] / [QUIZ cat], ou JSON (e
   }
   return out;
 }
+/* Mise à jour ciblée : on compare le nouvel écran à l'ancien et on ne touche qu'à ce qui a changé
+   (avant, tout l'écran était reconstruit à chaque message : clignotements, photos rechargées, page qui « saute »). */
+const LIVE_IDS = new Set(["mt", "qt", "mit", "gt", "s5c"]); // chronos : leur texte est écrit par les minuteries
+const ACT = /^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/;
+const sameNode = (x, y) => x.nodeType === y.nodeType && (x.nodeType !== 1 || (x.tagName === y.tagName && x.id === y.id && (!ACT.test(x.tagName) || JSON.stringify(x.dataset) === JSON.stringify(y.dataset)) && (x.tagName !== "IMG" || x.getAttribute("src") === y.getAttribute("src"))));
+const HANDLERS = ["onclick", "onchange", "oninput", "onkeydown", "onpointerdown", "onfocus", "onblur"];
+function patchNode(x, y) {
+  if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
+  for (const h of HANDLERS) if (x[h] && !x.hasAttribute(h)) x[h] = null; // les actions sont rebranchées juste après
+  const live = LIVE_IDS.has(x.id);
+  for (const a of [...x.attributes]) if (!y.hasAttribute(a.name) && !(live && a.name === "style") && !(a.name === "open" && x.tagName === "DETAILS")) x.removeAttribute(a.name);
+  for (const a of y.attributes) if (x.getAttribute(a.name) !== a.value && !(live && a.name === "class")) x.setAttribute(a.name, a.value);
+  if (live || x.tagName === "CANVAS") return;
+  const focus = x === document.activeElement;
+  if (x.tagName === "TEXTAREA") { if (!focus) x.value = y.value; return; }
+  if (x.tagName === "INPUT") { if (!focus && x.type !== "file") x.value = y.getAttribute("value") || ""; return; }
+  patchKids(x, y);
+  if (x.tagName === "SELECT" && !focus) x.selectedIndex = Math.max(0, [...y.options].findIndex((o) => o.hasAttribute("selected")));
+}
+function patchKids(a, b) {
+  let x = a.firstChild;
+  for (const y of [...b.childNodes]) {
+    if (x && sameNode(x, y)) { const n = x.nextSibling; patchNode(x, y); x = n; continue; }
+    let z = x, k = 0;
+    while (z && k++ < 12 && !(sameNode(z, y) && (y.nodeType !== 1 || y.id || z.className === y.className))) z = z.nextSibling;
+    if (z && k <= 12) { while (x !== z) { const n = x.nextSibling; x.remove(); x = n; } const n = z.nextSibling; patchNode(z, y); x = n; }
+    else a.insertBefore(document.importNode(y, true), x);
+  }
+  while (x) { const n = x.nextSibling; x.remove(); x = n; }
+}
+function patch(el, html) {
+  const t = document.createElement("template"); t.innerHTML = html;
+  patchKids(el, t.content);
+}
+const enter = (el, k) => { if (!el || el.__k === k) return; const first = el.__k === undefined; el.__k = k; if (!first) el.animate?.([{ opacity: 0.15 }, { opacity: 1 }], { duration: 240, easing: "ease-out" }); }; // fondu court quand on change d'épreuve
+/* pastille d'un joueur : son selfie, sinon son initiale sur une couleur stable */
+const AVC = ["#1F6FD6", "#DB412D", "#368F3D", "#F08A24", "#0D8C82", "#C2571B", "#3E93C9", "#B8421F"];
+const av = (n, p, f, c = "") => { let h = 0; for (const q of String(n)) h = (h * 31 + q.charCodeAt(0)) >>> 0; return `<span class="av ${c}">${p && f ? `<img src="/api/face?r=${code}&p=${p}&v=${f}" alt="">` : `<i style="background:${AVC[h % 8]}">${esc(String(n || "?").replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 1).toUpperCase() || "★")}</i>`}</span>`; };
+/* décor du plateau : bleu, défi (rouge contre bleu), vert (penalty) ou or (victoire, grimace) */
+const decor = (s) => { const m = s.mini, d = s.hold > 0 ? "bleu" : s.stage === "end" || s.stage === "grimace" ? "or" : m?.kind === "pen" && m.step !== "ready" ? "vert" : m && m.step === "ready" && (m.chal || m.auto) || (s.stage === "duel" && s.duel?.step === "ready") ? "defi" : "bleu"; if (document.body.dataset.sc !== d) document.body.dataset.sc = d; };
+const PROG = { gage: "gage", quiz: "quiz", mime: "mime", draw: "dessin", mini: "mini-jeu", grimace: "grimace" };
+const progTxt = (c = {}) => { const l = ["gage", "quiz", "mime"].filter((k) => c[k] !== false).concat(c.draw === true ? ["draw"] : [], ["vf", "chaise", "pred", "dicton", "bac"].some((k) => c[k] !== false) ? ["mini"] : [], c.grimace !== false ? ["grimace"] : []).map((k) => PROG[k]).join(", ").replace(/, ([^,]*)$/, " ou $1"); return l.charAt(0).toUpperCase() + l.slice(1); };
+const LET = "ABCD";
+const sobre = (h) => h.replace(/(<span class="tag">|<h2>|<div class="qp"><p>)([^<]*)/g, (_, a, t) => a + t.replace(/(\p{Extended_Pictographic}|\uFE0F|\u200D|✖️2)\s*/gu, "")).replace(/ ([?!:;»])(?=[^<>]*<)/g, "\u00a0$1").replace(/« (?=[^<>]*<)/g, "«\u00a0"); // titres sans pictogrammes, façon antenne
+const lenCls = (a, m, l) => { const n = Math.max(...[].concat(a).map((x) => String(x).length)); return n > l ? "xs" : n > m ? "sm" : ""; };
+const ansTv = (ch, removed = [], good = null) => `<div class="hx ${lenCls(ch, 13, 24)}">${ch.map((c, i) => `<div class="k${i} ${removed.includes(i) || (good != null && c !== good) ? "off" : ""} ${good != null && c === good ? "good" : ""}"><span><i>${LET[i]}</i><b>${esc(c)}</b></span></div>`).join("")}</div>`;
+const qTv = (q) => `<div class="qp ${lenCls(q, 62, 105)}"><h1>${esc(q)}</h1></div>`;
+const ltv = (n, sub, p, f, extra = "") => `<div class="ltrow"><div class="lt">${av(n, p, f)}<div><b>${esc(n)}</b><span>${sub}</span></div></div>${extra}</div>`;
+const rond = (id) => `<div class="mimetimer ring" id="${id}"></div>`;
 const on = (sel, fn) => app.querySelectorAll(sel).forEach((el) => (el.onclick = () => fn(el)));
 
 /* photo recadrée en carré et réduite avant l'envoi */
@@ -351,34 +398,39 @@ const pauseClock = (p) => `<p class="big-code" data-end="${Date.now() + p.left}"
 
 /* ---------- Accueil ---------- */
 const MODE_INFO = {
-  anniv: "🎂 Pour une personne fêtée : les invités écrivent des souvenirs et des gages. Elle devine qui a écrit quoi : c'est elle qui gagne ou perd des points.",
-  evg: "🔥 Pour un EVG / EVJF : mêmes souvenirs et gages, version déjantée. Le ou la futur(e) marié(e) devine les auteurs et gagne ou perd des points.",
-  teams: "👥 2 à 4 équipes. Rien à écrire : gages et quiz de l'appli. Quiz équipe contre équipe, les points vont à l'équipe.",
-  minis: "🎮 Partie spéciale mini-jeux : la roue ne propose que des jeux face à face (calcul, quiz, vrai/faux, penalty, réflexe, tape-tape, pierre-feuille-ciseaux). Le joueur choisit son adversaire. Pour s'amuser sans gages.",
-  solo: "🙋 Chacun pour sa peau. Rien à écrire : gages et quiz de l'appli, classement individuel.",
+  anniv: "Pour une personne fêtée : les invités écrivent des souvenirs et des gages. Elle devine qui a écrit quoi : c'est elle qui gagne ou perd des points.",
+  evg: "Pour un EVG / EVJF : mêmes souvenirs et gages, version déjantée. Le ou la futur(e) marié(e) devine les auteurs et gagne ou perd des points.",
+  teams: "2 à 4 équipes. Rien à écrire : gages et quiz de l'appli. Quiz équipe contre équipe, les points vont à l'équipe.",
+  minis: "Partie spéciale mini-jeux : la roue ne propose que des jeux face à face (calcul, quiz, vrai/faux, penalty, réflexe, tape-tape, pierre-feuille-ciseaux). Le joueur choisit son adversaire. Pour s'amuser sans gages.",
+  solo: "Chacun pour sa peau. Rien à écrire : gages et quiz de l'appli, classement individuel.",
 };
 function home() {
   let mode = "anniv";
-  app.innerHTML = `<div class="phone">
-    <img class="logo" src="/logo.png" alt="Balance ta Roue"><p class="sub">La soirée où tes potes balancent… sans signer.</p>
-    ${games().length ? `<div class="card"><h2>💾 Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">▶ ${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}${g.time ? " à " + esc(g.time) : ""}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
-    <div class="card"><h2>Créer une partie sur la télé</h2>
-      <div class="row"><button class="alt on" data-m="anniv">🎂 Anniversaire</button><button class="alt" data-m="evg">🔥 EVG / EVJF</button></div>
-      <div class="row"><button class="alt" data-m="teams">👥 Équipes</button><button class="alt" data-m="solo">🙋 Solo (chacun pour soi)</button></div>
-      <div class="row"><button class="alt" data-m="minis">🎮 Mini-jeux (duels, sans gages)</button></div>
-      <p class="sub" id="modeinfo"></p>
+  app.innerHTML = `<div class="phone home2">
+    <img class="logo" src="/img/logo.jpg" alt="Balance ta Roue">
+    <div class="homenav"><button data-h="new" class="on">Créer</button><button data-h="join">Rejoindre</button><button data-h="tv">Écran télé</button></div>
+    <section data-s="new">
+    ${games().length ? `<div class="card mine"><h2>Mes parties</h2>${games().map((g) => `<div class="row item"><button class="alt" data-go="${esc(g.url)}">${esc(g.title)}<br><small>${{ tv: "Écran télé", a: "Animateur", x: "Personne fêtée", p: "Invité" }[g.role] || ""} · ${esc(g.date)}${g.time ? " à " + esc(g.time) : ""}</small></button><button class="alt del" data-rm="${esc(g.url)}">✕</button></div>`).join("")}</div>` : ""}
+    <h2 class="stp">À quoi on joue ?</h2>
+      <div class="modes"><button class="on k0" data-m="anniv"><i>🎂</i>Anniversaire</button><button class="k4" data-m="evg"><i>🔥</i>EVG / EVJF</button><button class="k1" data-m="teams"><i>👥</i>Équipes</button><button class="k3" data-m="solo"><i>🙋</i>Solo</button><button class="k2" data-m="minis"><i>🎮</i>Mini-jeux</button></div>
+      <div class="card"><p class="sub" id="modeinfo"></p>
       <select id="nt" hidden><option value="2">2 équipes : rouge et bleue</option><option value="3">3 équipes</option><option value="4">4 équipes</option></select>
       <input id="name" maxlength="30" placeholder="Prénom de la personne fêtée">
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
-      <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option><option value="custom">✏️ Autre nombre de points…</option></select>
+      <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option><option value="custom">Autre nombre de points…</option></select>
       <input id="targetc" type="number" min="5" max="100" inputmode="numeric" placeholder="Nombre de points (5 à 100)" hidden>
-      <select id="style"><option value="fete">🎶 Musique : tubes de fête</option><option value="gims">🕶️ Maître Gims &amp; co</option><option value="rapold">🎤 Rap old school (80-90-2000)</option><option value="vrac">🎲 Un peu de tout (vrac)</option><option value="disco">🪩 Disco funk</option><option value="annees80">📼 Années 80</option><option value="annees2000">💿 Années 2000</option><option value="latino">💃 Latino</option></select>
-      <button id="go">Lancer sur cet écran</button>
-      <button class="alt" id="gom">📱 Je pilote depuis ce téléphone (l'écran est sur un autre appareil)</button></div>
-    <div class="card"><h2>📺 Cet écran est la télé</h2><p class="sub">Fire Stick, rétro, PC : affiche un code à 4 chiffres, puis tape-le sur ton téléphone animateur. Rien à taper à la télécommande.</p><button id="waitscreen">📺 Écran en attente</button><p class="sub">Adresse courte pour la télé : <b>balance-ta-roue.dam-cigogne.workers.dev/ecran</b></p></div>
-    <div class="card"><h2>📺 Afficher une partie ici</h2><p class="sub">Rétro ou PC : tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
-    <div class="card"><h2>🤖 Appli Android (Fire Stick, télé, tablette)</h2><p class="sub">Télécharge le fichier d'installation (APK). Sur Fire Stick : appli « Downloader », puis tape l'adresse ci-dessous.</p><a class="apple" href="/apk">⬇️ Télécharger l'APK</a><p class="sub">Adresse à taper dans Downloader :<br><b>${location.host}/apk</b></p></div>
-    <div class="card"><h2>Rejoindre</h2><input id="code" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><button class="alt" id="join">Entrer</button></div>${verHtml()}</div>`;
+      <select id="style"><option value="fete">Musique : tubes de fête</option><option value="gims">Maître Gims &amp; co</option><option value="rapold">Rap old school (80-90-2000)</option><option value="vrac">Un peu de tout (vrac)</option><option value="disco">Disco funk</option><option value="annees80">Années 80</option><option value="annees2000">Années 2000</option><option value="latino">Latino</option></select></div>
+      <button class="big" id="gom">Créer et animer avec ce téléphone</button>
+      <button class="alt" id="go">Lancer sur cet écran</button>
+      <p class="sub" id="gohint">« Lancer sur cet écran » : pour une télé, un PC, ou pour jouer sans télé depuis un téléphone.</p>
+    </section>
+    <section data-s="join" hidden><div class="card"><h2>Rejoindre une partie</h2><p class="sub">Scanne le QR code de l'écran, ou tape le code de la partie.</p><input id="code" class="bigin" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off"><button class="big" id="join">Entrer</button></div></section>
+    <section data-s="tv" hidden>
+    <div class="card"><h2>Cet appareil est la télé</h2><p class="sub">Fire Stick, rétroprojecteur, PC : un code à 4 chiffres s'affiche. Tape-le sur ton téléphone d'animateur.</p><button class="big" id="waitscreen">Écran en attente</button><p class="sub">Adresse courte : <b>balance-ta-roue.dam-cigogne.workers.dev/ecran</b></p></div>
+    <div class="card"><h2>Afficher une partie ici</h2><p class="sub">Tape les codes du téléphone animateur.</p><input id="scode" maxlength="5" placeholder="Code de la partie" autocapitalize="characters"><input id="spin4" maxlength="4" inputmode="numeric" placeholder="Code écran (4 chiffres)"><button class="alt" id="screen">Afficher</button></div>
+    <div class="card"><h2>Appli Android</h2><p class="sub">Fire Stick, télé, tablette : appli « Downloader », puis tape <b>${location.host}/apk</b></p><a class="apple" href="/apk">Télécharger l'APK</a></div></section>
+    ${verHtml()}</div>`;
+  on("[data-h]", (b) => { app.querySelectorAll("[data-h]").forEach((x) => x.classList.toggle("on", x === b)); app.querySelectorAll("[data-s]").forEach((x) => (x.hidden = x.dataset.s !== b.dataset.h)); scrollTo(0, 0); });
   bindVer();
   app.querySelector("#modeinfo").textContent = MODE_INFO.anniv;
   on("[data-m]", (b) => {
@@ -424,6 +476,7 @@ function home() {
 }
 
 /* ---------- Invité ---------- */
+const CHALMARK = "<!--defi-->";
 function guest(code) {
   const embed = Q.get("embed");
   if (Q.get("ov")) document.body.classList.add("ovp"); // écran joueur ouvert depuis le téléphone animateur
@@ -432,7 +485,7 @@ function guest(code) {
   const setupCombo = () => { // roue en haut, jeu en bas : une seule page, une seule connexion
     const root = document.getElementById("app");
     document.body.classList.add("combo");
-    root.innerHTML = `<div id="ctop"></div><div id="cbar"></div><div id="cbot"></div>`;
+    document.body.classList.add("viewer"); root.innerHTML = `<div id="ctop"></div><div id="cbar"></div><div id="cbot"></div>`;
     app = root.querySelector("#cbot");
     tvFeed = tv(code, root.querySelector("#ctop"), "", true);
     // petite icône photo en haut à gauche : ta photo de jeu ou une photo pour le diaporama (plus de place pour le jeu)
@@ -463,7 +516,7 @@ function guest(code) {
     if (penDown && Date.now() - penAt < 4000) { window.__pend = true; return; } // le doigt dessine : on ne remplace pas le canvas en plein trait
     const s = S;
     let body = "";
-    if (s.hold > 0) body = `<div class="card"><h2>🎡 La roue s'arrête…</h2><p class="sub">Regarde l'écran 👀</p></div>`;
+    if (s.hold > 0) body = `<div class="card"><h2>La roue s'arrête…</h2><p class="sub">Regarde l'écran</p></div>`;
     else if (s.grim) body = grimPhone(s);
     else if (s.mini) body = miniPhone(s.mini, s, false);
     else if (s.quiz) body = quizPhone(s.quiz);
@@ -473,13 +526,13 @@ function guest(code) {
     else if (s.stage === "vote" && s.myTurn) body = `<div class="card"><h2>🎯 À toi de faire le gage !</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><p class="sub">Les autres votent.</p></div>`;
     else if (s.stage === "vote") body = `<div class="card"><h2>${esc(turnName(s))} fait le gage</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><div class="row"><button class="${s.voted === true ? "on" : ""}" data-v="1">👍 Réussi</button><button class="hot ${s.voted === false ? "on" : ""}" data-v="0">👎 Raté</button></div></div>`;
     else if (s.stage === "photo") body = `<div class="card"><h2>📸 Photo mystère !</h2><p class="sub">Regarde l'écran 👀</p></div>`;
-    else if (s.stage === "end") body = `<div class="card"><h2>Partie terminée 🎉</h2><p class="sub">Regarde l'écran !</p></div>`;
+    else if (s.stage === "end") body = `<div class="ct">${av(s.me, s.mePid, s.myFace, "xl")}<h2>${s.rk === 1 ? "Victoire !" : "Partie terminée"}</h2><p class="sub">${s.rk ? `Tu finis ${s.rk === 1 ? "1er" : s.rk + "e"} sur ${s.np}` : "Regarde l'écran !"}</p></div>`;
     else if (s.anec && s.gage) body = `<div class="card done"><div class="bigico">🎉</div><h2>Tu as tout balancé !</h2><p class="sub">Ton souvenir et ton gage sont dans la roue.<br>Garde ton téléphone : tu voteras pour les gages.</p></div>`;
     else {
       if (kind === "anec" ? s.anec : s.gage) kind = s.anec ? "gage" : "anec";
       const tile = (k, ico, label, ok) => `<button class="tile ${kind === k ? "on" : ""}" data-k="${k}" ${ok ? "disabled" : ""}><span>${ok ? "✅" : ico}</span>${label}<small>${ok ? "envoyé" : "à écrire"}</small></button>`;
       const grp = GROUP(s);
-      if (s.bankOnly) body = `<div class="card wait"><div class="bigico">⏳</div><h2>${s.stage === "idle" && !s.rulesOpen ? "Ce n'est pas ton tour" : "Ne fais rien, tu es en attente"}</h2><p class="sub">${s.stage === "idle" && !s.rulesOpen ? (s.canChal ? "En attendant, tu peux lancer un défi à quelqu'un ⚔️" : "La roue va tourner. Garde ton téléphone ouvert.") : "La partie va bientôt commencer. Garde ton téléphone ouvert."}</p></div>`;
+      if (s.bankOnly) body = s.myTurn || (s.rulesOpen && s.stage !== "lobby") ? "" : `<div class="ct wait">${s.stage !== "lobby" && s.turn ? av(s.turn.name, s.turn.pid, s.turn.face, "xl") : ""}<h2>${s.stage === "lobby" ? "Tu es dans la partie !" : s.stage === "spinning" ? "La roue tourne…" : `Au tour de ${esc(turnName(s))}`}</h2><p class="sub">${s.stage === "lobby" ? "Elle va bientôt commencer. Garde ton téléphone ouvert." : s.canChal ? "En attendant, tu peux lancer un défi." : "Garde ton téléphone ouvert."}</p></div>`;
       else body = `<div class="row">${tile("anec", "💬", "Souvenir", s.anec)}${tile("gage", "🎯", "Gage", s.gage)}</div>
       <div class="card"><h2>${kind === "anec" ? (grp ? "Une anecdote ou un secret sur un invité" : `Ta rencontre avec ${esc(s.name)}, ou un souvenir`) : (grp ? "Donne un gage à un invité" : `Donne un gage à ${esc(s.name)}`)}</h2>
         <p class="sub">${kind === "anec" ? (grp ? "Une histoire drôle, un souvenir de groupe, un truc sur toi ou sur un autre. Sans te nommer !" : `Raconte une anecdote croustillante sur ta rencontre avec ${esc(s.name)}, ou un souvenir que vous avez en commun. Donne assez de détails pour que ce soit drôle, mais pas trop : ${esc(s.name)} doit chercher qui a écrit ça, sans deviner trop facilement. Pas de prénom ni de nom dans ton texte !`) : (grp ? "Malin et faisable ici, maintenant." : `Écris un gage que ${esc(s.name)} peut faire dès aujourd'hui, pendant la journée ou la soirée : faisable sur place, drôle mais correct (rien d'humiliant, de dangereux ni de gênant).`)}</p>
@@ -488,24 +541,27 @@ function guest(code) {
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     if (s.noscreen && s.stage === "lobby") body = body + `<p class="sub" style="margin:6px 12px">💡 Sans télé, ton téléphone fait la télé : la roue en haut, ton jeu en bas.</p>`;
-    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
+    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += GROUP(s) ? (s.stage === "lobby" || s.stage === "idle") && !(s.myTurn && s.stage === "idle") && !s.rulesOpen ? `<button class="alt picbtn" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>📷 ${s.pics ? `Photos envoyées : ${s.pics} sur 3` : "Envoyer une photo de la soirée"}</button>` : "" : `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
-    const faceCard = GROUP(s) && s.stage !== "end" && !s.duel && !s.mime && !s.quiz && (!embed || !s.myFace) ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
-    if (s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") top = `<div class="card"><h2>📜 Écoute les règles</h2><p class="sub">L'animateur les explique. La roue démarre dès qu'il a fini !</p></div>`;
-    else if (s.myTurn && s.stage === "idle") top = `<div class="card"><h2>🎡 C'est ton tour !</h2><button class="big" id="gspin">Tourner la roue</button></div>`;
+    const faceCard = GROUP(s) && s.myFace && s.stage === "lobby" ? `<div class="row facerow"><button class="alt" id="selfie">Refaire mon selfie</button><button class="alt" id="gal">Galerie</button></div>` : GROUP(s) && !s.myFace && s.stage !== "end" && !s.duel && !s.mime && !s.quiz ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
+    if (s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") top = Q.get("ov") ? `<div class="card pnl"><h2>Les règles d'abord</h2><p class="sub">Explique-les à tout le monde, puis touche « Commencer la partie » en haut.</p><button class="alt" id="ovrules">Voir les règles</button></div>` : `<div class="card pnl"><h2>Écoute les règles</h2><p class="sub">L'animateur les explique. La roue démarre juste après.</p></div>`;
+    else if (s.myTurn && s.stage === "idle") top = `<div class="ct myturn">${av(s.me, s.turn?.pid, s.myFace, "xl")}<h2>À toi de jouer</h2></div><button class="big" id="gspin">Tourner la roue</button>`;
     else if (s.myTurn && s.stage === "spinning") top = `<button class="buzz" id="gstop">STOP</button>`;
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
-    else if (s.turn && s.stage !== "lobby" && s.stage !== "end") top = `<p class="sub turnline">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
+    else if (s.turn && !["lobby", "end", "idle", "spinning"].includes(s.stage)) top = `<p class="sub turnline">Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
-    body = top + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
+    body = top + CHALMARK + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
       
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
     if (GROUP(s) && !s.myFace && !embed && s.stage !== "end" && !s.rulesOpen) body = `<div class="card facecard facegate"><h2>🤳 Ton selfie pour jouer</h2><p class="sub">Il est obligatoire : ta tête apparaît au centre de la roue quand c'est ton tour. Fais une belle tête !</p><button class="big" id="selfie">📷 Prendre mon selfie</button><button class="alt" id="gal">🖼️ Ou choisir dans la galerie</button></div>` + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : ""); // selfie obligatoire : rien d'autre tant qu'il n'est pas envoyé
-    body += `<button class="alt" id="seetv"${""}>📺 Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
+    body += `<button class="alt" id="seetv"${""}>Voir l'écran sur mon téléphone</button><div class="react">${REACTS.map((e, i) => `<button class="alt" data-r="${i}">${e}</button>`).join("")}</div>`;
     const focused = document.activeElement?.id === "txt";
     document.body.classList.toggle("ns", !!s.noscreen);
-    app.innerHTML = `<div class="phone">${s.canChal ? `<button class="chalfab" id="chalbtn">${document.body.classList.contains("combo") ? `⚔️ Lancer un défi (reste ${s.dfl})` : `⚔️ Défi · ${s.dfl}`}</button>` : ""}<h1 class="small">${esc(titleOf(s))}</h1><div class="who"><b>${esc(s.me.slice(0, 1).toUpperCase())}</b>${esc(s.me)}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${body}</div>`;
+    decor(s);
+    patch(app, `<div class="phone play"><div class="who">${av(s.me, s.mePid, s.myFace)}<b>${esc(s.me)}</b>${s.rk && s.stage !== "lobby" ? `<span>${s.rk === 1 ? "1er" : s.rk + "e"} sur ${s.np}</span>` : ""}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${sobre(body).replace(CHALMARK, s.canChal ? `<button class="chalfab" id="chalbtn">Lancer un défi<small>${s.dfl} restant${s.dfl > 1 ? "s" : ""}</small></button>` : "")}</div>`);
+    enter(app.firstElementChild, `${s.stage}|${s.hold > 0}|${s.mini?.type || ""}|${s.mini?.step || ""}|${s.quiz?.step || ""}|${s.myTurn}`);
+    on("#ovrules", () => { try { window.parent.document.querySelector("#rulesshow")?.click(); } catch {} });
     const t = app.querySelector("#txt");
     if (t) { t.oninput = () => (draft = t.value); if (focused) { t.focus(); t.setSelectionRange(draft.length, draft.length); } }
     const idea = app.querySelector("#idea");
@@ -810,7 +866,7 @@ const hotBomb = (x) => { // bombe dessinée : la mèche brûle et raccourcit, ma
   const anim = x.fl > 0 ? `<animate attributeName="stroke-dasharray" from="${F} 100" to="0 100" dur="${D}s" fill="freeze"/>` : "", spark = x.fl > 0 ? `<animateMotion dur="${D}s" fill="freeze" calcMode="linear" keyPoints="${F / 100};0" keyTimes="0;1" path="${P}"/>` : `<animateMotion dur="1s" fill="freeze" keyPoints="1;1" keyTimes="0;1" calcMode="linear" path="${P}"/>`;
   return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="hbg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6b7480"/><stop offset=".45" stop-color="#262b33"/><stop offset="1" stop-color="#0b0d10"/></radialGradient></defs><circle cx="100" cy="124" r="64" fill="url(#hbg)"/><rect x="86" y="52" width="28" height="18" rx="4" fill="#3a4049"/><path d="${P}" pathLength="100" fill="none" stroke="#d8b878" stroke-width="6" stroke-linecap="round" stroke-dasharray="${F} 100">${anim}</path><g><circle r="11" fill="#ff7a2e" opacity=".9"><animate attributeName="r" values="9;14;9" dur=".25s" repeatCount="indefinite"/></circle><circle r="5" fill="#fff2a8"/>${spark}</g></svg>`;
 };
-const DIRS = ["à gauche", "au centre", "à droite"], dirIco = ["⬅️", "⬆️", "➡️"];
+const DIRS = ["à gauche", "au centre", "à droite"], dirIco = [0, 90, 180].map((r) => `<svg viewBox="0 0 24 24" width="44" height="44" style="transform:rotate(${r}deg)"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
 let bcval = "", dival = "", tapTot = 0, tapN = 0, tapT = 0;
 const t5 = (ms) => (ms == null ? "—" : (ms / 1000).toFixed(2) + " s");
 function gameExtra(d) {
@@ -887,8 +943,9 @@ function penScene(d) { // but en plein écran, en direct : le tireur et le gardi
   const who = !res ? `<div class="penwho"><span class="${x.ps ? "ok" : ""}">⚽ ${esc(d.shooter || "")} ${x.ps ? "a choisi ✅" : "choisit…"}</span><span class="${x.pk ? "ok" : ""}">🧤 ${esc(x.kp || "")} ${x.pk ? "est prêt ✅" : "hésite…"}</span></div>` : "";
   return `<div class="penscene ${cls}"><div class="pengrass"></div><div class="pengoal"><div class="pennet"></div><div class="penkeeper"><svg viewBox="0 0 120 150"><defs><linearGradient id="kj" x1="0" x2="1"><stop offset="0" stop-color="#ffe45c"/><stop offset=".6" stop-color="#fdd835"/><stop offset="1" stop-color="#e0a800"/></linearGradient><linearGradient id="ks" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd9b0"/><stop offset="1" stop-color="#eaa878"/></linearGradient><radialGradient id="kg" cx=".4" cy=".35"><stop offset="0" stop-color="#ff9a6b"/><stop offset="1" stop-color="#e64a19"/></radialGradient></defs><ellipse cx="60" cy="144" rx="36" ry="6" fill="#000" opacity=".3"/><rect x="40" y="104" width="15" height="32" rx="5" fill="#fff" stroke="#b0bec5"/><rect x="65" y="104" width="15" height="32" rx="5" fill="#fff" stroke="#b0bec5"/><rect x="40" y="110" width="15" height="5" fill="#1d3f9a"/><rect x="65" y="110" width="15" height="5" fill="#1d3f9a"/><ellipse cx="46" cy="139" rx="11" ry="5.5" fill="#15181c"/><ellipse cx="74" cy="139" rx="11" ry="5.5" fill="#15181c"/><path d="M36 82 H84 L87 112 H62 L60 98 L58 112 H33 Z" fill="#263238" stroke="#11181c"/><path d="M33 50 Q60 40 87 50 L89 90 H31 Z" fill="url(#kj)" stroke="#c79100" stroke-width="2"/><path d="M49 45 L60 59 L71 45" fill="#fff3b0" stroke="#c79100" stroke-width="2" stroke-linejoin="round"/><text x="60" y="82" font-size="22" font-weight="900" text-anchor="middle" fill="#b36b00" font-family="Arial,sans-serif">1</text><path d="M36 54 Q16 46 9 22" stroke="#c79100" stroke-width="18" stroke-linecap="round" fill="none"/><path d="M36 54 Q16 46 9 22" stroke="url(#kj)" stroke-width="14" stroke-linecap="round" fill="none"/><path d="M84 54 Q104 46 111 22" stroke="#c79100" stroke-width="18" stroke-linecap="round" fill="none"/><path d="M84 54 Q104 46 111 22" stroke="url(#kj)" stroke-width="14" stroke-linecap="round" fill="none"/><g fill="url(#kg)" stroke="#b23c0d" stroke-width="1.5"><circle cx="8" cy="16" r="12"/><circle cx="1" cy="5" r="4.5"/><circle cx="8" cy="2" r="4.5"/><circle cx="15" cy="5" r="4.5"/><circle cx="112" cy="16" r="12"/><circle cx="105" cy="5" r="4.5"/><circle cx="112" cy="2" r="4.5"/><circle cx="119" cy="5" r="4.5"/></g><rect x="54" y="38" width="12" height="12" fill="#eaa878"/><circle cx="43" cy="28" r="4.5" fill="#eaa878" stroke="#c98a5a"/><circle cx="77" cy="28" r="4.5" fill="#eaa878" stroke="#c98a5a"/><circle cx="60" cy="27" r="18" fill="url(#ks)" stroke="#c98a5a" stroke-width="1.5"/><path d="M42 24 Q42 6 60 6 Q78 6 78 24 Q70 14 60 15 Q50 14 42 24Z" fill="#3b2a1a"/><ellipse cx="53" cy="28" rx="3.8" ry="4.4" fill="#fff"/><ellipse cx="67" cy="28" rx="3.8" ry="4.4" fill="#fff"/><circle cx="54" cy="29" r="2.2" fill="#222"/><circle cx="68" cy="29" r="2.2" fill="#222"/><path d="M48 21 L57 23 M72 21 L63 23" stroke="#3b2a1a" stroke-width="2.2" stroke-linecap="round"/><path d="M52 37 Q60 43 68 37" stroke="#8a3b2a" stroke-width="2.2" fill="#fff" stroke-linecap="round"/></svg></div></div><div class="penball"><span>⚽</span></div>${susp}${msg}<div class="penflash"></div></div>${who}` + (res ? `<p class="sub">${esc(l.shooter)} tire ${DIRS[l.shot] ?? ""}${l.dive != null ? " · " + esc(l.keeper) + " plonge " + DIRS[l.dive] : ""}</p>` : `${d.role ? "" : ""}${miniTimer}`);
 }
+const scoreVs = (d) => `<div class="calcscore"><span>${av(d.a, d.aPid, d.aFace)}<i>${esc(d.a)}</i><b>${d.sa}</b></span><span><b>${d.sb}</b><i>${esc(d.b)}</i>${av(d.b, d.bPid, d.bFace)}</span></div>`;
 function gameTv(d) {
-  const sc = `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
+  const sc = scoreVs(d);
   if (d.step !== "play") return sc + `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>${gameExtra(d)}` + (d.kind === "bat" && d.gx?.shipsA ? `<div class="batrow"><div>${batGrid(d.gx.sa || [], d.gx.shipsB, false)}</div><div>${batGrid(d.gx.sb || [], d.gx.shipsA, false)}</div></div>` : "");
   if (NEWK.includes(d.kind)) return sc + gameUi(d, true);
   if (d.kind === "ref") return sc + (d.ph === "res" ? `<div class="author">${gameLast(d)}</div>` : `<div class="reflexTv ${d.ph === "go" ? "go" : "wait"}">${d.ph === "go" ? "TAPE !" : "Attends…"}</div>`);
@@ -906,21 +963,54 @@ function gameLast(d) { const l = d.last; if (!l) return ""; if (d.kind === "pend
 const miniT = (d) => (d.type === "game" && { pen: "⚽ Duel de penalty", ref: "⚡ Duel de réflexe", tap: "👆 Duel de tape-tape", rps: "✊ Pierre-feuille-ciseaux", hot: "🔥 Patate chaude", arm: "💪 Bras de fer", s5: "⏱️ Stop au chrono", simon: "🎨 Simon", odd: "🔍 Trouve l'intrus", ttt: "⭕ Morpion", bat: "🚢 Bataille navale", pendu: "🪢 Pendu" }[d.kind]) || (d.type === "calc" && { quiz: "❓ Duel de quiz", vf: "⚡ Duel vrai ou faux" }[d.kind]) || MINI_T[d.type];
 const MINI_T = { bac: "🔤 Petit bac", dicton: "📜 Le dicton à trous", vf: "⚡ Vrai ou faux express", chaise: "🪑 Chaise musicale du buzz", pred: "🔮 Le pari", fight: "🥊 Face à face", calc: "🧮 Duel de calcul" };
 const miniTimer = `<div class="mimetimer sm" id="mit"></div>`;
+/* épreuves de défi : nom, couleur, règle en une phrase, logo dessiné pour le jeu */
+const EPR = {
+  calc: ["Calcul", "#1F6FD6", "5 calculs, le plus rapide marque.", '<rect x="14" y="7" width="36" height="50" rx="7" fill="#F4F8FF"/><rect x="19" y="12" width="26" height="12" rx="3" fill="#17346F"/><path d="M39 15v6" stroke="#7CF0A0" stroke-width="3" stroke-linecap="round"/><g fill="#9FB6DF"><rect x="19" y="29" width="7" height="7" rx="2"/><rect x="28.500" y="29" width="7" height="7" rx="2"/><rect x="19" y="38" width="7" height="7" rx="2"/><rect x="28.500" y="38" width="7" height="7" rx="2"/><rect x="19" y="47" width="7" height="6" rx="2"/><rect x="28.500" y="47" width="7" height="6" rx="2"/></g><rect x="38" y="29" width="7" height="7" rx="2" fill="#F08A24"/><rect x="38" y="38" width="7" height="15" rx="2" fill="#DB412D"/>'],
+  quiz: ["Quiz", "#5A3416", "5 questions, le plus rapide à répondre juste marque.", '<path d="M32 5a19 19 0 0 0-11 34c2 2 3 4 3 7h16c0-3 1-5 3-7A19 19 0 0 0 32 5z" fill="#FFD04A"/><path d="M22 14a14 14 0 0 1 8-5" stroke="#fff" stroke-width="3.500" stroke-linecap="round" fill="none"/><path d="M26.500 20a5.500 5.500 0 1 1 8.500 4.600c-2 1.300-3 2.200-3 4.400" stroke="#0A1630" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="32" cy="35" r="2.600" fill="#0A1630"/><rect x="24" y="48" width="16" height="4" rx="2" fill="#DCE6F8"/><rect x="26" y="54" width="12" height="4" rx="2" fill="#9FB6DF"/>'],
+  vf: ["Vrai ou faux", "#0D5C6B", "5 phrases, le plus rapide à répondre juste marque.", '<rect x="5" y="9" width="33" height="33" rx="9" fill="#2FB457"/><path d="M13 26l6 6 11-13" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="27" y="23" width="33" height="33" rx="9" fill="#E8412E" stroke="#0D5C6B" stroke-width="3"/><path d="M37 33l13 13M50 33L37 46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'],
+  pen: ["Penalty", "#237A35", "3 tirs chacun : trompe le gardien.", '<path d="M6 46V12h52v34" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M14 13v30M22 13v30M30 13v30M38 13v30M46 13v30M54 13v30M8 20h48M8 28h48M8 36h48" stroke="#fff" stroke-width="1" opacity=".5"/><circle cx="32" cy="43" r="15" fill="#fff"/><path d="M32 35l7.500 5.500-2.900 8.800h-9.200l-2.900-8.800z" fill="#17213A"/><path d="M32 35v-7M39.500 40.500l6.500-2M36.600 49.300l4 5.500M27.400 49.300l-4 5.500M24.500 40.500l-6.500-2" stroke="#17213A" stroke-width="2"/>'],
+  ref: ["Réflexe", "#B8860B", "Tape dès que ça passe au vert.", '<path d="M36 4L12 36h15l-5 24 28-35H33z" fill="#fff"/><path d="M36 4L12 36h15l1.500-7H21z" fill="#FFE27A"/>'],
+  tap: ["Tape-tape", "#C2571B", "Tape le plus de fois possible en 10 secondes.", '<circle cx="27" cy="22" r="17" fill="none" stroke="#fff" stroke-width="2.500" opacity=".55"/><circle cx="27" cy="22" r="10.500" fill="none" stroke="#fff" stroke-width="3"/><path d="M23 22a4 4 0 0 1 8 0v13l14 3c4 1 6 4 5.500 8L49 59H28L16 44c-2-3 1.500-6 4.500-4l2.500 2z" fill="#FFD9B0"/><path d="M28 59h21l.6-5H25z" fill="#1F6FD6"/>'],
+  rps: ["Pierre feuille ciseaux", "#0D8C82", "Premier à 2 manches.", '<path d="M7 24c0-9 7-15 15-14 8 0 13 6 12 13s-6 12-14 12S7 31 7 24z" fill="#8A97B2"/><path d="M12 20c2-4 5-6 9-6" stroke="#C9D2E4" stroke-width="3" stroke-linecap="round" fill="none"/><path d="M37 7h15l6 6v19H37z" fill="#fff"/><path d="M52 7v6h6z" fill="#BFD0EE"/><path d="M41 18h12M41 24h12" stroke="#9FB6DF" stroke-width="2.500" stroke-linecap="round"/><path d="M22 38l18 14M42 38L24 52" stroke="#E6EEFB" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="54" r="5" fill="none" stroke="#DB412D" stroke-width="4"/><circle cx="44" cy="54" r="5" fill="none" stroke="#DB412D" stroke-width="4"/>'],
+  hot: ["Patate chaude", "#8E1F14", "Renvoie la bombe avant qu'elle explose.", '<circle cx="28" cy="38" r="20" fill="#1A2134"/><path d="M16 34a13 13 0 0 1 9-9" stroke="#7E8CAB" stroke-width="4" stroke-linecap="round" fill="none"/><rect x="33" y="14" width="11" height="9" rx="2" transform="rotate(38 38 18)" fill="#46526F"/><path d="M43 17c3-6 6-7 10-5" stroke="#E9D3A0" stroke-width="3.500" stroke-linecap="round" fill="none"/><path d="M54 3l2 6 6-1-4 5 4 5-6-1-3 5-1-6-6-2 5-3z" fill="#FFC42E"/><circle cx="54" cy="12" r="2.600" fill="#fff"/>'],
+  arm: ["Bras de fer", "#A3322A", "Appuie comme un fou pour pousser la barre.", '<path d="M4 50h56v8H4z" fill="#6B3A1C"/><path d="M4 50h56v3H4z" fill="#9A5A30"/><path d="M8 50l9-23 12-7 7 8-8 9-2 13z" fill="#F3C39A"/><path d="M56 50l-9-23-11-8-8 8 9 10 3 13z" fill="#B87848"/><path d="M26 21l9-6 8 6-1 9-9 3-7-4z" fill="#F3C39A"/><path d="M31 17l5 7M36 15l5 7" stroke="#C98F62" stroke-width="2" stroke-linecap="round"/><path d="M8 50l4-11 13 4-1 7zM56 50l-4-11-13 4 1 7z" fill="#1F6FD6"/>'],
+  s5: ["Stop au chrono", "#24407F", "Arrête le chrono invisible au bon moment.", '<rect x="27" y="3" width="10" height="7" rx="2" fill="#F5BE3C"/><path d="M47 13l5 5" stroke="#F5BE3C" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="36" r="23" fill="#F5BE3C"/><circle cx="32" cy="36" r="18" fill="#fff"/><path d="M32 36V18a18 18 0 0 1 17 12z" fill="#DB412D"/><path d="M32 21v3M47 36h-3M32 51v-3M17 36h3" stroke="#0A1630" stroke-width="2.500" stroke-linecap="round"/><path d="M32 36l9-7" stroke="#0A1630" stroke-width="3.500" stroke-linecap="round"/><circle cx="32" cy="36" r="3" fill="#0A1630"/>'],
+  simon: ["Simon", "#16213F", "Refais la suite de couleurs.", '<path d="M30 6A26 26 0 0 0 6 30h13a13 13 0 0 1 11-11z" fill="#3FBF55"/><path d="M34 6a26 26 0 0 1 24 24H45a13 13 0 0 0-11-11z" fill="#EF4A36"/><path d="M6 34a26 26 0 0 0 24 24V45a13 13 0 0 1-11-11z" fill="#FFC42E"/><path d="M58 34a26 26 0 0 1-24 24V45a13 13 0 0 0 11-11z" fill="#3F8CF0"/><circle cx="32" cy="32" r="8" fill="#fff"/>'],
+  odd: ["L'intrus", "#1B6E8C", "Trouve le seul qui est différent.", '<g fill="#fff"><circle cx="13" cy="14" r="6"/><circle cx="30" cy="14" r="6"/><circle cx="13" cy="31" r="6"/><circle cx="13" cy="48" r="6"/><circle cx="47" cy="14" r="6"/></g><circle cx="35" cy="35" r="14" fill="#CFE6FF" stroke="#F5BE3C" stroke-width="4.500"/><path d="M46 46l12 12" stroke="#F5BE3C" stroke-width="7" stroke-linecap="round"/><path d="M35 26l2.700 5.900 6.300.7-4.700 4.300 1.300 6.300-5.600-3.200-5.600 3.200 1.300-6.300-4.700-4.300 6.300-.7z" fill="#DB412D"/>'],
+  ttt: ["Morpion", "#2B4FA8", "Aligne 3 symboles, premier à 2 parties.", '<path d="M23 7v50M41 7v50M7 23h50M7 41h50" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><path d="M9 9l9 9M18 9l-9 9M27.500 27.500l9 9M36.500 27.500l-9 9M46 46l9 9M55 46l-9 9" stroke="#FF7A5C" stroke-width="4.500" stroke-linecap="round"/><circle cx="50.500" cy="14" r="5" fill="none" stroke="#FFCF5C" stroke-width="4"/><circle cx="14" cy="50" r="5" fill="none" stroke="#FFCF5C" stroke-width="4"/>'],
+  bat: ["Bataille navale", "#0B4F86", "Coule les 3 bateaux adverses.", '<path d="M33 8v14" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M34 8l12 4-12 4z" fill="#DB412D"/><path d="M21 22h23v8H21z" fill="#DCE6F8"/><path d="M15 30h34v7H15z" fill="#B4C5E4"/><path d="M6 37h52l-7 14H14z" fill="#5F7299"/><path d="M6 37h52l-1.500 3H7.500z" fill="#8FA2C8"/><circle cx="22" cy="44" r="2" fill="#fff"/><circle cx="32" cy="44" r="2" fill="#fff"/><circle cx="42" cy="44" r="2" fill="#fff"/><path d="M2 53q5-5 10 0t10 0 10 0 10 0 10 0 10 0v8H2z" fill="#4FB4F0"/>'],
+  pendu: ["Pendu", "#7A4A12", "Devine le mot caché, lettre par lettre.", '<rect x="4" y="18" width="17" height="22" rx="4" fill="#fff"/><rect x="23.500" y="18" width="17" height="22" rx="4" fill="#FFCF5C"/><rect x="43" y="18" width="17" height="22" rx="4" fill="#fff"/><path d="M8.500 35l4-12 4 12M10 31.500h5" stroke="#0A1630" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M29.500 26a2.700 2.700 0 1 1 4 2.400c-1 .6-1.500 1.200-1.500 2.300" stroke="#0A1630" stroke-width="2.600" stroke-linecap="round" fill="none"/><circle cx="32" cy="34.500" r="1.700" fill="#0A1630"/><path d="M48 23h7l-7 12h7" stroke="#0A1630" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M5 47h15M24.500 47h15M44 47h15" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>'],
+  fight: ["Gage jugé", "#A85A10", "Un gage à deux, les autres votent.", '<path d="M8 10c8 3 15 3 23 0 1 12-3 22-11.500 25C11 32 7 22 8 10z" fill="#FFCF5C"/><path d="M13 19q2.500-2 5 0M22 19q2.500-2 5 0M14 25q5.500 5 11 0" stroke="#0A1630" stroke-width="2.400" stroke-linecap="round" fill="none"/><path d="M34 26c8 3 15 3 23 0 1 12-3 22-11.500 25C37 48 33 38 34 26z" fill="#fff"/><path d="M39 36q2.500-2 5 0M48 36q2.500-2 5 0M40 45q5.500-5 11 0" stroke="#0A1630" stroke-width="2.400" stroke-linecap="round" fill="none"/>'],
+};
+EPR.quiz[1] = "#0E3F8F";
+const eprKey = (d) => (d.type === "fight" ? "fight" : d.kind || "calc");
+const eprLogo = (k, c = "") => `<span class="elogo ${c}" style="--k:${EPR[k]?.[1] || "#1F6FD6"}"><svg viewBox="0 0 64 64" aria-hidden="true">${EPR[k]?.[3] || ""}</svg></span>`;
+function duelReady(d, s, me, boss) { // page de préparation d'un défi ou d'un duel, sur téléphone
+  const k = eprKey(d), pick = me || boss, t = d.chal ? d.a : d.turnName || s.turn?.name || "", mine = !boss && d.meIn && !me;
+  const rule = d.type === "fight" ? `« ${esc(d.text)} »` : EPR[k][2];
+  let h = `<div class="dfpage"><div class="dfvs"><div>${av(d.a, d.aPid, d.aFace)}<b>${esc(d.a)}</b></div><i>${d.chal ? "Défi" : "Duel"}</i><div>${av(d.b, d.bPid, d.bFace)}<b>${esc(d.b)}</b></div></div>`;
+  let sum = `<div class="dfsum">${eprLogo(k)}<div><b>${EPR[k][0]}${k === "calc" ? ` · ${{ facile: "facile", moyen: "moyen", dur: "dur" }[d.lvl] || ""}` : ""}</b><p>${rule}</p><p class="stake"><em>+2</em> au gagnant${d.chal || d.type !== "fight" ? " · <u>−2</u> au perdant" : ""}</p></div></div>`;
+  if (d.type === "game" && GAMEHOW[d.kind]) sum += `<details class="howsm"><summary>Les règles en détail</summary>${GAMEHOW[d.kind]}</details>`;
+  const T = me ? "Ton" : "Son";
+  if (pick) {
+    h += `<h3>${T} adversaire</h3><div class="dfopp">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${av(o.name, o.pid, o.face)}<b>${esc(o.name)}</b><small>${o.pts} pt${o.pts > 1 ? "s" : ""}</small></button>`).join("")}</div>`;
+    h += `<h3>${T} épreuve</h3>${sum}`;
+    if (k === "calc") h += `<div class="dflvl">${[["facile", "Facile"], ["moyen", "Moyen"], ["dur", "Dur"]].map(([q, n]) => `<button class="alt ${d.lvl === q ? "on" : ""}" data-mcl="${q}">${n}</button>`).join("")}</div>`;
+    if (d.chal) h += `<div class="dfgrid">${Object.keys(EPR).filter((q) => !d.kinds || d.kinds.includes(q)).map((q) => `<button class="${q === k ? "on" : ""}" style="--k:${EPR[q][1]}" data-mct="${q}"><svg viewBox="0 0 64 64" aria-hidden="true">${EPR[q][3]}</svg><b>${EPR[q][0]}</b></button>`).join("")}</div>`;
+  } else if (mine) h += `<h2>${d.chal ? `${esc(d.a)} te défie !` : `Tu joues contre ${esc(d.a)}`}</h2>`;
+  if (!pick) h += sum;
+  return h + (pick ? `<button class="hot" id="migo">${d.chal ? "Lancer le défi" : "C'est parti"}</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
+}
 function miniPhone(d, s, boss) {
   const me = !boss && (d.chal ? d.myChal : s.myTurn), t = d.chal ? d.a : d.turnName || s.turn?.name || "";
+  if (d.step === "ready" && (d.chal || d.auto)) return duelReady(d, s, me, boss);
   let h = `<div class="card"><h2>${miniT(d)}</h2>`;
   if (d.step === "ready") {
     const how = { game: GAMEHOW[d.kind], bac: "🔤 PETIT BAC. ① Une lettre et une catégorie s'affichent. ② Écris vite un mot de cette catégorie qui commence par la lettre. ③ Le plus rapide gagne +2 pts, le deuxième +1. Pas deux fois le même mot !", dicton: "📜 LE DICTON À TROUS. ① Un dicton s'affiche avec 1 à 3 mots cachés (des traits _____). ② Écris sur ton téléphone le ou les mots manquants, dans l'ordre, séparés par un espace. ③ Tu peux réessayer si tu te trompes. Le plus rapide gagne +2 pts, les autres bonnes réponses +1.", vf: "Une phrase, tout le monde répond VRAI ou FAUX en 10 s. Le plus rapide des bons gagne +2, les autres bons +1.", chaise: "La musique joue, puis s'arrête d'un coup : le premier à buzzer gagne +1. Buzzer trop tôt = −1 !", pred: "Tout le monde parie : le joueur va-t-il trouver ? Bon pari +1, et lui gagne +2 s'il trouve.", fight: `${esc(d.a)} contre ${esc(d.b)} : « ${esc(d.text)} » Le gagnant marque +2${d.chal ? ", le perdant perd 2" : ""}.`, calc: { quiz: "5 questions à choix : le plus rapide à donner la bonne réponse marque le point (un seul essai). À la fin, le meilleur gagne +2 et le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque le point (un seul essai). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide à donner le bon résultat marque le point (un seul essai par calcul). À la fin, le meilleur gagne +2 et le perdant perd 2 points !" }[d.type];
     h += `<p class="sub">${d.chal ? "⚔️ DÉFI de " + esc(d.a) + " ! " : ""}${how}</p>`;
-    if (d.chal || d.auto) {
-      const pills = (arr, key, cur) => `<div class="pills">${arr.map(([k, v]) => `<button class="alt ${cur === k ? "on" : ""}" data-${key}="${k}">${v}</button>`).join("")}</div>`;
-      const opp = `<div class="oppick"><p class="sub">🎯 ${d.chal ? "1 · Qui tu défies" : "Choisis ton adversaire"} ?</p><div class="pills">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${o.cur ? "✅ " : ""}${esc(o.name)} · ${o.pts} pt${o.pts > 1 ? "s" : ""}</button>`).join("")}</div></div>`;
-      if (me || boss) h += opp + (d.chal ? `<p class="sub">🎮 2 · Quelle épreuve ?</p>` + pills([["calc", "🧮 Calcul"], ["quiz", "❓ Quiz"], ["vf", "⚡ Vrai/Faux"], ["pen", "⚽ Penalty"], ["ref", "⚡ Réflexe"], ["tap", "👆 Tape-tape"], ["rps", "✊ Pierre-feuille-ciseaux"], ["hot", "🔥 Patate chaude"], ["arm", "💪 Bras de fer"], ["s5", "⏱️ Stop au chrono"], ["simon", "🎨 Simon"], ["odd", "🔍 Intrus"], ["ttt", "⭕ Morpion"], ["bat", "🚢 Bataille navale"], ["pendu", "🪢 Pendu"], ["fight", "🥊 Gage jugé"]].filter(([k]) => !d.kinds || d.kinds.includes(k)), "mct", d.type === "fight" ? "fight" : d.kind || "calc") : "") + (d.type === "calc" && (d.kind || "calc") === "calc" ? `<p class="sub">🎚️ Niveau</p>` + pills([["facile", "😊 Facile"], ["moyen", "🙂 Moyen"], ["dur", "🔥 Dur"]], "mcl", d.lvl) : "");
-      h += `<p class="sub">${d.type === "calc" ? {calc:"🧮",quiz:"❓",vf:"⚡"}[d.kind||"calc"] : d.type === "game" ? {pen:"⚽",ref:"⚡",tap:"👆",rps:"✊",hot:"🔥",arm:"💪",s5:"⏱️",simon:"🎨",odd:"🔍",ttt:"⭕",bat:"🚢",pendu:"🪢"}[d.kind] : "🥊"} ${esc(d.a)} contre ${esc(d.b)}</p>`;
-    }
     return h + (me || boss ? `<button class="hot" id="migo">▶ C'est parti</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
   }
-  if (d.type === "game" && d.step === "play" && GAMEHOW[d.kind]) h += `<p class="howsm">📖 ${GAMEHOW[d.kind]}</p>`; // rappel des règles pour tous (joueurs, public, animateur)
+  if (d.type === "game" && d.step === "play" && GAMEHOW[d.kind]) h += `<details class="howsm"><summary>Rappel des règles</summary>${GAMEHOW[d.kind]}</details>`; // rappel des règles pour tous (joueurs, public, animateur)
   if (d.type === "bac") {
     if (d.step === "play") h += `<div class="bacletter">${esc(d.letter)}</div><div class="quote dictq">${esc(d.cat)}</div>${miniTimer}<p class="sub">${d.answered}/${d.total} ont répondu</p>${(d.says || []).map((r) => `<p class="sub">${r.ok ? "✅" : "❌"} ${esc(r.name)} : <b>${esc(r.a)}</b></p>`).join("")}` + (boss ? "" : d.meOk ? `<div class="author">✅ « ${esc(d.meW)} » : attends la fin…</div>` : `${d.meBad ? `<p class="sub">❌ ${d.meBad === "lettre" ? "Ça doit commencer par " + esc(d.letter) + " !" : d.meBad === "court" ? "Mot trop court" : d.meBad === "invalide" ? "Que des lettres, pas de chiffres !" : "Quelqu'un a déjà dit ce mot !"}</p>` : ""}<div class="inrow"><input id="bcin" maxlength="40" placeholder="${esc(d.cat)} en ${esc(d.letter)}…" autocomplete="off" autocapitalize="none"></div><button class="hot" id="bcgo">✅ Valider</button>`);
     else h += `<div class="bacletter">${esc(d.letter)}</div><div class="quote dictq">${esc(d.cat)}</div>${(d.res || []).map((r) => `<p class="sub">${r.rej ? "❌" : "✅"} ${esc(r.name)} : <b>${esc(r.w)}</b> · ${(r.ms / 1000).toFixed(1)} s · ${r.rej ? "refusé" : "+" + r.pts}${(boss || Q.get("ov")) && r.pts ? ` <button class="alt" data-brej="${esc(r.pid)}">❌ Refuser</button>` : ""}</p>`).join("") || `<p class="sub">Personne n'a trouvé 😅</p>`}`;
@@ -932,10 +1022,10 @@ function miniPhone(d, s, boss) {
     return h + `</div>`;
   }
   if (d.type === "vf") {
-    if (d.step === "play") h += `<div class="quote">${esc(d.text)}</div>${miniTimer}` + (boss || d.meA != null ? `<p class="sub">${d.answered}/${d.total} ont répondu${d.meA != null ? " · ta réponse : " + (d.meA ? "VRAI" : "FAUX") : ""}</p>` : `<div class="row"><button class="hot" data-mv="1">✅ VRAI</button><button class="hot" data-mv="0">❌ FAUX</button></div>`);
+    if (d.step === "play") h += `<div class="quote">${esc(d.text)}</div>${miniTimer}` + (boss || d.meA != null ? `<p class="sub">${d.answered}/${d.total} ont répondu${d.meA != null ? " · ta réponse : " + (d.meA ? "VRAI" : "FAUX") : ""}</p>` : `<div class="row"><button class="hot" data-mv="1">VRAI</button><button class="hot" data-mv="0">FAUX</button></div>`);
     else h += `<div class="quote">${esc(d.text)}</div><div class="author">${d.truth ? "✅ VRAI" : "❌ FAUX"}</div>${(d.res || []).map((r) => `<p class="sub">${r.pts ? "✅" : "❌"} ${esc(r.name)} · a répondu ${r.a ? "VRAI" : "FAUX"}${r.pts ? " · +" + r.pts : ""}</p>`).join("") || `<p class="sub">Personne n'a répondu</p>`}`;
   } else if (d.type === "game") {
-    h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
+    h += scoreVs(d);
     if (d.step === "play") {
       if (d.kind === "ref") {
         h += `<p class="sub">Manche ${Math.min(d.rd + (d.ph === "res" ? 0 : 1), 5)}</p>`;
@@ -960,7 +1050,7 @@ function miniPhone(d, s, boss) {
       }
     } else h += `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>${d.win && d.win !== "tie" ? `<p class="sub">${esc(d.win)} +2 · ${esc(d.lose)} −2</p>` : ""}${gameExtra(d)}<p class="sub">La partie reprend dans un instant…</p>`;
   } else if (d.type === "calc") {
-    h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>`;
+    h += scoreVs(d);
     if (d.step === "play") {
       h += `<p class="sub">${d.o ? "Question" : "Calcul"} ${d.cur + 1} / ${d.n}</p><div class="calcq${d.o ? " txt" : ""}">${esc(d.q)}</div>${miniTimer}`;
       if (d.prev) h += `<p class="sub">Avant : ${d.o || d.kind && d.kind !== "calc" ? "" : esc(d.prev.t) + " = "}${esc(String(d.prev.v))} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>`;
@@ -1004,10 +1094,10 @@ document.addEventListener("click", (e) => {
 function quizPhone(d) {
   const jokers = () => `<div class="row">${d.hint ? "" : `<button class="alt" data-jk="hint" ${d.jk > 0 ? "" : "disabled"}>🔤 Indice<small>montre quelques lettres de la réponse</small></button>`}${d.mode !== "qcm" || (d.removed || []).length || d.choices.length < 3 ? "" : `<button class="alt" data-jk="fifty" ${d.jk > 0 ? "" : "disabled"}>✂️ 50/50<small>retire 2 mauvaises réponses</small></button>`}</div><p class="sub">🃏 Jokers : il t'en reste ${d.jk ?? 0} sur 2 pour toute la partie · chacun te coûte 5 secondes</p>`;
   if (d.step === "ready") return `<div class="card"><h2>${quizTitle(d, d.turnName)}</h2>${d.myTurn ? `<p class="sub">C'est toi qui lances ! ${d.x2 ? "Bonne réponse = points ×2, mauvaise = −2 ! 10 s." : d.steal ? "Bonne réponse = tu voles 3 points ! 10 s." : d.solo ? "La question est pour toi seul(e) : 10 s pour répondre." : "Quand tout le monde est prêt, appuie."}</p><button class="hot" id="qgo">✅ Prêt, lance la question !</button>` : `<p class="sub">${d.solo ? `${esc(d.turnName || "")} répond seul(e) à cette question : tu regardes !` : `Prépare-toi à buzzer… ${esc(d.turnName || "")} va lancer la question.`}</p>`}</div>`;
-  let h = `<div class="card"><h2>${d.x2 ? "✖️2 Quitte ou double" : d.steal ? "🎯 Vol de points" : d.solo ? "❓ Quiz solo" : "❓ Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</h2><p class="sub">${esc(d.q)}</p>`;
-  const qt = `<div class="mimetimer sm" id="qt"></div>`;
+  let h = `<div class="card qz"><div class="qp"><p>${d.x2 ? "Quitte ou double" : d.steal ? "Vol de points" : d.solo ? "Quiz solo" : "Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</p><h2>${esc(d.q)}</h2></div>`;
+  const qt = rond("qt");
   if (d.step === "buzz") {
-    h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">⚠️ Tu n'auras que 10 s pour répondre. Faux ou trop lent : −1 pt et tu passes la prochaine question.</p>`;
+    h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">10 secondes pour répondre. Faux ou trop lent : −1 point et tu passes la prochaine question.</p>`;
     if (d.tried?.length) h += `<p class="sub">❌ Déjà essayé : ${d.tried.map(esc).join(", ")}</p>`;
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
   } else if (d.step === "answer" && d.meWho) {
@@ -1016,7 +1106,7 @@ function quizPhone(d) {
     if (!d.mode) h += `<p class="sub">Comment tu réponds ?</p><button data-md="qcm">🔘 Choix multiple · +2 pts</button><button data-md="type">⌨️ J'écris la réponse · +4 pts</button>` + jokers();
     else if (d.mode === "type") h += `<div class="inrow"><input id="dtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button class="alt clr" id="dclr" type="button" aria-label="Effacer">✖</button></div><button id="dgo">Valider · +4 pts</button>` + jokers();
     else h += d.choices.map((c, i) => ((d.removed || []).includes(i) ? "" : `<button data-a="${i}">${esc(c)}</button>`)).join("") + jokers();
-  } else if (d.step === "answer") h += `<h2>${esc(d.who)} répond…</h2>${qt}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
+  } else if (d.step === "answer") h += `<div class="ct">${av(d.who, d.wp, d.wf, "xl")}<h2>${esc(d.who)} répond</h2></div>${qt}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
   else h += `<h2>${d.win ? "🏆 " + esc(d.win) + " a trouvé !" : "Personne n'a trouvé"}</h2><p class="sub">Réponse : ${esc(d.good)}</p>`;
   return h + `</div>`;
 }
@@ -1139,7 +1229,9 @@ const CATS = { "": "🎲 Au hasard", musique: "🎵 Musique", monde: "🌍 Monde
 const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { return []; } };
 
 /* ---------- Animateur (a) et personne fêtée (x) ---------- */
+const ATABS = [["jeu", "Jeu", "🎡"], ["joueurs", "Joueurs", "👥"], ["musique", "Musique", "🎵"], ["reglages", "Réglages", "⚙️"]];
 function remote(code, role, key) {
+  let atab = "jeu", face2 = false;
   let photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
@@ -1156,9 +1248,9 @@ function remote(code, role, key) {
     const bossAct = () => {
       const done = (d) => d?.step === "done";
       if (s.hold > 0 && s.stage !== "spinning") return null; // la roue freine encore
-      if (s.stage === "lobby") return ["▶ Commencer le jeu", "start"];
-      if (s.rulesOpen && s.stage === "idle") return ["✅ Règles expliquées, on commence", "rulesclose"];
-      return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["🎡 Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
+      if (s.stage === "lobby") return ["Commencer le jeu", "start"];
+      if (s.rulesOpen && s.stage === "idle") return ["Commencer la partie", "rulesclose"];
+      return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
         : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
         : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : s.quiz.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : s.mime.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mini" ? (done(s.mini) ? ["Suite ▶", "next"] : s.mini.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"])
         : s.stage === "grimace" ? ["Suite ▶", "next"]
@@ -1167,7 +1259,7 @@ function remote(code, role, key) {
     window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
       const ov = document.getElementById("playov"); if (!ov) return;
       const A = bossAct();
-      const b = ov.querySelector("#pact"); b.hidden = !A; if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
+      const b = ov.querySelector("#pact"), mine = s.stage === "idle" && !s.rulesOpen && s.turn && s.turn.name === `${store.get("btr-first") || ""} ${store.get("btr-last") || ""}`.trim(); b.hidden = !A || mine; b.classList.toggle("soft", A?.[1] === "cancel"); /* à son tour, le bouton est déjà dans son écran joueur */ if (A) { b.textContent = A[0]; b.dataset.t = A[1]; }
       const want = !s.tvLive && store.get("btr-in-" + code) && s.stage !== "lobby" ? `/?p=${code}&ov=1` : `/?r=${code}&embed=1&ov=1`; // sans télé : la roue en haut, ses boutons en bas, comme les autres joueurs
       const tb = ov.querySelector("#ptimer"); tb.hidden = s.stage !== "vote" || s.hold > 0; tb.textContent = s.gt ? "⏹ ⏱" : "⏱";
       const pf = ov.querySelector("#pplay"); if (pf.getAttribute("src") !== want) pf.src = want;
@@ -1200,8 +1292,8 @@ const soundCard1 = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et son
 const spkCard = () => `<div class="card"><h2>🔊 Son sur un autre appareil</h2>${s.spkLive ? `<p class="sub">✅ Haut-parleur connecté : le son sort de lui, l'écran est muet.</p><button class="alt" id="spkoff">↩ Remettre le son sur l'écran</button>` : `<p class="sub">Ouvre ce lien sur l'appareil branché à l'enceinte, puis touche « Activer le son ». L'écran se met en muet tout seul.</p><div class="row"><button class="alt" id="spkcopy">📋 Copier le lien</button><button class="alt" id="spkshare">📤 Envoyer</button></div>`}</div>`;
 const soundCard = () => soundCard1() + spkCard();
 const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des questions</h2><p class="sub">${s.memN ? `${s.memN} questions, gages, mimes et défis déjà posés : ils ne reviendront pas aux prochaines parties (même demain).` : "Rien de mémorisé pour l'instant."} Quand tout a été posé, la liste repart toute seule.</p><button class="alt" id="memreset">🗑 Tout remettre à zéro</button></div>`;
-    const modeCard = () => `<div class="card"><h2>📺 Écran ou pas ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">📺 Avec écran<br><small>télé / projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">📱 Sans écran<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
-    const pairCard = () => `<div class="card"><h2>📺 Connecter l'écran</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
+    const modeCard = () => `<div class="card"><h2>Avec ou sans télé ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">Avec télé<br><small>ou projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">Sans télé<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
+    const pairCard = () => `<div class="card"><h2>Connecter la télé</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
     const djView = () => `<div class="card"><h2>🎵 Musique</h2>${s.dj ? `<p class="sub">En cours : ${esc(s.dj.title || s.dj.q || "silence")}</p><button id="djoff">Revenir à l'ambiance</button>` : ""}${apple(s.dj?.title ? `${s.dj.title} ${s.dj.artist}` : s.dj?.q || search)}
       <div class="pills">${Object.entries(STYLES).map(([k, v]) => `<button class="alt ${s.style === k && !s.dj ? "on" : ""}" data-s="${k}">${v}</button>`).join("")}</div>
       <p class="sub">Effets rapides</p><div class="pills">${Object.entries(QUICK).map(([k, v]) => `<button class="alt" data-q="${esc(v)}">${k}</button>`).join("")}</div>
@@ -1210,10 +1302,12 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
       <button class="alt" id="voice">🗣 Présentateur : ${s.voice ? "activé" : "coupé"}</button>${(() => { const l = s.spkLive || !window.__phoneSound?.() ? (s.vl || []) : window.__frNames(); return l.length ? `<p class="sub">🗣 Voix du présentateur</p><select id="vsel"><option value="">Auto (la plus nette)</option>${l.map((n) => `<option value="${esc(n)}" ${s.vn === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="alt" id="vtest">▶ Écouter cette voix</button>` : `<p class="sub">🗣 La liste des voix apparaît quand l'écran TV est ouvert.</p>`; })()}<div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
     let b = "";
-    if (s.stage === "end") b = info(s.winner ? `🏆 ${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
-    else if (s.stage === "lobby") b = (boss && s.bankOnly ? contentCard() : "") + (boss
-      ? info(`${s.count} invité(s) · ${s.total} dans la roue`) + `<div class="card"><h2>👥 Fais scanner pour jouer</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR (ou va sur le site et tape le code). Les joueurs apparaissent ci-dessus au fur et à mesure.</p><button class="alt" id="shareg">📤 Envoyer le lien aux joueurs</button>${verHtml()}<button class="alt" id="seeg">🔗 Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">👀 Ouvrir la page invité</button><button class="alt" id="copyg">📋 Copier</button></div></div></div><div class="card"><h2>🧪 Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>` + (GROUP(s) ? (s.teams ? `<button class="alt" id="shuffle">🎲 Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "") : s.xOn ? `<p class="sub">📱 Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`) + (s.pin ? `<p class="sub">📺 Pour afficher l'écran ailleurs : « Afficher une partie ici », code <b>${code}</b> · code écran <b>${s.pin}</b></p>` : "") + `<button id="start" ${s.total || (s.bankOnly && s.count >= 2) ? "" : "disabled"}>Commencer le jeu</button>`
-      : info("Prépare-toi…", "L'animateur va lancer le jeu."));
+    const lobbyQr = `<div class="card"><h2>${s.count} ${GROUP(s) ? "joueur" : "invité"}${s.count > 1 ? "s" : ""} inscrit${s.count > 1 ? "s" : ""}${GROUP(s) ? "" : ` · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</h2>${(s.players || []).length ? `<div class="afaces">${s.players.slice(0, 24).map((q) => `<div>${av(q.name, q.id, q.face)}<span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : ""}<div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR, ou tape le code sur le site.</p><button class="alt" id="shareg">Envoyer le lien aux joueurs</button><button class="alt" id="seeg">Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">Ouvrir la page invité</button><button class="alt" id="copyg">Copier</button></div></div></div>`;
+    const lobbyX = GROUP(s) ? "" : s.xOn ? `<p class="sub">Téléphone de ${esc(s.name)} connecté</p>` : `<div class="card"><h2>Télécommande de ${esc(s.name)}</h2><p class="sub">${esc(s.name)} scanne ici pour STOP et buzzer</p><div class="qr mid">${qr(xLink())}</div></div>`;
+    const lobbyBots = `<div class="card"><h2>Mode test</h2><p class="sub">Pour essayer seul : de faux joueurs qui votent, buzzent et répondent tout seuls.</p><div class="row"><button class="alt" id="bots">+3 faux joueurs</button><button class="alt" id="unbots">Les retirer</button></div></div>`;
+    const lobbyTeams = s.teams ? `<button class="alt" id="shuffle">Équilibrer les équipes au hasard</button><p class="sub">${s.board.map((t) => `${t.ico} ${t.n}`).join(" · ")}</p>` : "";
+    if (s.stage === "end") b = info(s.winners?.length > 1 ? `Égalité : ${s.winners.slice(0, 4).map((q) => esc(q.name)).join(", ")}${s.winners.length > 4 ? "…" : ""}` : s.winner ? `${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
+    else if (s.stage === "lobby") b = boss ? "" : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
       : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? adminDuelCard() : "") + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
@@ -1273,20 +1367,45 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     else if (boss && dj) b = djView();
     else if (boss && s.dj?.q) b += apple(s.dj.q); // gage en musique : accès direct à la version longue
     const typing = document.activeElement?.id === "search", typingSong = document.activeElement?.id === "song";
-    const menu = boss && !photos && !catView && !dj && !choosing && !bank && ["lobby", "idle", "end"].includes(s.stage)
-      ? `<div class="card"><h2>⚙️ La partie</h2><label class="file">📷 ${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="share">📤 Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="opencat">📚 Liste des gages et quiz (admin)</button><button class="alt" id="qrprint">🖨️ Imprimer les QR invités</button>${s.stage === "lobby" ? "" : `<button class="alt" id="replay">🔁 Rejouer avec les mêmes</button>`}<button class="alt" id="quit">🏠 Quitter (partie enregistrée)</button><button class="alt" id="del">🗑️ Effacer définitivement</button></div>` : "";
-    app.innerHTML = `<div class="phone"><h2>${boss ? "🎤 Animateur" : "⭐ " + esc(s.name)}</h2>${GROUP(s) ? `${gauge(s)}<p class="sub">Objectif ${s.target} points</p>` : scoreCard(s)}${b}${boss ? `<button class="alt" id="sndbtn">🎚 Réglages du son</button>` : ""}${boss && s.content?.draw ? `<button class="alt" id="drawbtn">✏️ Réglages du dessin</button>` : ""}${boss ? `<button class="alt" id="updbtn">🔄 Mettre à jour l'appli</button>` : ""}${boss && s.stage !== "end" ? `<button class="alt" id="bgbtn">🎨 Arrière-plan de la télé</button>` : ""}${boss && s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "✖ Fermer le classement" : "🏆 Classement en grand écran"}</button>` : ""}${boss && s.noscreen && s.stage === "lobby" ? `<div class="card"><p class="sub">💡 <b>Astuce</b> : sans télé, ton téléphone fait la télé. En portrait : la roue en haut, ton jeu en bas. Tourne-le en <b>paysage</b> : la roue à gauche, ton jeu à droite.</p></div>` : ""}${boss && s.stage === "lobby" && !photos && !catView && !dj && !choosing && !bank ? modeCard() + soundCard() + memCard() + (s.noscreen ? "" : pairCard()) : ""}${boss && s.bankOnly && s.stage === "idle" && !photos && !catView && !dj && !choosing && !bank ? contentCard() : ""}${menu}${boss ? `<div class="row player"><button class="alt" id="music">${s.music ? "⏸ Pause" : "▶ Musique"}</button><button class="alt" id="skip">⏭ Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">🎵 Choisir</button></div>` : ""}</div>`;
-    if (boss && s.rulesOpen && s.stage !== "lobby" && s.stage !== "end") { // règles à l'écran : explique-les, puis lance la partie
-      app.querySelectorAll("#spin").forEach((el) => el.remove());
-      app.querySelector(".phone")?.insertAdjacentHTML("afterbegin", `<div class="card"><h2>📜 ${s.noscreen ? "Règles à expliquer" : "Règles affichées sur la télé"}</h2><p class="sub">${s.noscreen ? "Pas de télé : lis-les à voix haute depuis ton téléphone." : "Explique-les à tout le monde."} La roue reste bloquée jusqu'à ton signal.</p>${s.noscreen ? `<button class="alt" id="rulesshow">📜 Voir les règles</button>` : ""}<button class="hot" id="rulesok">✅ Règles expliquées, on commence</button></div>`);
-      app.querySelector("#rulesshow")?.addEventListener("click", () => { showRules(s); const ov = document.querySelector(".rules"), r = ov?.querySelector(".rbox"); if (r) { ov.classList.add("ph"); r.insertAdjacentHTML("beforeend", `<button class="hot" id="rulesclosephone">✅ Règles expliquées, on commence</button><button class="alt" id="rulesclosehide">Fermer (je lance plus tard)</button>`); r.querySelector("#rulesclosephone").onclick = () => { send({ t: "rulesclose" }); ov.remove(); }; r.querySelector("#rulesclosehide").onclick = () => ov.remove(); } });
-      if (s.noscreen && window.__rulesAuto !== s.rulesN) { window.__rulesAuto = s.rulesN; setTimeout(() => app.querySelector("#rulesshow")?.click(), 400); }
-      app.querySelector("#rulesok").onclick = () => send({ t: "rulesclose" });
+    decor(s);
+    if (!s.rulesOpen) document.querySelector(".rules.ph")?.remove(); // règles fermées depuis un autre appareil
+    const sub = photos || catView || dj || choosing || bank, idleG = s.stage === "idle" && !sub && !s.pause;
+    const A0 = boss && !sub ? bossAct() : null, tn = s.turn || (GROUP(s) ? null : { name: s.name });
+    const now = boss && !sub && !["lobby", "end"].includes(s.stage) && !s.pause ? `<div class="card now">${tn ? `<div class="nowt">${av(tn.name, tn.pid, tn.face)}<p>Au tour de<b>${esc(tn.name)}</b></p>${s.stage === "quiz" && s.quiz.step === "answer" ? rond("qt") : ""}</div>` : ""}${s.rulesOpen ? `<p class="sub">Explique les règles à tout le monde${s.noscreen ? "" : " (elles sont sur la télé)"}, puis commence.</p>${s.noscreen ? `<button class="alt" id="rulesshow">Voir les règles</button>` : ""}` : ""}${A0 && A0[1] !== "back" && A0[1] !== "cancel" ? `<button class="big ${A0[1] === "stop" ? "hot" : ""}" data-act="${A0[1]}">${A0[0]}</button>` : ""}</div>` : "";
+    const shots = `<button class="alt" id="openalb">Photos · ${s.album.length}</button>`; // toujours accessibles, même pendant une épreuve
+    const extra = `<div class="row">${shots}${s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "Fermer le classement" : "Classement"}</button>` : ""}</div>`;
+    const pauseCard = s.mode === "anniv" && s.stage === "idle" && !s.pause ? `<div class="card"><h2>Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>` : "";
+    const quick = boss && idleG ? `<div class="agrid"><button class="k0" id="face2">Face à face</button><button class="k1" id="chal">Défi buzzer</button>${GROUP(s) ? `<button class="k2" id="mimego">Mime</button>` : ""}<button class="k4" id="bank">Gages</button>${s.bankOnly ? `<button class="k3" id="rankbtn">${s.rankAll ? "Fermer" : "Classement"}</button>` : ""}<button class="k5" id="openalb">Photos · ${s.album.length}</button></div>${face2 ? adminDuelCard() : ""}${GROUP(s) ? "" : `<p class="sub">${s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>`}${pauseCard}` : "";
+    const T = (id, h) => `<section class="atab" data-at="${id}" ${atab === id ? "" : "hidden"}>${h}</section>`, lob = s.stage === "lobby";
+    if (!boss) { // téléphone de la personne fêtée
+      const pic = s.photo ? `<span class="av xl"><img src="/api/photo?r=${code}&v=${s.photo}" alt=""></span>` : av(s.name, 0, 0, "xl");
+      patch(app, sobre(`<div class="phone play fetee"><div class="who">${pic.replace(" xl", "")}<b>${esc(s.name)}</b><em>${s.score} / ${s.target}</em></div>${scoreCard(s)}${["idle", "lobby", "end"].includes(s.stage) && !s.pause ? `<div class="ct">${pic}<h2>${s.stage === "idle" ? "À toi de jouer" : s.stage === "end" ? (s.score >= s.target ? "Victoire !" : "Partie terminée") : "Prépare-toi…"}</h2>${s.stage === "lobby" ? `<p class="sub">L'animateur va lancer le jeu.</p>` : ""}</div>${s.stage === "lobby" ? "" : b.replace("🎡 ", "").replace("⚡ ", "")}` : b}</div>`));
+      enter(app.firstElementChild, `${s.stage}|${s.hold > 0}`);
+    }
+    else {
+      const jeu = sub ? b : lob ? modeCard() + (s.noscreen || s.tvLive ? "" : pairCard()) + lobbyQr + lobbyX + extra : now + (GROUP(s) ? `<div class="astrip">${(s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).slice(0, 12).map((q) => `<div class="${s.turn?.pid === q.id ? "on" : ""}">${av(q.name, q.id, q.face)}<b>${q.pts ?? 0}</b><span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : scoreCard(s)) + (s.stage === "idle" && !s.pause ? quick : `<div class="abody">${b}</div>${extra}`);
+      patch(app, `<div class="phone anim ${sub ? "" : "main"}"><div class="ahd"><b>Animateur</b><span class="${s.tvLive ? "ok" : ""}">${s.tvLive ? "Télé connectée" : s.noscreen ? "Sans télé" : "Télé non connectée"}</span><em>${code}</em></div>
+        ${sub ? `<section class="atab" data-at="sub">${jeu}</section>` : T("jeu", jeu)}
+        ${sub ? "" : T("joueurs", (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
+        + T("musique", `<div class="row player"><button class="alt" id="music">${s.music ? "Pause" : "Musique"}</button><button class="alt" id="skip">Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">Choisir</button></div><button class="alt" id="sndbtn">Volumes : musique, voix, bruitages</button>${soundCard()}`)
+        + T("reglages", `${s.bankOnly && s.stage !== "end" && (lob || s.stage === "idle") ? contentCard() : ""}${s.content?.draw ? `<button class="alt" id="drawbtn">Réglages du dessin</button>` : ""}${s.stage !== "end" ? `<button class="alt" id="bgbtn">Arrière-plan de la télé</button>` : ""}<label class="file alt2">${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="opencat">Liste des gages et quiz</button>${memCard()}${!s.noscreen && (!lob || s.tvLive) ? pairCard() : ""}${s.pin ? `<div class="card"><h2>Écran rétro ou PC</h2><p class="sub">Sur cet écran : « Écran télé », puis « Afficher une partie ici ».</p><p class="codes">Partie <b class="big-code">${code}</b> Écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">Envoyer l'adresse du jeu</button></div>` : ""}<button class="alt" id="updbtn">Mettre à jour l'appli</button>${verHtml()}<div class="card"><h2>La partie</h2>${lob ? "" : `<button class="alt" id="replay">Rejouer avec les mêmes</button>`}${s.stage === "idle" ? `<button class="alt" id="end">Terminer la partie</button>` : ""}<button class="alt" id="quit">Quitter (partie enregistrée)</button><button class="alt danger" id="del">Effacer définitivement</button></div>`)}
+        ${sub ? "" : `<button class="alt" id="playme">${store.get("btr-in-" + code) ? "Mon écran joueur" : "Je joue aussi"}</button>`}</div>`);
+      let nav = document.getElementById("anav"); if (!nav) { nav = Object.assign(document.createElement("div"), { id: "anav" }); document.body.append(nav); }
+      patch(nav, ATABS.map(([k, t, i]) => `<button class="${atab === k ? "on" : ""}" data-at2="${k}"><i>${i}</i>${t}</button>`).join(""));
+      nav.querySelectorAll("[data-at2]").forEach((q) => (q.onclick = () => { atab = q.dataset.at2; photos = catView = dj = choosing = bank = false; render(); scrollTo(0, 0); }));
+      enter(app.querySelector(".atab:not([hidden])"), `${s.stage}|${s.hold > 0}|${sub}`);
+      on("[data-act]", (el) => { const t = el.dataset.act; if (t === "start") window.__startGame?.(); else send({ t }); });
+      on("#face2", () => { face2 = !face2; render(); });
+      if (s.rulesOpen && s.noscreen && !lob && s.stage !== "end") {
+        const sh = app.querySelector("#rulesshow");
+        if (sh) sh.onclick = () => { showRules(s); const ov = document.querySelector(".rules"), r = ov?.querySelector(".rbox"); if (r) { ov.classList.add("ph"); r.insertAdjacentHTML("beforeend", `<button class="hot" id="rulesclosephone">Commencer la partie</button><button class="alt" id="rulesclosehide">Fermer (je lance plus tard)</button>`); r.querySelector("#rulesclosephone").onclick = () => { send({ t: "rulesclose" }); ov.remove(); }; r.querySelector("#rulesclosehide").onclick = () => ov.remove(); } };
+        if (sh && window.__rulesAuto !== s.rulesN) { window.__rulesAuto = s.rulesN; setTimeout(() => app.querySelector("#rulesshow")?.click(), 400); }
+      }
     }
     document.getElementById("abar")?.remove();
     if (boss) { // l'action principale reste toujours visible, plus besoin de faire défiler
       const A = bossAct();
-      if (A) { const bar = Object.assign(document.createElement("div"), { id: "abar" }); bar.innerHTML = `<button class="${A[1] === "stop" ? "buzz2" : "hot"}" id="abtn">${A[0]}</button>`; document.body.append(bar); bar.querySelector("#abtn").onclick = () => { if (A[1] === "back") scrollTo(0, 0); else if (A[1] === "start") window.__startGame?.(); else send({ t: A[1] }); }; }
+      if (A && !sub && ((s.stage === "lobby" && atab === "jeu") || (A[1] === "cancel" ? false : atab !== "jeu"))) { const bar = Object.assign(document.createElement("div"), { id: "abar" }); bar.innerHTML = `<button class="${A[1] === "stop" ? "buzz2" : "big"}" id="abtn">${A[0]}</button>`; document.body.append(bar); if (A[1] === "start" && !(s.total || (s.bankOnly && s.count >= 2))) { bar.querySelector("#abtn").disabled = true; bar.querySelector("#abtn").textContent = s.bankOnly ? "Il faut au moins 2 joueurs" : "En attente des invités"; } bar.querySelector("#abtn").onclick = () => { if (A[1] === "back") scrollTo(0, 0); else if (A[1] === "start") window.__startGame?.(); else send({ t: A[1] }); }; }
     }
     const q = app.querySelector("#search");
     if (q) { q.oninput = () => { filter = q.value; render(); }; if (typing) { q.focus(); q.setSelectionRange(filter.length, filter.length); } }
@@ -1314,10 +1433,6 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { search = IDEAS[+b.dataset.i]; go(); }));
       song.onkeydown = (e) => { if (e.key === "Enter") go(); };
     }
-    const alb = boss && !photos ? `<button class="albfab" id="openalb">📸 ${s.album.length}</button>` : "";
-    app.querySelector(".phone").insertAdjacentHTML("beforeend", alb);
-    if (role === "a") app.querySelector(".phone").insertAdjacentHTML("beforeend", `<button class="playfab" id="playme">${store.get("btr-in-" + code) ? "🎮 Mon écran joueur" : "🙋 Je joue aussi (facultatif)"}</button>`);
-    if (menu) app.querySelector("#share").closest(".card").insertAdjacentHTML("beforebegin", `<div class="card"><h2>📺 Écran rétro ou PC</h2><p class="sub">Sur cet écran, ouvre le jeu, puis « Afficher une partie ici » :</p><p>Partie <b class="big-code">${code}</b><br>Code écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">📤 Envoyer l'adresse du jeu et de l'appli</button></div>`);
     on("#apk", async () => {
       const text = `Jeu (PC) : ${location.origin}\nAppli Android (rétro, avec Downloader) : ${location.origin}/apk`;
       try {
@@ -1349,7 +1464,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       let ov = document.getElementById("playov");
       if (!ov) {
         ov = document.createElement("div"); ov.id = "playov";
-        ov.innerHTML = `<div id="pstrip"><button id="playback">🎤 Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1&ov=1" title="Mon écran joueur"></iframe>`;
+        ov.innerHTML = `<div id="pstrip"><button id="playback" class="alt">Animateur</button><button id="pact" class="hot" hidden></button><button id="ptimer" class="alt" hidden>⏱</button><button id="pskip" class="alt">⏭</button></div><iframe id="pplay" src="/?r=${code}&embed=1&ov=1" title="Mon écran joueur"></iframe>`;
         document.body.append(ov);
         ov.querySelector("#playback").onclick = () => { try { sessionStorage.setItem("btr-ovoff", "1"); } catch {} ov.hidden = true; };
         ov.querySelector("#pskip").onclick = () => send({ t: "skip" });
@@ -1621,7 +1736,7 @@ function flash(text, emoji) {
   document.querySelector(".flash")?.remove();
   const d = document.createElement("div");
   d.className = "flash";
-  d.innerHTML = `<div class="rays"></div><b>${esc(text)}</b>` + Array.from({ length: 24 }, (_, i) => `<span style="left:${(i * 41) % 100}%;animation-delay:${(i % 8) * 0.09}s">${emoji[i % emoji.length]}</span>`).join("");
+  d.innerHTML = `<div class="band"><b>${esc(text)}</b></div>` + Array.from({ length: 12 }, (_, i) => `<span style="left:${(i * 83) % 100}%;animation-delay:${(i % 8) * 0.09}s">${emoji[i % emoji.length]}</span>`).join("");
   document.body.append(d);
   setTimeout(() => d.remove(), 2200);
 }
@@ -1667,19 +1782,20 @@ const sadTrombone = () => [[233, 220], [220, 207], [207, 196], [196, 150]].forEa
 const fanfare = () => [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48], [659, 0.68], [784, 0.82]].forEach(([f, t]) => { horn(t, f, f, t > 0.8 ? 0.9 : 0.2); horn(t, f / 2, f / 2, t > 0.8 ? 0.9 : 0.2); });
 const whoosh = () => { for (let i = 0; i < 8; i++) burst(i * 0.03, 0.12, 400 + i * 450, 0.18, 1.5); };
 
-// fin de partie solo / équipes : « WINNERS », photo du gagnant en grand, feu d'artifice
+// fin de partie solo / équipes : plateau doré, photo du ou des gagnants, feu d'artifice
 let winRaf = 0;
 function hideWinners() { cancelAnimationFrame(winRaf); document.getElementById("winners")?.remove(); }
 function showWinners(m, code) {
   hideWinners();
-  const w = m.winner, el = document.createElement("div");
+  const ws = m.winners?.length ? m.winners : [m.winner], w = ws[0], many = ws.length > 1, el = document.createElement("div");
+  const next = (m.podium || []).slice(0, 3);
   el.id = "winners";
-  el.innerHTML = `<canvas id="wfx"></canvas><div class="wbox"><div class="wtitle">🏆 WINNERS 🏆</div>${w.pid && w.face ? `<img class="wface" src="/api/face?r=${code}&p=${w.pid}&v=${w.face}" alt="">` : `<div class="wface wno">${w.team ? "🥇" : "👑"}</div>`}<div class="wname">${esc(w.name)}</div><div class="wpts">${w.v} point${w.v > 1 ? "s" : ""}</div></div><button class="wclose" aria-label="Fermer">✕</button>`;
+  el.innerHTML = `<canvas id="wfx"></canvas><div class="wbox ${many ? "many" : ""}"><div class="wfaces">${ws.slice(0, 5).map((q) => q.team ? `<span class="av wx"><i style="background:${q.color || "#1F6FD6"}">★</i></span>` : av(q.name, q.pid, q.face, "wx")).join("")}</div><div class="wtxt"><div class="bn"><p>${many ? "Égalité !" : "Victoire !"}</p><h1 class="${lenCls(ws.map((q) => q.name).join(", "), 9, 15)}">${ws.slice(0, 5).map((q) => esc(q.team ? q.name.replace(/^\S+ Équipe /, ws.length > 1 ? "" : "Équipe ") : q.name)).join(", ")}${ws.length > 5 ? ` +${ws.length - 5}` : ""}</h1></div><div class="wpts">${w.v} point${w.v > 1 ? "s" : ""}</div></div></div>${next.length ? `<div class="wnext">${next.map((q) => `<div><em>${q.rank}</em>${av(q.name, q.pid, q.face)}<b>${esc(q.name)}</b><strong>${q.v}</strong></div>`).join("")}</div>` : ""}<button class="wclose" aria-label="Fermer">✕</button>`;
   document.body.append(el);
   el.querySelector(".wclose").onclick = hideWinners;
   const c = el.querySelector("#wfx"), x = c.getContext("2d");
-  c.width = innerWidth; c.height = innerHeight;
-  const parts = [], cols = ["#ffd54a", "#ff5c8a", "#4be08f", "#5cc8ff", "#fff", "#ff9a3c"];
+  { const k = Math.min(1, 1280 / innerWidth); c.width = innerWidth * k; c.height = innerHeight * k; }
+  const parts = [], cols = ["#ffd54a", "#fff1c4", "#4be08f", "#5cc8ff", "#fff", "#ff7a5c"];
   let last = 0;
   const boom = () => {
     const cx = c.width * (0.12 + Math.random() * 0.76), cy = c.height * (0.12 + Math.random() * 0.5), col = cols[Math.floor(Math.random() * cols.length)], n = 70;
@@ -1689,9 +1805,8 @@ function showWinners(m, code) {
   (function frame(t) {
     if (!document.getElementById("winners")) return;
     if (t - last > 650) { last = t; boom(); }
-    x.globalCompositeOperation = "destination-out"; x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(0, 0, c.width, c.height);
-    x.globalCompositeOperation = "lighter";
-    for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.99; p.life -= 0.012; x.globalAlpha = Math.max(0, p.life); x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, 3, 0, 7); x.fill(); }
+    x.clearRect(0, 0, c.width, c.height);
+    for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.vx *= 0.99; p.life -= 0.012; x.globalAlpha = Math.max(0, p.life); x.fillStyle = p.c; x.fillRect(p.x - 2, p.y - 2, 5, 5); }
     x.globalAlpha = 1;
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
     winRaf = requestAnimationFrame(frame);
@@ -1730,83 +1845,79 @@ let wheelKinds = ["gage", "quiz", "mime"]; // solo / équipes : ce que montrent 
 const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", mini: "MINI-JEU", anec: "SOUVENIR", calc: "CALCUL", vf: "VRAI/FAUX", pen: "PENALTY", ref: "RÉFLEXE", tap: "TAPE-TAPE", rps: "PIERRE\nFEUILLE\nCISEAUX", hot: "PATATE\nCHAUDE", arm: "BRAS\nDE FER", s5: "STOP\nCHRONO", simon: "SIMON", odd: "INTRUS", ttt: "MORPION", bat: "BATAILLE\nNAVALE", pendu: "PENDU" }, CELL_ICON = { gage: "🎯", quiz: "🧠", mime: "🎭", draw: "✏️", mini: "🎲", anec: "💬", calc: "🧮", vf: "⚡", pen: "⚽", ref: "🚦", tap: "👆", rps: "✊", hot: "🔥", arm: "💪", s5: "⏱️", simon: "🎨", odd: "🔍", ttt: "⭕", bat: "🚢", pendu: "🪢" };
 const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
-/* le disque est dessiné une seule fois puis tourné à chaque image */
-function buildDisc(evg) {
+/* roue : le cadre, les ampoules et le disque sont dessinés une seule fois, puis réutilisés à chaque image */
+const CELL_COL = { gage: "#F0482E", quiz: "#1C74E0", mime: "#0F9E93", draw: "#FFC42E", mini: "#3FA535", grim: "#FF8A1F", photo: "#FF8A1F", joker: "#3FA535", anec: "#1C74E0" }, DUELC = ["#F0482E", "#1C74E0", "#0F9E93", "#FFC42E", "#3FA535", "#FF8A1F"], NAVY = "#0A1630";
+const ICO = { gage: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="C" stroke-width="2.6"/><circle cx="12" cy="12" r="4.2" fill="C"/>', quiz: '<path d="M7 8.6a5 5 0 1 1 7.6 4.3c-1.7 1-2.6 1.7-2.6 3.3" fill="none" stroke="C" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="21" r="2.1" fill="C"/>', mime: '<path d="M3 4.500c6 2.400 12 2.400 18 0 .6 8-2.600 15.500-9 17C5.600 20 2.400 12.500 3 4.500z" fill="C"/><path d="M6.600 10.200q2-1.800 3.800 0M13.600 10.200q2-1.800 3.800 0M8 15q4 3.400 8 0" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round"/>', draw: '<path d="M3 21l1.300-5.600L15.600 4.100a2 2 0 0 1 2.900 0l1.400 1.400a2 2 0 0 1 0 2.900L8.600 19.700z" fill="C"/>', mini: '<rect x="3" y="3" width="18" height="18" rx="4.500" fill="C"/><g fill="K"><circle cx="8" cy="8" r="1.800"/><circle cx="16" cy="16" r="1.800"/><circle cx="16" cy="8" r="1.800"/><circle cx="8" cy="16" r="1.800"/><circle cx="12" cy="12" r="1.800"/></g>', grim: '<circle cx="12" cy="12" r="10" fill="C"/><path d="M6.500 8l3.200 1.500-3.200 1.500M17.500 8l-3.200 1.500 3.200 1.500" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 14h10a5 5 0 0 1-10 0z" fill="K"/>', photo: '<path d="M8 5l1.500-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="12.300" r="4.200" fill="K"/>', joker: '<path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="C"/>', anec: '<path d="M3 4h18v12h-9l-5 5v-5H3z" fill="C"/>' };
+const icoImg = {};
+const icoFor = (k, ink, bg) => { const key = k + ink + bg; if (!(key in icoImg)) { icoImg[key] = null; if (ICO[k]) { const im = new Image(); im.onload = () => { icoImg[key] = im; discKey = ""; }; im.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">${ICO[k].replace(/"C"/g, `"${ink}"`).replace(/"K"/g, `"${bg}"`)}</svg>`); } } return icoImg[key]; };
+const cellOf = (i) => (photoOn && PHOTOS.includes(i) ? (quizMode ? "grim" : "photo") : JOK(i) ? "joker" : cellKind(i));
+const CELL_TXT = { grim: "GRIMACE", photo: "PHOTO", joker: "JOKER" };
+function drawCell(x, i, win) {
+  const k = cellOf(i), col = win ? "#ffffff" : CELL_COL[k] || DUELC[i % 6], ink = win || col === "#FFC42E" || col === "#FF8A1F" ? NAVY : "#ffffff";
+  const g = x.createRadialGradient(0, 0, 100, 0, 0, 428); g.addColorStop(0, col); g.addColorStop(0.75, col); g.addColorStop(1, win ? "#d5e2fb" : "#04102b"); // bord assombri
+  x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 428, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = col; x.fill(); x.globalAlpha = 0.38; x.fillStyle = g; x.fill(); x.globalAlpha = 1;
+  x.lineWidth = 4; x.strokeStyle = "#FFE7A8"; x.stroke();
+  x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle"; x.fillStyle = ink; x.textAlign = "right";
+  const lab = CELL_TXT[k] || CELL_LABEL[k] || "", lines = lab.split("\n"), im = icoFor(k, ink, col);
+  x.font = `${lines.length > 1 ? 25 : lab.length > 7 ? 27 : lab.length > 6 ? 31 : lab.length > 4 ? 36 : 45}px "Titre", sans-serif`;
+  lines.forEach((ln, n) => x.fillText(ln, 336, 2 + (n - (lines.length - 1) / 2) * 27));
+  if (im) x.drawImage(im, 350, -25, 50, 50); else if (!ICO[k]) { x.font = "44px system-ui"; x.textAlign = "center"; x.fillText(CELL_ICON[k] || "", 377, 0); }
+  x.restore();
+}
+function buildDisc() {
   const c = document.createElement("canvas"); c.width = c.height = 1000;
   const x = c.getContext("2d"); x.translate(500, 500);
-  const gold = evg ? ["#ffd08a", "#ff7a00"] : ["#ffe9a3", "#e9a92a"];
-  const styles = [
-    [gold, "#3a1d00"], [evg ? ["#3a3a3a", "#0d0d0d"] : ["#ff8a72", "#c81e3a"], "#fff"],
-    [["#fffdf4", "#f1dfb5"], "#3a1d00"], [evg ? ["#d8ff6b", "#6fb300"] : ["#2f8fd8", "#08346b"], evg ? "#142400" : "#fff"],
-  ];
-  for (let i = 0; i < N; i++) {
-    const isPh = photoOn && PHOTOS.includes(i), grimW = quizMode;
-    const [[c1, c2], ink] = isPh ? [["#ff9ec7", "#c2185b"], "#fff"] : JOK(i) ? [["#2fd68f", "#046a45"], "#fff"] : styles[i % 4];
-    const g = x.createRadialGradient(0, 0, 90, 0, 0, 432); g.addColorStop(0, c1); g.addColorStop(1, c2);
-    x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 432, i * SEG, (i + 1) * SEG); x.closePath(); x.fillStyle = g; x.fill();
-    x.lineWidth = 5; x.strokeStyle = "#fff3c4"; x.stroke();
-    x.save(); x.rotate((i + 0.5) * SEG); x.textBaseline = "middle";
-    x.fillStyle = ink; x.textAlign = "right";
-    const lab = isPh ? (grimW ? "GRIMACE" : "PHOTO") : JOK(i) ? "JOKER" : CELL_LABEL[cellKind(i)], lines = lab.split("\n");
-    x.font = `${lines.length > 1 ? 26 : isPh && grimW ? 31 : !isPh && !JOK(i) && lab.length > 6 ? 33 : 40}px "Titre", sans-serif`;
-    lines.forEach((ln, k) => x.fillText(ln, 345, 2 + (k - (lines.length - 1) / 2) * 29));
-    x.font = "52px system-ui"; x.textAlign = "center"; x.fillText(isPh ? (grimW ? "🤪" : "📸") : JOK(i) ? "🃏" : CELL_ICON[cellKind(i)], 388, 0);
-    x.restore();
-    x.save(); x.rotate(i * SEG); x.beginPath(); x.arc(424, 0, 9, 0, 7); x.fillStyle = "#fff6cf"; x.shadowColor = "#0009"; x.shadowBlur = 8; x.fill(); x.restore();
-  }
+  for (let i = 0; i < N; i++) drawCell(x, i, false);
   return c;
 }
-
-function metal(x, r1, r2, evg) {
+function metal(x, r1, r2) {
   const g = x.createLinearGradient(-r1, -r1, r1, r1);
-  const t = evg ? ["#5a2500", "#ffb257", "#7a3300", "#ffd9a0", "#4a1d00"] : ["#7a5200", "#ffe9a0", "#a87812", "#fff6d0", "#6b4600"];
-  t.forEach((col, i) => g.addColorStop(i / 4, col));
+  ["#FFE9A0", "#D79A25", "#FFF1BE", "#C98A1C", "#A86F10"].forEach((col, i) => g.addColorStop(i / 4, col));
   x.beginPath(); x.arc(0, 0, r1, 0, Math.PI * 2); x.moveTo(r2, 0); x.arc(0, 0, r2, 0, Math.PI * 2, true); x.fillStyle = g; x.fill();
 }
-
+let rims = null, landed = false, wheelSig = "";
+function buildRims() { // cadre doré + ampoules, en 2 versions (elles s'allument une sur deux)
+  return [0, 1].map((odd) => {
+    const c = document.createElement("canvas"); c.width = c.height = 1000;
+    const x = c.getContext("2d"); x.translate(500, 500);
+    metal(x, 496, 478); x.beginPath(); x.arc(0, 0, 479, 0, 7); x.arc(0, 0, 438, 0, 7, true); x.fillStyle = "#0A1A44"; x.fill("evenodd"); metal(x, 440, 426);
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16, lit = i % 2 === odd, r = lit ? 27 : 12;
+      if (lit) x.drawImage(lamp, Math.cos(a) * 459 - r, Math.sin(a) * 459 - r, r * 2, r * 2);
+      else { x.beginPath(); x.arc(Math.cos(a) * 459, Math.sin(a) * 459, 6.5, 0, 7); x.fillStyle = "#B98324"; x.fill(); }
+    }
+    return c;
+  });
+}
 function drawWheel(now) {
   const cv = document.getElementById("wheel");
-  if (!cv) return;
-  const evg = document.body.dataset.theme === "evg", key = evg + "|" + document.fonts.status;
-  if (key + noAnec + quizMode + photoOn + wheelKinds !== discKey) { discKey = key + noAnec + quizMode + photoOn + wheelKinds; disc = buildDisc(evg); lamp = dot(evg ? "#b6ff1a" : "#ffc53d"); }
+  if (!cv || !cv.offsetParent) { wheelSig = ""; return; } // roue cachée : rien à dessiner
+  const key = [document.fonts.status, noAnec, quizMode, photoOn, wheelKinds].join("|");
+  if (key !== discKey) { discKey = key; lamp ||= dot("#ffc53d"); disc = buildDisc(); rims ||= buildRims(); }
+  const odd = Math.floor(now / (motion === "rest" ? 900 : 140)) % 2, hasFace = !!(face?.complete && face.naturalWidth);
+  const moving = motion !== "rest" || Math.abs(pa) > 0.004 || Math.abs(pv) > 0.05;
+  const sig = moving ? "" : [key, odd, angle, landed, hasFace ? face.src : initial, cv.width].join("~");
+  if (!moving && sig === wheelSig) { pLast = now; return; } // au repos, on ne redessine que quand les ampoules changent
+  wheelSig = sig;
   const x = cv.getContext("2d");
   x.clearRect(0, 0, 1000, 1000);
   x.save(); x.translate(500, 500);
-  x.save(); x.shadowColor = evg ? "#ff7a00" : "#f2c14e"; x.shadowBlur = 40 + 15 * Math.sin(now / 400);
-  x.beginPath(); x.arc(0, 0, 478, 0, 7); x.fillStyle = "#160c02"; x.fill(); x.restore();
-  metal(x, 488, 466, evg);
-  x.save(); x.rotate(angle); x.drawImage(disc, -500, -500); x.restore();
-  metal(x, 446, 430, evg);
-  const step = Math.floor(now / (motion === "rest" ? 450 : 80));
-  for (let i = 0; i < 24; i++) {
-    const a = (i * Math.PI) / 12, lit = (i + step) % 3 !== 0, r = lit ? 34 : 14;
-    x.globalAlpha = lit ? 1 : 0.55;
-    x.drawImage(lamp, Math.cos(a) * 456 - r, Math.sin(a) * 456 - r, r * 2, r * 2);
-  }
-  x.globalAlpha = 1;
-  // reflet du vernis
-  const gl = x.createLinearGradient(0, -430, 0, 100); gl.addColorStop(0, "#ffffff55"); gl.addColorStop(0.55, "#ffffff08"); gl.addColorStop(1, "#fff0");
-  x.beginPath(); x.ellipse(0, -185, 345, 235, 0, 0, 7); x.fillStyle = gl; x.fill();
-  // moyeu
-  x.save(); x.shadowColor = "#000c"; x.shadowBlur = 30; x.beginPath(); x.arc(0, 0, 116, 0, 7); x.fillStyle = "#2a1700"; x.fill(); x.restore();
-  metal(x, 116, 88, evg);
-  const hub = x.createRadialGradient(-30, -35, 5, 0, 0, 92); hub.addColorStop(0, evg ? "#555" : "#3f7fc0"); hub.addColorStop(1, evg ? "#050505" : "#04152e");
-  x.beginPath(); x.arc(0, 0, 90, 0, 7); x.fillStyle = hub; x.fill();
-  if (face?.complete && face.naturalWidth) {
-    // moyeu agrandi pour la photo
-    metal(x, 192, 164, evg);
-    x.save(); x.beginPath(); x.arc(0, 0, 166, 0, Math.PI * 2); x.clip(); x.drawImage(face, -166, -166, 332, 332); x.restore();
-  } else { x.fillStyle = "#ffe9a0"; x.font = '108px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
+  x.save(); x.rotate(angle); x.drawImage(disc, -500, -500);
+  if (landed && motion === "rest") { const tau = Math.PI * 2; drawCell(x, Math.floor((((-angle % tau) + tau) % tau) / SEG) % N, true); } // la case gagnante s'allume en blanc
   x.restore();
-  // languette qui claque à chaque case
+  x.drawImage(rims[odd], -500, -500);
+  metal(x, 158, 138); x.beginPath(); x.arc(0, 0, 139, 0, 7); x.fillStyle = "#0B2C7E"; x.fill();
+  if (hasFace) { x.save(); x.beginPath(); x.arc(0, 0, 139, 0, Math.PI * 2); x.clip(); x.drawImage(face, -139, -139, 278, 278); x.restore(); }
+  else { x.fillStyle = "#fff"; x.font = '130px "Titre", sans-serif'; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(initial, 0, 8); }
+  x.restore();
+  // languette (à droite : la case gagnante se lit à l'horizontale), repoussée par chaque picot
   const dtp = Math.min(0.05, (now - (pLast || now)) / 1000); pLast = now;
-  pv += (-pa * 140 - pv * 11) * dtp; pa += pv * dtp; // rappel élastique : la languette est poussée à chaque picot puis revient
+  pv += (-pa * 140 - pv * 11) * dtp; pa += pv * dtp;
   if (pa < -0.65) { pa = -0.65; pv = Math.max(pv, 0); } else if (pa > 0.25) { pa = 0.25; pv = Math.min(pv, 0); }
-  x.save(); x.translate(500, 34); x.rotate(pa); x.shadowColor = "#000b"; x.shadowBlur = 18; x.shadowOffsetY = 8;
-  x.beginPath(); x.moveTo(-46, -8); x.quadraticCurveTo(0, -36, 46, -8); x.lineTo(0, 108); x.closePath();
-  const rb = x.createLinearGradient(-46, 0, 46, 0); rb.addColorStop(0, "#ff9a8a"); rb.addColorStop(0.5, "#e0142f"); rb.addColorStop(1, "#7a0014");
-  x.fillStyle = rb; x.fill(); x.lineWidth = 7; x.strokeStyle = "#ffe9a0"; x.stroke();
-  x.beginPath(); x.arc(0, 4, 14, 0, 7); x.fillStyle = "#fff6cf"; x.fill(); x.restore();
+  if (Math.abs(pa) < 0.004 && Math.abs(pv) < 0.05) pa = pv = 0;
+  x.save(); x.translate(970, 500); x.rotate(-pa);
+  x.beginPath(); x.moveTo(24, -44); x.lineTo(24, 44); x.lineTo(-104, 0); x.closePath(); x.lineJoin = "round";
+  x.fillStyle = "#E3202F"; x.fill(); x.lineWidth = 9; x.strokeStyle = "#FFE9A0"; x.stroke(); x.restore();
 }
 
 const setGlobalS = (v) => { S = v; };
@@ -1818,7 +1929,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer && !spk) return message("Cet écran n'a pas créé la partie.");
   const link = `${location.origin}/?r=${code}`;
-  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/logo.png" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/logo.png" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button><p class="sub" style="margin-top:2vh;font-size:2.4vh">Appuie sur OK (télécommande) ou touche l'écran pour activer le son</p></div>`;
+  app.innerHTML = `<div class="tv"><header></header><div class="stage"><canvas id="wheel" width="1000" height="1000"></canvas><img class="lobbylogo" src="/img/logo.jpg" alt=""></div><aside class="side"></aside></div><button class="alt exit" title="Quitter">🏠</button><div class="track"></div><div class="curtain"><img class="logo big" src="/img/logo.jpg" alt="Balance ta Roue"><button class="big" id="show" autofocus>▶ Démarrer le jeu</button><p class="sub" style="margin-top:2vh;font-size:2.4vh">Appuie sur OK (télécommande) ou touche l'écran pour activer le son</p></div>`;
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
@@ -1894,13 +2005,18 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     speechSynthesis.speak(u);
   };
   // le texte du panneau de droite doit toujours tenir à l'écran (projecteur 16:9, iPad 4:3…) : on réduit tout jusqu'à ce que ça rentre
-  const fitSide = (side) => {
+  const fitSide = (side, keep) => {
+    if (viewer && side.closest(".dessin")) { side.style.zoom = ""; return; } // dessin sans télé : la feuille prend toute la largeur
+    // keep : simple vérification, on ne touche à rien si tout tient déjà
     try {
-      side.style.zoom = "";
-      const gap = parseFloat(getComputedStyle(side).rowGap) || 0;
-      const need = () => [...side.children].reduce((n, c) => n + c.offsetHeight + gap, 0) - gap;
-      let f = 1;
-      for (let i = 0; i < 14 && need() > side.clientHeight - 4 && f > 0.4; i++) { f -= 0.05; side.style.zoom = f.toFixed(2); }
+      const gap = parseFloat(getComputedStyle(side).rowGap) || 0, pad = parseFloat(getComputedStyle(side).paddingTop) * 2 || 0;
+      const need = () => [...side.children].reduce((n, c) => n + c.offsetHeight + gap, 0) - gap + pad;
+      let f = parseFloat(side.style.zoom) || 1;
+      if (keep && need() <= side.clientHeight + 2) return;
+      if (!keep) { side.style.zoom = ""; f = 1; }
+      let n = need(), h = side.clientHeight;
+      if (n > h && h > 0) { f = Math.max(0.35, f * Math.sqrt(h / n)); side.style.zoom = f.toFixed(3); }
+      for (let i = 0; i < 8 && need() > side.clientHeight + 2 && f > 0.35; i++) { f -= 0.05; side.style.zoom = f.toFixed(3); }
     } catch {}
   };
   const frNames = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.startsWith("fr")).map((v) => v.name);
@@ -1923,7 +2039,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], draw: ["Dessin !", ["✏️", "🎨"]], mini: ["Mini-jeu !", ["🎲", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]], grimace: ["Grimace !", ["🤪", "😜"]] }[S.cur?.kind || (S.stage === "mime" ? (S.mime?.draw ? "draw" : "mime") : ["mini", "quiz", "duel", "grimace"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; landed = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], draw: ["Dessin !", ["✏️", "🎨"]], mini: ["Mini-jeu !", ["🎲", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]], grimace: ["Grimace !", ["🤪", "😜"]] }[S.cur?.kind || (S.stage === "mime" ? (S.mime?.draw ? "draw" : "mime") : ["mini", "quiz", "duel", "grimace"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; pv = -11; wheelClick(); }
@@ -1945,7 +2061,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const src = !fid ? null : GROUP(s) ? `/api/face?r=${code}&p=${s.turn.pid}&v=${s.turn.face}` : `/api/photo?r=${code}&v=${s.photo}`;
       face = src ? Object.assign(new Image(), { src }) : null;
     }
-    header.innerHTML = `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span>🎯 ${s.target}</span>${s.joker ? "<span>🃏</span>" : ""}${s.stage === "lobby" ? "" : boardHtml(s)}` : `<span>⭐ ${s.score} / ${s.target}</span>${s.joker ? "<span>🃏 Joker</span>" : ""}${bottle(s)}`}</div>`;
+    if (host === document.getElementById("app") || !document.body.classList.contains("combo")) decor(s);
+    patch(header, `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span class="goal">Premier à ${s.target} points</span>${s.stage === "lobby" ? "" : boardHtml(s)}` : `<span class="goal">${s.score} / ${s.target} points${s.joker ? " · 1 joker" : ""}</span>${bottle(s)}`}</div>`);
     let h = "";
     document.body.classList.toggle("lobbyon", s.stage === "lobby");
     { // attente : plus il y a de joueurs, plus le logo rétrécit et plus leurs photos prennent la place
@@ -1955,17 +2072,19 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       else {
         document.body.dataset.lobn = n <= 5 ? "s" : n <= 12 ? "m" : n <= 24 ? "l" : "xl";
         if (!gr) { gr = document.createElement("div"); gr.className = "lobgrid"; st.appendChild(gr); }
-        const ph = n <= 5 ? 24 : n <= 12 ? 17 : n <= 24 ? 11.5 : 7.5;
+        let ph = 22; { // plus grandes photos possibles sans rien couper, quel que soit le nombre de joueurs
+          const m = Math.min(n, 60), W = innerWidth * 0.92 / innerHeight * 100, H = innerWidth > innerHeight ? 31 : 29;
+          while (ph > 3 && Math.ceil(m / Math.max(1, Math.floor(W / (ph * 1.42 + 1.2)))) * (ph + Math.max(2.4, ph * 0.22) * 1.15 + 2.2) > H) ph -= 0.5; }
         const html = `<div class="chips lobbychips withfaces" style="--ph:${ph}vh">${fl.slice(0, 60).map((x) => `<span class="lp">${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b></span>`).join("")}</div>`;
         if (gr.dataset.h !== html) { gr.dataset.h = html; gr.innerHTML = html; }
       }
     } // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
-    else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Scanne et rejoins la partie !" : "Scanne et balance !"}</h2><div class="qrrow"><div class="qr">${qr(link)}</div><div class="qrinfo"><div class="code">${code}</div>
-      <p>${s.bankOnly ? `${s.count} joueur(s) inscrit(s)` : `${s.count} invité(s) · ${s.total} surprise(s)`}</p></div></div>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
-    else if (s.stage === "spinning") h = `<h2 class="quote">${esc(turnName(s))}, appuie sur STOP !</h2>`;
-    else if (!settled) h = `<h2 class="quote">🎡 La roue ralentit…</h2>`;
-    else if (s.stage === "idle") h = `<h2 class="quote">${GROUP(s) && s.turn ? `Au tour de ${esc(s.turn.name)}${s.turn.teamName ? `<br><small>${s.turn.teamName}</small>` : ""}` : `À toi de jouer, ${esc(s.name)} !`}</h2><p>${s.bankOnly ? `${[s.content?.gage !== false && "Gage", s.content?.quiz !== false && "Quiz", s.content?.mime !== false && "Mime"].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1")} : la roue décide !` : s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}</p>`}`;
+    else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Rejoins la partie" : "Scanne et balance !"}</h2><div class="qrrow"><div class="qr">${qr(link)}</div><div class="qrinfo"><p>Scanne, ou tape le code</p><div class="code">${code}</div>
+      <p>${s.bankOnly ? `<b>${s.count} joueur${s.count > 1 ? "s" : ""}</b> sur le plateau` : `<b>${s.count} invité${s.count > 1 ? "s" : ""}</b> · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</p></div></div>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
+    else if (s.stage === "spinning") h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>Appuie sur STOP !</h1></div>`;
+    else if (!settled) h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>La roue ralentit…</h1></div>`;
+    else if (s.stage === "idle") h = `<div class="bn"><p>${GROUP(s) && s.turn ? (s.turn.teamName ? `Au tour de l'équipe ${esc(s.turn.teamName.replace(/^\S+ /, ""))}` : "Au tour de") : "À toi de jouer"}</p><h1 class="${lenCls(GROUP(s) && s.turn ? s.turn.name : s.name, 9, 14)}">${esc(GROUP(s) && s.turn ? s.turn.name : s.name)}</h1></div><p class="dec">${s.minis ? "La roue choisit le jeu !" : s.bankOnly ? `${progTxt(s.content).length < 26 ? progTxt(s.content) + " : la roue décide !" : "La roue décide !"}` : s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="joinrow"><div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}<br><b>${code}</b></p></div>`}`;
     else if (s.stage === "grimace" && s.grim) h = s.grim.step === "done"
       ? `<span class="tag">🤪 Quelle grimace !</span>${s.grim.hasPic ? `<img class="grimimg" src="/api/grim?r=${code}&p=${s.grim.pid}&v=${s.grim.v}" alt="">` : `<div class="bigico">😜</div>`}<h2>${esc(s.grim.name)} · +1 point</h2>`
       : `<span class="tag">🤪 Grimace !</span><h2>${esc(s.grim.name)}, fais la plus belle grimace de ta vie !</h2><p>Photo sur ton téléphone : 1 point dans tous les cas, et elle s'affiche en grand ici.</p>`;
@@ -1981,27 +2100,27 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (s.stage === "duel" && s.duel.step === "ready") h = `<span class="tag">⚡ ${esc(s.duel.aName)} contre ${esc(s.duel.oppName)}</span><h2>Prêts ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? d.aName : d.oppName);
-      h = `<span class="tag">⚡ ${esc(d.aName)} contre ${esc(d.oppName)}</span><p>${CATS[d.cat]}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
+      h = `<span class="tag">${esc(d.aName)} contre ${esc(d.oppName)}</span>${qTv(d.q)}${d.mode === "type" && d.step !== "done" ? `<p>Réponse écrite sur le téléphone</p>` : ansTv(d.choices, d.removed, d.step === "done" ? d.good : null)}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>`;
-      else if (d.step === "answer") h += `<div class="author">${esc(nm(d.who))}</div><p>${d.tried.length ? "a la main" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
-      else h += `<div class="author">${d.win ? "🏆 " + esc(nm(d.win)) : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
+      else if (d.step === "answer") h += ltv(nm(d.who), d.tried.length ? "a la main" : `a buzzé en ${(d.ms / 1000).toFixed(2).replace(".", ",")} s`);
+      else h += d.win ? ltv(nm(d.win), `gagne ! Réponse : ${esc(d.good)}`) : `<h2>Personne n'a trouvé</h2><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "quiz" && s.quiz.step === "ready") {
-      h = `<span class="tag">${quizTitle(s.quiz, turnName(s))}</span><h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
+      h = `<span class="tag">${quizTitle(s.quiz, turnName(s))}</span>${av(turnName(s), s.turn?.pid, s.turn?.face, "xl")}<h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
     } else if (s.stage === "quiz") {
       const d = s.quiz;
-      h = `<span class="tag">${quizTitle(d, turnName(s))}</span><p>${CATS[d.cat] || esc(d.cat)}</p><div class="card"><div class="quote">${esc(d.q)}</div>${d.mode === "type" ? `<div>⌨️ Réponse écrite</div>` : `<div>${d.choices.filter((_, i) => !(d.removed || []).includes(i)).map(esc).join(" · ")}</div>`}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}</div>`;
-      if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">❌ ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">⛔ ${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
-      else if (d.step === "answer") h += `<div class="author">${esc(d.who)}</div><div class="mimetimer" id="qt"></div><p>${d.solo ? "répond seul(e)" : d.tried.length ? "tente sa chance" : `a buzzé le plus vite (${(d.ms / 1000).toFixed(2)} s)`}</p>`;
-      else h += `<div class="author">${d.win ? "🏆 " + esc(d.win) : d.solo ? "❌ Raté !" : "Personne !"}</div><p>Réponse : ${esc(d.good)}</p>`;
+      h = `<span class="tag">${quizTitle(d, turnName(s))} · ${CATS[d.cat] || esc(d.cat)}</span>${qTv(d.q)}${d.mode === "type" && d.step !== "done" ? `<p>Réponse écrite sur le téléphone</p>` : ansTv(d.choices, d.removed, d.step === "done" ? d.good : null)}${d.hint && d.step !== "done" ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
+      if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">Déjà essayé : ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
+      else if (d.step === "answer") h += ltv(d.who, d.solo ? "répond seul(e)" : d.tried.length ? "tente sa chance" : `a buzzé en ${(d.ms / 1000).toFixed(2).replace(".", ",")} s`, d.wp, d.wf, rond("qt"));
+      else h += d.win ? ltv(d.win, `Bonne réponse : ${esc(d.good)}`, d.wp, d.wf) : `<h2>${d.solo ? "Raté !" : "Personne n'a trouvé"}</h2><p>Réponse : ${esc(d.good)}</p>`;
     } else if (s.stage === "mini") {
       const d = s.mini;
       h = `<span class="tag">${miniT(d)}</span>`;
-      if (d.step === "ready") h += `<h2>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal ? `<div class="chalwarn">⚠️ ATTENTION ⚠️</div><div class="chalbig">DÉFI !</div><div class="chalwho">${d.aFace ? `<img class="chalface" src="/api/face?r=${code}&p=${d.aPid}&v=${d.aFace}" alt="">` : `<div class="chalface">${esc(d.a.slice(0, 1).toUpperCase())}</div>`}<b>${esc(d.a)}</b></div><p>défie ${esc(d.b)}… ${d.type === "calc" || d.type === "game" ? { quiz: "duel de quiz", vf: "duel vrai ou faux", pen: "duel de penalty", ref: "duel de réflexe", tap: "duel de tape-tape", rps: "pierre-feuille-ciseaux", hot: "patate chaude", arm: "bras de fer", s5: "stop au chrono", simon: "duel de Simon", odd: "duel de l'intrus", ttt: "morpion", bat: "bataille navale", pendu: "pendu" }[d.kind] || "duel de calcul, niveau " + esc(d.lvl) : "face à face"}</p>` : ""}<p>${{ calc: { quiz: "5 questions : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", dicton: "Des mots manquent dans le dicton : écris-les vite sur ton téléphone ! Le plus rapide gagne +2, les autres bonnes réponses +1.", fight: esc(d.text) }[d.type] || ""}</p>`;
+      if (d.step === "ready") h += `<h2${d.chal || d.auto ? " hidden" : ""}>${d.chal ? "" : d.type === "fight" ? esc(d.a) + " 🥊 " + esc(d.b) : d.type === "calc" ? esc(d.a) + " " + ({ quiz: "❓", vf: "⚡" }[d.kind] || "🧮") + " " + esc(d.b) : d.type === "game" ? esc(d.a) + " ⚔️ " + esc(d.b) : esc(d.turnName)}</h2>${d.chal || d.auto ? `<div class="vs"><div>${av(d.a, d.aPid, d.aFace, "xl")}<b>${esc(d.a)}</b></div><h1 class="df">${d.chal ? "Défi !" : "Duel !"}</h1><div>${av(d.b, d.bPid, d.bFace, "xl")}<b>${esc(d.b)}</b></div></div><div class="eprow">${eprLogo(eprKey(d))}<div><b>${EPR[eprKey(d)][0]}${eprKey(d) === "calc" ? " · niveau " + esc(d.lvl) : ""}</b><span>${d.type === "fight" ? "" : EPR[eprKey(d)][2]}</span></div></div>` : ""}<p${(d.chal || d.auto) && d.type !== "fight" ? " hidden" : ""}>${{ calc: { quiz: "5 questions : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !", vf: "5 phrases vrai ou faux : le plus rapide à répondre juste marque. Le meilleur gagne +2, le perdant perd 2 points !" }[d.kind] || "5 calculs : le plus rapide marque. Le meilleur gagne +2, le perdant perd 2 points !", game: GAMEHOW[d.kind], vf: "Vrai ou faux ? Répondez en 10 secondes sur vos téléphones !", chaise: "La musique va s'arrêter d'un coup : le premier à buzzer gagne !", pred: "Les autres parient : va-t-il trouver la réponse ?", dicton: "Des mots manquent dans le dicton : écris-les vite sur ton téléphone ! Le plus rapide gagne +2, les autres bonnes réponses +1.", fight: esc(d.text) }[d.type] || ""}</p>`;
       else if (d.type === "bac") h += d.step === "play" ? `<div class="bacletter big">${esc(d.letter)}</div><div class="dictbig">${esc(d.cat)}</div>${miniTimer}<p>${d.answered}/${d.total} ont répondu</p><div class="dsays live">${(d.says || []).map((r) => `<div class="dsay ${r.ok ? "ok" : "ko"}"><b>${esc(r.name)}</b><span>${r.ok ? "✅" : "❌"} « ${esc(r.a)} »${r.ok ? "" : r.bad === "lettre" ? " · pas la bonne lettre" : r.bad === "court" ? " · trop court" : r.bad === "invalide" ? " · mot invalide" : r.bad === "doublon" ? " · déjà dit" : ""}</span></div>`).join("")}</div>` : `<div class="bacletter">${esc(d.letter)}</div><div class="dictbig">${esc(d.cat)}</div><div class="dsays">${(d.res || []).map((r) => `<div class="dsay ${r.rej ? "ko" : "ok"}"><b>${esc(r.name)}</b><span>${r.rej ? "❌" : "✅"} « ${esc(r.w)} » · ${(r.ms / 1000).toFixed(1)} s${r.rej ? "" : " · +" + r.pts}</span></div>`).join("") || "<p>Personne n'a trouvé 😅</p>"}</div>`;
       else if (d.type === "dicton") h += d.step === "play" ? `<div class="dictbig${d.text.length > 48 ? " dl" : ""}">${esc(d.text)}</div>${miniTimer}<p>${d.nb} mot${d.nb > 1 ? "s" : ""} à retrouver · ${d.answered}/${d.total} ont trouvé</p>` : `<div class="dictbig${d.full.length > 48 ? " dl" : ""}">${esc(d.full)}</div><p>${(d.res || []).map((r) => "✅ " + esc(r.name) + " (" + (r.ms / 1000).toFixed(1) + " s) +" + r.pts).join(" · ") || "Personne n'a trouvé 😅"}</p>${(d.says || []).length ? `<div class="dsays">${d.says.map((r) => `<div class="dsay ${r.ok ? "ok" : "ko"}"><b>${esc(r.name)}</b><span>${r.ok ? "✅" : "❌"} « ${esc(r.a)} »</span></div>`).join("")}</div>` : ""}`;
-      else if (d.type === "vf") h += d.step === "play" ? `<div class="card"><div class="quote">${esc(d.text)}</div></div>${miniTimer}<p>${d.answered}/${d.total} ont répondu</p>` : `<div class="card"><div class="quote">${esc(d.text)}</div></div><div class="author">${d.truth ? "✅ VRAI" : "❌ FAUX"}</div><p>${(d.res || []).map((r) => (r.pts ? "✅ " : "❌ ") + esc(r.name) + " (" + (r.a ? "VRAI" : "FAUX") + ")" + (r.pts ? " +" + r.pts : "")).join(" · ") || "Personne n'a répondu"}</p>`;
+      else if (d.type === "vf") h += d.step === "play" ? `<div class="card"><div class="quote">${esc(d.text)}</div></div>${rond("mit")}<p>${d.answered}/${d.total} ont répondu</p>` : `<div class="card"><div class="quote">${esc(d.text)}</div></div><div class="author">${d.truth ? "VRAI" : "FAUX"}</div><p>${(d.res || []).map((r) => (r.pts ? "✅ " : "❌ ") + esc(r.name) + " (" + (r.a ? "VRAI" : "FAUX") + ")" + (r.pts ? " +" + r.pts : "")).join(" · ") || "Personne n'a répondu"}</p>`;
       else if (d.type === "game") h += gameTv(d);
-      else if (d.type === "calc") h += `<div class="calcscore"><span>${esc(d.a)} <b>${d.sa}</b></span><span><b>${d.sb}</b> ${esc(d.b)}</span></div>` + (d.step === "play" ? `<p>${d.o ? "Question" : "Calcul"} ${d.cur + 1} / ${d.n}</p><div class="calcq${d.o ? " txt" : ""}">${esc(d.q)}</div>${d.o ? `<div class="chtv">${d.o.map((x, i) => `<span>${"ABCD"[i]} · ${esc(x)}</span>`).join("")}</div>` : ""}${miniTimer}${d.prev ? `<p>Avant : ${d.kind && d.kind !== "calc" ? "" : esc(d.prev.t) + " = "}${esc(String(d.prev.v))} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
+      else if (d.type === "calc") h += scoreVs(d) + (d.step === "play" ? `<p>${d.o ? "Question" : "Calcul"} ${d.cur + 1} / ${d.n}</p><div class="calcq${d.o ? " txt" : ""}">${esc(d.q)}</div>${d.o ? `${ansTv(d.o)}` : ""}${miniTimer}${d.prev ? `<p>Avant : ${d.kind && d.kind !== "calc" ? "" : esc(d.prev.t) + " = "}${esc(String(d.prev.v))} · ${d.prev.who ? "✅ " + esc(d.prev.who) : "personne"}</p>` : ""}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div><p>${d.win !== "tie" ? esc(d.win) + " +2 · " + esc(d.lose) + " −2" : "Personne ne perd de points"}</p>`);
       else if (d.type === "chaise") h += d.step === "music" ? `<div class="author">🎵 Ne buzzez pas…</div><p>${d.out.length ? "Faux départ : " + d.out.map(esc).join(", ") : "Attendez l'arrêt de la musique !"}</p>` : d.step === "buzz" ? `<div class="author">🛑 BUZZEZ !</div>${miniTimer}` : d.win ? `<div class="author">🏆 ${esc(d.win)}</div><p>+1 · ${(d.ms / 1000).toFixed(2)} s</p>` : `<div class="author">Personne !</div>`;
       else if (d.type === "pred") h += d.step === "bet" ? `<h2>${esc(d.turnName)} va-t-il trouver ?</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.bets}/${d.total} paris</p>` : d.step === "answer" ? `<h2>${esc(d.turnName)} répond…</h2><div class="card"><div class="quote">${esc(d.q)}</div></div>${miniTimer}<p>${d.choices.map(esc).join(" · ")}</p>` : `<div class="card"><div class="quote">${esc(d.q)}</div></div><div class="author">${d.ok ? "✅ " + esc(d.turnName) + " a trouvé !" : "❌ Raté !"}</div><p>Réponse : ${esc(d.good)}</p><p>${(d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") ? "Bons pronostics : " + (d.list || []).filter((r) => r.right).map((r) => esc(r.name)).join(" · ") : "Aucun bon pari"}</p>`;
       else h += `<div class="card"><div class="quote">${esc(d.text)}</div></div>` + (d.step === "play" ? `<p>En piste : ${esc(d.a)} et ${esc(d.b)} !</p>${d.chal ? miniTimer : ""}` : d.step === "vote" ? `<div class="author">🗳️ Votez !</div><p>Qui a gagné entre ${esc(d.a)} et ${esc(d.b)} ? (${d.nv}/${d.tv} votes)</p>${miniTimer}` : `<div class="author">${d.win === "tie" ? "🤝 Égalité" : "🏆 " + esc(d.win)}</div>`);
@@ -2011,20 +2130,25 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? durTxt(d.tot) : "1 minute"} au chrono${d.draw && d.lv === "h" ? " · 🔥 dessin difficile" : ""}. Les autres écrivent leur réponse sur leur téléphone !</p>`;
       else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
       else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
-    } else if (GROUP(s)) h = `<div class="author">🏆 ${esc(s.winner?.name || "Fin de partie")} gagne !</div>
+    } else if (GROUP(s)) h = `<div class="author">${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
-      ${s.board.map((t, i) => `<div>${["🥇", "🥈", "🥉", "4️⃣"][i]} ${t.ico || ""} ${esc(t.name)} · ${t.score ?? t.pts} pt(s)</div>`).join("")}<button onclick="location.href='/'">Nouvelle partie</button>`;
+      ${s.board.filter((t) => !t.more).map((t, i) => `<div>${["🥇", "🥈", "🥉", "4️⃣"][i] || ""} ${t.ico || ""} ${esc(t.name)} · ${t.score ?? t.pts} pt(s)</div>`).join("")}<button onclick="location.href='/'">Nouvelle partie</button>`;
     else h = `<div class="author">${s.score >= s.target ? `🏆 ${esc(s.name)} gagne !` : "Fin de partie"}</div>
       <div class="card"><div class="quote">${s.score >= s.target ? "Gage collectif pour les invités : haie d'honneur et chanson !" : `Gage final pour ${esc(s.name)} : un discours en l'honneur des invités !`}</div></div>
       ${s.top.length ? `<h2>Les meilleurs piégeurs</h2>${s.top.map((p, i) => `<div>${["🥇", "🥈", "🥉"][i]} ${esc(p.name)} · ${p.pts} pt(s)</div>`).join("")}` : ""}<button onclick="location.href='/'">Nouvelle partie</button>`;
+    let needFit = side.__f !== `${innerWidth}x${innerHeight}|${s.stage}|${settled}`; side.__f = `${innerWidth}x${innerHeight}|${s.stage}|${settled}`;
     if (side.__h !== h) { // rien n'a changé → on ne reconstruit pas l'écran (sinon ça clignote et ça « saute » à chaque mise à jour)
       side.__h = h;
-      const oldPad = h.includes("tvpad") ? side.querySelector("canvas.tvpad") : null;
-      side.innerHTML = h;
-      if (oldPad) { const np = side.querySelector("canvas.tvpad"); if (np && np !== oldPad) { np.replaceWith(oldPad); paintPad(oldPad); } }
-      fitSide(side); setTimeout(() => fitSide(side), 800);
+      const pad0 = side.querySelector("canvas.tvpad");
+      patch(side, sobre(h).replace(/(\sid="|url\(#)(k[jsg]|hb\w*|bomb\w*)(?=["\)])/g, "$1tv-$2")); // dégradés propres à la télé : sans télé, la même image existe deux fois dans la page
+      const pad1 = side.querySelector("canvas.tvpad"); if (pad1 && pad1 !== pad0) paintPad(pad1);
+      needFit = true;
     }
-    app.querySelector(".tv")?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); app.querySelector(".tv")?.classList.toggle("drawfull", (s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play" && !(s.hold > 0)) || (s.stage === "grimace" && s.grim?.step === "done" && !!s.grim.hasPic && !(s.hold > 0)) || (s.stage === "mini" && (s.mini?.step === "play" || ((s.mini?.type === "dicton" || s.mini?.type === "bac") && s.mini?.step === "done")) && !(s.hold > 0))); // dessin : plein écran seulement pendant le chrono ; à la fin on revient à l'écran normal (roue, tableau, réponse)
+    { // plein écran dès qu'une épreuve commence ; la roue revient pour tourner
+      const T = app.querySelector(".tv"), go = !(s.hold > 0) && settled, full = go && (["quiz", "duel", "mini", "mime", "end"].includes(s.stage) || (s.stage === "grimace" && s.grim?.step === "done" && !!s.grim.hasPic));
+      T?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); T?.classList.toggle("drawfull", full); T?.classList.toggle("dessin", s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play");
+    }
+    if (needFit) { fitSide(side); setTimeout(() => fitSide(side, true), 600); }
     const mb = side.querySelector("#meboss");
     if (mb) mb.onclick = () => { const u = `${link}&a=${S.aKey}`; const w = window.open(u, "_blank"); if (!w) location.href = u; }; // nouvel onglet : la musique d'attente continue
     const phase = s.stage + settled;
@@ -2142,15 +2266,17 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     quizMode = !!m.bankOnly;
     if (quizMode && m.minis) wheelKinds = m.duelKinds?.length ? m.duelKinds : ["calc"];
     else if (quizMode) wheelKinds = ["gage", "quiz", "mime"].filter((k) => m.content?.[k] !== false).concat(m.content?.draw ? ["draw"] : []).concat(["vf", "chaise", "pred", "dicton", "bac"].some((k) => m.content?.[k] !== false) ? ["mini"] : []).concat(m.content && !m.content.draw && ["vf", "chaise", "pred", "dicton", "bac"].every((k) => m.content[k] === false) && !["gage", "quiz", "mime"].some((k) => m.content[k] !== false) ? ["gage"] : []);
-    if (m.stage === "spinning") { motion = "spin"; settled = true; }
+    if (m.stage === "idle" || m.stage === "lobby") landed = false;
+    if (m.stage === "spinning") { motion = "spin"; settled = true; landed = false; }
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz" || m.stage === "grimace" || m.stage === "mini")) {
       const kind = m.stage === "mini" ? (m.minis && m.mini?.kind ? m.mini.kind : "mini") : m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
       if (kind === "anec") noAnec = false;
       const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOK(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOK(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
       const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOK(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
-      const target = -Math.PI / 2 - (i + 0.5) * SEG, tau = Math.PI * 2;
+      const target = -(i + 0.5) * SEG, // la flèche est à droite
+         tau = Math.PI * 2;
       from = angle; to = angle + tau * 4 + ((((target - angle) % tau) + tau) % tau);
-      t0 = performance.now(); motion = "brake"; settled = false;
+      t0 = performance.now(); motion = "brake"; settled = false; landed = false;
     }
     mix();
     applyBg(m, code);
@@ -2358,12 +2484,13 @@ setInterval(() => {
     }
   });
 }, 400);
+const ringTick = (e, l) => { if (!e.classList.contains("ring")) return false; if (e._l === l) return true; if (!(l <= e._l)) e._m = l; e._l = l; e.textContent = l; e.style.setProperty("--p", (100 * l / (e._m || 1)).toFixed(1) + "%"); return true; };
 let lastTick = -1, lastGT = -1, lastQT = -1;
 setInterval(() => { // quiz : temps pour répondre après le buzz
   document.querySelectorAll("#qt").forEach((e) => {
     if (S?.quiz?.step !== "answer") return;
     const l = Math.max(0, Math.ceil((qEnd - performance.now()) / 1000));
-    e.textContent = l ? `⏱ ${l} s` : "⏰ Trop tard !";
+    if (ringTick(e, l)) {} else e.textContent = l ? `⏱ ${l} s` : "⏰ Trop tard !";
     e.classList.toggle("hot", l <= 4);
     if (l !== lastQT && l <= 3 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) { lastQT = l; if (l > 0) beep(1000 + (3 - l) * 200, 0.08, "square", 0.3); }
   });
@@ -2372,7 +2499,7 @@ setInterval(() => { // mini-jeux : compte à rebours
   document.querySelectorAll("#mit").forEach((e) => {
     if (!S?.mini || S.mini.left == null) return;
     const l = Math.max(0, Math.ceil((miniEnd - performance.now()) / 1000));
-    e.textContent = l ? `⏱ ${l} s` : "⏰ Temps écoulé !";
+    if (ringTick(e, l)) {} else e.textContent = l ? `⏱ ${l} s` : "⏰ Temps écoulé !";
     e.classList.toggle("hot", l <= 4);
   });
 }, 250);
@@ -2398,7 +2525,7 @@ async function waitPage() {
   let c = "";
   try { c = (await (await fetch("/api/pairopen", { method: "POST" })).json()).c || ""; } catch {}
   if (!c) { app.innerHTML = `<div class="waitscr"><h1>Pas de connexion</h1><button id="again">Réessayer</button></div>`; app.querySelector("#again").onclick = () => location.reload(); return; }
-  app.innerHTML = `<div class="waitscr"><img class="logo" src="/logo.png" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « 📺 Connecter l'écran » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p></div>`;
+  app.innerHTML = `<div class="waitscr"><img class="logo" src="/img/logo.jpg" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « Connecter la télé » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p></div>`;
   // musique d'attente pendant que l'animateur règle sa partie (un appui sur OK / l'écran suffit pour la lancer)
   let waitMusic = false;
   const startWait = async () => {
@@ -2407,7 +2534,7 @@ async function waitPage() {
     await music.load("fete"); music.start();
     const t = app.querySelector(".waitscr"); if (t && !t.querySelector(".track")) t.insertAdjacentHTML("beforeend", `<p class="track sub"></p>`);
   };
-  const wb = Object.assign(document.createElement("button"), { className: "soundbtn", autofocus: true, textContent: "🔊 Appuie sur OK pour lancer la musique d'attente" });
+  const wb = Object.assign(document.createElement("button"), { className: "soundbtn", autofocus: true, textContent: "Appuie sur OK pour lancer la musique d'attente" });
   wb.onclick = startWait; document.body.append(wb); wb.focus();
   document.addEventListener("keydown", () => startWait(), { once: true });
   document.addEventListener("pointerdown", () => startWait(), { once: true });
@@ -2456,8 +2583,9 @@ function showRules(m) {
   if (m.mode !== "solo" && m.mode !== "teams") rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
   const d = document.createElement("div");
   d.className = "rules";
-  d.innerHTML = `<div class="rbox"><h1>📜 Les règles</h1>${rows.join("")}<p class="sub">L'animateur vous explique les règles… la partie démarre ensuite !</p></div>`;
+  d.innerHTML = `<div class="rbox"><h1>Les règles</h1><div class="rgrid">${rows.join("")}</div><p class="sub">L'animateur vous explique les règles, la partie démarre ensuite !</p></div>`;
   document.body.append(d);
+  { const b = d.querySelector(".rbox"), g = d.querySelector(".rgrid"); if (g && innerHeight > 680) { let f = 4; const max = innerHeight * 0.93; g.style.fontSize = f + "vh"; while (f > 1.6 && b.scrollHeight > max) { f -= 0.15; g.style.fontSize = f.toFixed(2) + "vh"; } } }
   try { say("Voici les règles. Écoutez l'animateur : il va vous les expliquer."); } catch {}
 }
 
