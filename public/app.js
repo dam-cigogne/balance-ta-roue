@@ -2866,7 +2866,7 @@ async function waitPage() {
   let c = "";
   try { c = (await (await fetch("/api/pairopen", { method: "POST" })).json()).c || ""; } catch {}
   if (!c) { app.innerHTML = `<div class="waitscr"><h1>Pas de connexion</h1><button id="again">Réessayer</button></div>`; app.querySelector("#again").onclick = () => location.reload(); return; }
-  app.innerHTML = `<div class="waitscr"><img class="logo" src="/img/logo.jpg" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « Connecter la télé » et tape ce code</p><div class="pincode">${c}</div><div class="qr mid">${qr(`${location.origin}/?pair=${c}`)}</div><p class="sub">ou scanne ce QR avec le téléphone</p></div>`;
+  app.innerHTML = `<div class="waitscr"><img class="logo" src="/img/logo.jpg" alt=""><h1>Écran prêt</h1><p>Sur le téléphone de l'animateur : ouvre la partie, touche « Connecter la télé » et tape ce code</p><div class="pincode">${c}</div><small class="tvver">v${APP_VERSION}</small></div>`;
   // musique d'attente pendant que l'animateur règle sa partie (un appui sur OK / l'écran suffit pour la lancer)
   let waitMusic = false;
   const startWait = async () => {

@@ -1265,3 +1265,5 @@ body:not(.viewer) .tv header .board.tous .tm{font-size:1em}
 /* bouton maison : petit, en haut à gauche, il ne cache plus les scores */
 body:not(.viewer) .tv~.exit{left:.5vw;right:auto;top:.6vh;bottom:auto;padding:0;margin:0;width:max(4.4vh,30px);height:max(4.4vh,30px);min-height:0;display:grid;place-items:center;font-size:max(2vh,14px);border-radius:10px}
 .tvver{right:1.2vw}
+@media (orientation:landscape){.waitscr .pincode{font-size:min(calc(34*var(--vh)),17vw);line-height:1.05}}
+@media (orientation:portrait){body.waitpage .waitscr{padding-bottom:16vh}body.waitpage .waitscr .logo{width:min(40vw,30vh)}body.waitpage .soundbtn{bottom:3vh;top:auto}}
