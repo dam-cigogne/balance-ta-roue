@@ -594,7 +594,7 @@ function guest(code) {
     on("#jkback", () => { jkPick = null; render(); });
     on("#gstop", () => send({ t: "stop" }));
     on("[data-tm]", (b) => send({ t: "team", team: +b.dataset.tm }));
-    on("[data-r]", (b) => { floatE(+b.dataset.r); send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
+    on("[data-r]", (b) => { floatE(+b.dataset.r, b); b.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], 260); send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
     on("[data-v]", (b) => send({ t: "vote", ok: b.dataset.v === "1" }));
     bindDuel();
   };
@@ -1885,10 +1885,15 @@ function flash(text, emoji) {
 }
 
 const REACTS = ["👏", "😂", "😱", "❤️", "🔥"];
-const floatE = (e) => { // l'emoji s'envole à l'écran
-  const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] || "" });
-  el.style.left = `${5 + Math.random() * 80}vw`;
-  document.body.append(el); setTimeout(() => el.remove(), 3300);
+const floatE = (e, de) => { // l'emoji s'envole à l'écran, depuis le bouton touché (de) ou depuis le bas
+  if (!REACTS[e]) return;
+  const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] }), r = de?.getBoundingClientRect(), H = innerHeight;
+  el.style.left = r ? `${r.left + r.width / 2 - 28}px` : `${5 + Math.random() * 78}vw`; document.body.append(el);
+  if (el.animate) { // animation lancée par le jeu : les réglages « Réduire les animations » du téléphone ne la font plus disparaître
+    const y = r ? r.top - 10 : H * 0.86, dx = (Math.random() - 0.5) * 90; Object.assign(el.style, { animation: "none", bottom: "auto", top: "0", fontSize: "56px", lineHeight: "1" });
+    el.animate([{ opacity: 1, transform: `translate(0,${y}px) scale(.6)` }, { opacity: 1, transform: `translate(${dx * 0.2}px,${y - 60}px) scale(1.35)`, offset: 0.12 }, { opacity: 1, transform: `translate(${dx}px,${y * 0.35}px) scale(1.2)`, offset: 0.75 }, { opacity: 0, transform: `translate(${dx * 1.2}px,${Math.max(20, y * 0.08)}px) scale(1.1)` }], { duration: 2600, easing: "ease-out", fill: "forwards" });
+  }
+  setTimeout(() => el.remove(), 2700);
 };
 /* styles du présentateur : nom affiché, vitesse, hauteur */
 const VNAT = { emma: "Emma", louise: "Louise", antoine: "Antoine", victor: "Victor" }; // voix naturelles, enregistrées d'avance (public/voix/nat)

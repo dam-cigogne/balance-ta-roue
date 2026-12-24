@@ -1047,7 +1047,7 @@ body.combo[data-cm=wheel] #photofab{top:auto;bottom:calc(34dvh + 8px);right:10px
 #awheel{background:none!important}body.awheel-on #awheel{border-bottom:2px solid #F5BE3C;background:#06122F!important}
 #playov{background:#06122F}#pstrip{background:#040B1E;border-bottom:2px solid #F5BE3C}#pstrip button{border-radius:12px;padding:12px;font-size:1rem}#pstrip #pact{font-size:1.05rem}#pstrip #pact.soft{background:var(--pan);border:1px solid var(--line);box-shadow:none}
 @media (orientation:landscape) and (max-height:620px){.anim{max-width:760px}.phone.play .ct{padding:0}.phone.play .av.xl{width:84px;height:84px}.phone.play .av.xl i{font-size:40px}.buzz,.buzz:active{width:min(54dvh,240px);height:min(54dvh,240px);margin:30px auto;font-size:3rem}body.awheel-on #abar,#abar{left:12px;right:12px;bottom:74px}body.awheel-on #anav{left:46vw}}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
+@media (prefers-reduced-motion:reduce){.set *,.set::before,.set::after{animation:none!important}}
 
 .bn h1,.bn p{text-align:left!important}.rbox>p.sub{font-size:max(1rem,2.4vh);margin-top:.4em}.react,body.combo .react{position:static}.phone .quote{text-align:center;font-size:1.6rem;line-height:1.2}
 .goalb,.goalb:active{background:var(--gold)!important;color:#0A1630!important;box-shadow:none!important}.goalb small{font-size:1.05rem}
