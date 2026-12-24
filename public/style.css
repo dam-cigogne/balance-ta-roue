@@ -1237,3 +1237,31 @@ body.combo[data-cm=duel] #cbot .phone.play:has(.batsm,.simon,.s5c) .react{displa
 /* micro : dire son prénom */
 #micnom{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:20px;background:rgba(3,8,26,.86)}#micnom .card{width:100%;max-width:420px;margin:0;text-align:center;background:#0b1c4d}#micnom h2{overflow-wrap:anywhere}#micnom button{width:100%;margin:6px 0}.mnum{font-family:Titre;font-weight:400;font-size:5rem;line-height:1.2;color:#ffcf5c}.mnum.on{width:1.6em;margin:8px auto;border-radius:50%;background:#C62828;font-size:3.4rem;line-height:1.6}
 .nomrow{display:flex;align-items:center;gap:8px;margin:8px 0}.nomrow b{flex:1;min-width:0;overflow-wrap:anywhere;text-align:left}.nomrow button{width:auto;margin:0;padding:10px 14px;flex:none}
+/* salon d'attente à la télé : tout reste en place, seules les photos du bas rétrécissent */
+body.lobbyon:not(.viewer) .stage .lobgrid .lobbychips{display:flex;gap:calc(1*var(--vh)) calc(1.4*var(--vh))}
+body.lobbyon:not(.viewer) .lobgrid .lobbychips .lp{width:max(calc(var(--ph)*1.35),calc(9*var(--vh)));max-width:none;justify-content:flex-start;gap:calc(.5*var(--vh))}
+body.lobbyon:not(.viewer) .lobgrid .lobbychips .lp b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:max(1.7vh,calc(var(--ph)*.16))!important}
+@media (orientation:landscape){
+body.lobbyon:not(.viewer) .tv .side{height:calc(60*var(--vh));justify-content:center!important;overflow:visible}
+body.lobbyon:not(.viewer) .tv .side:has(>.chips:not(.lobbychips)) .qr:not(.small){width:min(calc(30*var(--vh)),20vw)!important}
+}
+body.lobbyon:not(.viewer) .stage .lobgrid .lobbychips.dense{gap:calc(.5*var(--vh)) calc(.8*var(--vh))}
+body.lobbyon:not(.viewer) .lobgrid .lobbychips.dense .lp{width:max(calc(var(--ph)*1.35),min(8vh,10vw));gap:0}
+body.lobbyon:not(.viewer) .lobgrid .lobbychips.dense .lp b{-webkit-line-clamp:1;word-break:break-all;font-size:1.6vh!important}
+@media (orientation:landscape){
+body.lobbyon:not(.viewer) .tv .side{justify-content:flex-end!important}
+body.lobbyon:not(.viewer) .tv .side>h2{font-size:min(calc(6.6*var(--vh)),4.6vw);white-space:nowrap;text-align:left}
+body.lobbyon:not(.viewer) .tv .side .qrrow .qr:not(.small){width:min(calc(34*var(--vh)),20vw)!important}
+}
+body.lobbyon:not(.viewer) .tv .side .qrinfo p{white-space:nowrap}
+@media (orientation:portrait){body.lobbyon:not(.viewer) .tv .side .qrinfo{min-width:44vw}}
+.tvver{position:fixed;right:calc(12*var(--vh));bottom:calc(1.4*var(--vh));font-size:calc(1.9*var(--vh));opacity:.6}
+.hintbox.moitie{text-align:center;line-height:1.4;letter-spacing:0;text-transform:none}
+/* classement complet à côté de la roue */
+body:not(.viewer) .tv header .board.tous{display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--col),minmax(0,1fr));grid-template-rows:repeat(var(--lig),auto);gap:calc(.7*var(--vh)) .8vw;font-size:var(--bf,20px);margin:0}
+body:not(.viewer) .tv header .board.tous .tm{font-size:1em}
+.board.tous.serre .tm .av{display:none}
+@media (orientation:portrait){body:not(.viewer) .tv header .board.tous{grid-template-columns:repeat(max(2,var(--col)),minmax(0,1fr));grid-template-rows:repeat(var(--lig2),auto)}}
+/* bouton maison : petit, en haut à gauche, il ne cache plus les scores */
+body:not(.viewer) .tv~.exit{left:.5vw;right:auto;top:.6vh;bottom:auto;padding:0;margin:0;width:max(4.4vh,30px);height:max(4.4vh,30px);min-height:0;display:grid;place-items:center;font-size:max(2vh,14px);border-radius:10px}
+.tvver{right:1.2vw}

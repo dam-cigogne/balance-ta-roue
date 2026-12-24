@@ -41,21 +41,22 @@ const grimPhone = (s) => {
 };
 const quizTitle = (d, tn) => d.x2 ? `✖️2 Quitte ou double pour ${esc(tn || "")}` : d.steal ? `🎯 ${esc(tn || "")} tente de voler des points à ${esc(d.steal)}` : d.solo ? `❓ Quiz pour ${esc(tn || "")} seulement` : "❓ Quiz pour tous";
 const lobbyChips = (s) => {
-  if (s.lobp && s.lobp.length >= 3) return ""; // au-delà de 2 joueurs, leurs photos passent à gauche, à la place du logo
-  const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48;
+  if (s.lobp && s.lobp.length) return ""; // les photos sont toujours en bas (lobGrid) : le titre et le QR code ne bougent jamais
+  const names = s.bankOnly && !s.teams && s.names?.length ? s.names : s.last || [], n = names.length, max = 48; if (!n) return "";
   const fs = n <= 8 ? 2.2 : n <= 16 ? 1.8 : n <= 30 ? 1.5 : 1.25;
   const ph = n <= 2 ? 24 : n <= 4 ? 18 : n <= 8 ? 13 : n <= 15 ? 9.5 : n <= 28 ? 7 : 5, faces = s.lobp && s.lobp.length ? s.lobp : null; // photos des inscrits sous leur nom
   if (faces) return `<div class="chips lobbychips withfaces" style="--fs:${fs}vh;--ph:${ph}vh">${faces.slice(0, max).map((x) => `<span class="lp">${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b></span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
   return `<div class="chips lobbychips" style="--fs:${fs}vh">${names.slice(0, max).map((x) => `<span>${esc(x)}</span>`).join("")}${n > max ? `<span>+${n - max}</span>` : ""}</div>`;
 };
-const boardHtml = (s) => {
-  const b = s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
+const boardHtml = (s, tous) => { // tous : grand écran, chaque joueur a sa ligne
+  const b = (tous && s.full) || s.board || [], top = Math.max(0, ...b.map((t) => t.score ?? t.pts ?? 0));
   const rows = b.map((t, i) => {
     if (t.more) return `<div class="tm more"><b>+ ${t.more} autre${t.more > 1 ? "s" : ""} joueur${t.more > 1 ? "s" : ""}</b></div>`;
     const v = t.score ?? t.pts ?? 0, up = lastSc[t.name] !== undefined && v > lastSc[t.name]; lastSc[t.name] = v;
     return `<div class="tm ${t.active ? "on" : ""} ${top > 0 && v === top ? "lead" : ""} ${up ? "bump" : ""}" style="--c:${t.color || "#3E7BE0"}"><em>${t.rank || i + 1}</em>${t.color ? `<span class="av"><i style="background:${t.color}"></i></span>` : av(t.name, t.pid, t.face)}<b>${esc(t.name)}${t.n ? `<small>${t.n} joueur${t.n > 1 ? "s" : ""}</small>` : ""}</b><strong>${v}</strong></div>`;
   }).join("");
-  return `<div class="board">${rows || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
+  const n = b.length, col = n <= 7 ? 1 : n <= 20 ? 2 : 3;
+  return `<div class="board${tous && s.full ? ` tous${n > 20 ? " serre" : ""}` : ""}"${tous && s.full ? ` style="--col:${col};--lig:${Math.ceil(n / col)};--lig2:${Math.ceil(n / Math.max(2, col))}"` : ""}>${rows || `<p class="sub">Les scores s'afficheront ici</p>`}</div>`;
 };
 const gauge = (s) => (GROUP(s) ? boardHtml(s) : bottle(s));
 
@@ -421,7 +422,7 @@ function home() {
       <label class="file" id="photolbl">📷 Photo pour le centre de la roue (facultatif)<input id="photo" type="file" accept="image/*"></label>
       <select id="target"><option value="15">Partie courte : 15 points</option><option value="20" selected>Normale : 20 points</option><option value="30">Longue : 30 points</option><option value="custom">Autre nombre de points…</option></select>
       <input id="targetc" type="number" min="5" max="100" inputmode="numeric" placeholder="Nombre de points (5 à 100)" hidden>
-      <select id="style"><option value="fete">Musique : tubes de fête</option><option value="gims">Maître Gims &amp; co</option><option value="rapold">Rap old school (80-90-2000)</option><option value="vrac">Un peu de tout (vrac)</option><option value="disco">Disco funk</option><option value="annees80">Années 80</option><option value="annees2000">Années 2000</option><option value="latino">Latino</option></select></div>
+      <select id="style"><option value="fete">Musique : tubes de fête</option><option value="gims">Gims et Sexion d'Assaut</option><option value="rapold">Rap old school (80-90-2000)</option><option value="vrac">Un peu de tout (vrac)</option><option value="disco">Disco funk</option><option value="annees80">Années 80</option><option value="annees2000">Années 2000</option><option value="latino">Latino</option></select></div>
       <h2 class="stp">Où s'affiche la roue ?</h2>
       ${phone ? `<button class="big two" id="gom">Sur une télé<small>J'anime avec ce téléphone, la roue est sur un autre écran</small></button>
       <button class="big two" id="go">Sans télé<small>Tout se passe sur les téléphones</small></button>`
@@ -512,7 +513,8 @@ function guest(code) {
   const render = () => {
     window.__render = render;
     { // on tape dans un champ (dicton, quiz, calcul…) : on ne reconstruit pas la page tant que l'épreuve ne change pas, sinon le clavier se ferme et le champ saute
-      const ae = document.activeElement, sk = `${S.stage}|${S.mini?.kind || ""}|${S.mini?.step || ""}|${S.mini?.rd ?? ""}|${S.quiz?.step || ""}|${S.quiz?.cur ?? ""}|${S.duel?.step || ""}|${S.mime?.step || ""}|${S.hold > 0}`;
+      const ae = document.activeElement, sk = `${S.stage}|${S.mini?.kind || ""}|${S.mini?.step || ""}|${S.mini?.rd ?? ""}|${S.quiz?.step || ""}|${S.quiz?.cur ?? ""}|${S.duel?.step || ""}|${S.mime?.step || ""}|${!!S.mime?.iFound}|${S.hold > 0}`;
+      { const ms = document.getElementById("mstat"); if (ms && S.mime) { const h = mimeEtat(S.mime); if (ms.dataset.h !== h) { ms.dataset.h = h; ms.innerHTML = h; } } } // la réponse du jeu s'affiche tout de suite, sans toucher au champ (le clavier reste ouvert)
       const typing = ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.type !== "file" && app.contains(ae);
       if (typing && sk === window.__sk) { window.__pend = true; return; }
       window.__sk = sk;
@@ -758,20 +760,21 @@ async function postBg(code, key, c) { // photo de fond recadrée (1600×900) : �
   } catch { alert("Impossible d'utiliser cette photo, essaies-en une autre."); return false; }
 }
 const sendDraws = () => send({ t: "reserve", dmine: saved("btr-dmine"), dban: saved("btr-dban") });
+const DHARDS = [[0, "Faciles"], [33, "1 dur sur 3"], [50, "1 dur sur 2"], [100, "Que des durs"]], dHard = () => { const v = store.get("btr-dhard"); return v === null ? S?.dh ?? 50 : +v; }, setHard = (v) => { store.set("btr-dhard", String(v)); send({ t: "drawset", hard: v }); }; // difficulté des dessins, gardée d'une partie à l'autre
 function drawPop() { // durée du dessin et part de dessins difficiles
   document.getElementById("cpop")?.remove();
   const d = Object.assign(document.createElement("div"), { id: "cpop" });
-  const secs = [60, 90, 120, 150, 180], hards = [[0, "Que des faciles"], [33, "1 sur 3 difficile"], [50, "1 sur 2"], [100, "Que des difficiles"]];
+  const secs = [60, 90, 120, 150, 180], hards = DHARDS;
   const draw = () => {
     const sec = S?.ds || 90, hd = S?.dh ?? 50;
     d.innerHTML = `<div class="cbox"><h1>✏️ Réglages du dessin</h1><h3 class="sub">⏱ Durée</h3><div class="pillrow">${secs.map((x) => `<button class="alt ${x === sec ? "on" : ""}" data-sec="${x}">${durTxt(x).replace(" minutes", " min").replace(" minute", " min")}</button>`).join("")}</div><h3 class="sub">🔥 Difficulté</h3><div class="pillrow">${hards.map(([v, t]) => `<button class="alt ${v === hd ? "on" : ""}" data-hd="${v}">${t}</button>`).join("")}</div><button class="alt" id="dlist">📋 Liste des dessins (voir, ajouter, retirer)</button><button id="dok">✅ Fermer</button></div>`;
     d.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => send({ t: "drawset", sec: +b.dataset.sec })));
-    d.querySelectorAll("[data-hd]").forEach((b) => (b.onclick = () => send({ t: "drawset", hard: +b.dataset.hd })));
+    d.querySelectorAll("[data-hd]").forEach((b) => (b.onclick = () => setHard(+b.dataset.hd)));
     d.querySelector("#dlist").onclick = drawList;
     d.querySelector("#dok").onclick = () => d.remove();
   };
   document.body.append(d); draw();
-  const iv = setInterval(() => { if (!d.isConnected) return clearInterval(iv); const a = d.querySelector(".pillrow .on"); if (a && (+a.dataset.sec !== (S?.ds || 90) && a.dataset.sec) ) draw(); else { const h = d.querySelector("[data-hd].on"); if (h && +h.dataset.hd !== (S?.dh ?? 33)) draw(); } }, 600);
+  const iv = setInterval(() => { if (!d.isConnected) return clearInterval(iv); const a = d.querySelector(".pillrow .on"); if (a && (+a.dataset.sec !== (S?.ds || 90) && a.dataset.sec) ) draw(); else { const h = d.querySelector("[data-hd].on"); if (h && +h.dataset.hd !== (S?.dh ?? 50)) draw(); } }, 600);
 }
 async function drawList() { // tous les dessins : on peut en retirer, en ajouter (faciles ou difficiles)
   document.getElementById("cpop")?.remove();
@@ -1134,7 +1137,7 @@ function quizPhone(d) {
   let h = `<div class="card qz"><div class="qp"><p>${d.x2 ? "Quitte ou double" : d.steal ? "Vol de points" : d.solo ? "Quiz solo" : "Quiz pour tous"} · ${esc(CATS[d.cat] || d.cat)}</p><h2>${esc(d.q)}</h2></div>`;
   const qt = rond("qt");
   if (d.step === "buzz") {
-    h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">10 secondes pour répondre. Faux ou trop lent : −1 point et tu passes la prochaine question.</p>`;
+    h += d.meLocked ? `<p class="sub">⛔ Tu as raté la question d'avant : tu passes celle-ci.</p>` : d.meTried ? `<p class="sub">Tu as déjà essayé, laisse les autres.</p>` : `<button class="buzz" id="buzz">BUZZ</button><p class="sub">10 secondes pour répondre. Faux ou trop lent : −1 point${d.passe ? " et tu passes la prochaine question" : ""}.</p>`;
     if (d.tried?.length) h += `<p class="sub">❌ Déjà essayé : ${d.tried.map(esc).join(", ")}</p>`;
     if (d.hint) h += `<div class="hintbox">${esc(d.hint)}</div>`;
   } else if (d.step === "answer" && d.meWho) {
@@ -1165,6 +1168,7 @@ function duelPhone(d, side, oppName) {
 const durTxt = (sec) => (sec % 60 === 0 ? `${sec / 60} minute${sec > 60 ? "s" : ""}` : `${Math.floor(sec / 60)} min ${sec % 60} s`);
 let mtext = "", seeWord = false;
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+const mimeEtat = (m) => (m.fk?.length ? `<div class="hintbox moitie">✅ Tu as trouvé ${m.reste === 1 && m.fk.length === 1 ? "la moitié" : "une partie"} : <b>${m.fk.map(esc).join(" + ")}</b> · +1 pt<br>Cherche le reste !</div>` : `<p class="sub">${esc(m.mimer)} ${m.draw ? "dessine" : "mime"} : écris ce que c'est, le plus vite possible !</p>`) + (m.tries ? `<p class="sub">❌ Pas encore ça (${m.tries} essai${m.tries > 1 ? "s" : ""}), retente !</p>` : ""); // où en est celui qui cherche
 function mimePhone(m, boss) {
   const sees = m.me || (boss && seeWord);
   const slim = m.draw && m.step !== "ready" && m.step !== "done" && !m.me && !boss && document.body.classList.contains("embed") && !S?.tvLive; // téléphone sans télé : titre et chrono sont déjà en haut
@@ -1184,14 +1188,14 @@ function mimePhone(m, boss) {
   } else if (m.me || boss) {
     h += `<p class="sub">${m.me ? (m.draw ? "Dessine sans parler !" : "Mime sans parler !") : esc(m.mimer) + (m.draw ? " dessine" : " mime")} · les autres écrivent leur réponse sur leur téléphone. Le plus rapide gagne le plus de points.</p>`;
     if (fl.length) h += `<p class="sub">✅ Trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
-    const wrong = (m.answers || []).filter((a) => !a.ok);
+    if (m.half?.length) h += `<p class="sub">🧩 A trouvé une partie : ${m.half.map(esc).join(", ")}</p>`;
+    const wrong = (m.answers || []).filter((a) => !a.ok && !a.part);
     if (wrong.length) h += `<p class="sub">Réponses non reconnues (touche ✅ si c'est bon) :</p>` + wrong.slice(-6).map((a) => `<button class="alt" data-mok="${a.i}">✅ ${esc(a.name)} : « ${esc(a.text)} »</button>`).join("");
     h += `<button class="alt" id="mnone">⏹ Terminer</button>`;
   } else if (m.iFound) {
     h += `<h2>✅ Trouvé ! +${m.myPts} pt${m.myPts > 1 ? "s" : ""}</h2><p class="sub">Attends la fin du mime, les autres cherchent encore.</p>`;
   } else {
-    h += `<p class="sub">${esc(m.mimer)} ${m.draw ? "dessine" : "mime"} : écris ce que c'est, le plus vite possible !</p><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
-    if (m.tries) h += `<p class="sub">❌ Pas encore ça (${m.tries} essai${m.tries > 1 ? "s" : ""}), retente !</p>`;
+    h += `<div id="mstat">${mimeEtat(m)}</div><input id="mtext" maxlength="60" placeholder="Ta réponse" autocomplete="off" autocapitalize="none"><button id="manswer">Valider ma réponse</button>`;
     if (fl.length) h += `<p class="sub">Déjà trouvé : ${fl.map((f) => esc(f.name)).join(", ")}</p>`;
   }
   return h + `</div>`;
@@ -1259,7 +1263,7 @@ function bindDuel() {
   const mt = app.querySelector("#mtext");
   if (mt) {
     mt.value = mtext; mt.oninput = () => (mtext = mt.value);
-    const go = () => { if (mtext.trim()) { send({ t: "mimeanswer", text: mtext }); mtext = ""; } };
+    const go = () => { if (mtext.trim()) { send({ t: "mimeanswer", text: mtext }); mtext = ""; mt.value = ""; } };
     mt.onkeydown = (e) => { if (e.key === "Enter") go(); };
     on("#manswer", go);
     mt.focus();
@@ -1368,7 +1372,7 @@ const nomsCard = () => { // prénoms que le présentateur ne sait pas dire
   return `<div class="card"><h2>Prénoms inconnus</h2><p class="sub">Le présentateur ne sait pas les dire. Dis-les toi-même, ou laisse chacun le faire sur son téléphone. Sinon il dira « Joueur suivant ! ».</p>${L.map(([k, n, ok]) => `<div class="nomrow"><b>${esc(n)}</b>${ok ? `<button class="alt" data-nec="${k}" aria-label="Écouter ${esc(n)}">▶</button><button class="alt" data-nsup="${k}" aria-label="Effacer ${esc(n)}">✖</button>` : ""}<button class="${ok ? "alt" : "hot"}" data-nmic="${esc(n)}">🎤 ${ok ? "Refaire" : "Dire"}</button></div>`).join("")}<button class="alt" id="nomcop">Copier la liste</button></div>`;
 };
 const voiceCard = () => { const here = s.noscreen && !s.spkLive, w = here ? sndWin() : null, l = here ? hostVoices() : s.vl || [], [vN, vS, vA] = String(s.vn || "").split("##"), st = w?.__sndState?.(), ko = w?.__voix?.() === "ko"; return `<div class="card"><h2>Présentateur</h2><p class="sub">La voix qui annonce les tours et lit les questions.</p><button class="${s.voice ? "on" : "alt"}" id="voice">${s.voice ? "Voix activée" : "Voix coupée : touche pour l'activer"}</button>
-  <h3 class="vh">Voix du jeu</h3><div class="vlist">${[...Object.entries(VNAT), ["robot", "Robot"]].map(([k, n]) => `<button class="${(vN || (here ? "jeu:emma" : "")) === "jeu:" + k || (here && k === "emma" && !/^jeu:(louise|antoine|victor|robot)$/.test(vN)) ? "on" : "alt"}" data-vn="jeu:${k}">${n}</button>`).join("")}</div><p class="sub">${here ? "La musique continue pendant qu'elles parlent. " : ""}Robot lit aussi les textes écrits par les invités.</p>${here ? "" : `<h3 class="vh">Voix de l'écran</h3><div class="vlist">${[""].concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : "Automatique"}</button>`).join("")}</div>`}
+  <h3 class="vh">Voix du jeu</h3><div class="vlist">${[...Object.entries(VNAT), ["robot", "Robot"]].map(([k, n]) => `<button class="${(vN || "jeu:emma") === "jeu:" + k || (here && k === "emma" && !/^jeu:(louise|antoine|victor|robot)$/.test(vN)) ? "on" : "alt"}" data-vn="jeu:${k}">${n}</button>`).join("")}</div><p class="sub">${here ? "La musique continue pendant qu'elles parlent. " : ""}Robot lit aussi les textes écrits par les invités.</p>${!here && s.vko ? `<p class="sub">⚠️ L'écran a du mal à lire cette voix. Envoie une capture de ce message : ${esc(s.vko)}</p>` : ""}${here || !l.length ? "" : `<h3 class="vh">Voix de l'écran</h3><div class="vlist">${l.map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : "Automatique"}</button>`).join("")}</div>`}
   <h3 class="vh">Choisis le ton</h3><div class="vlist">${Object.entries(VSTYLE).map(([k, v]) => `<button class="${(vS || "normal") === k ? "on" : "alt"}" data-vs="${k}">${v[0]}</button>`).join("")}</div>
   <p class="sub">${here || l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
 const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des questions</h2><p class="sub">${s.memN ? `${s.memN} questions, gages, mimes et défis déjà posés : ils ne reviendront pas aux prochaines parties (même demain).` : "Rien de mémorisé pour l'instant."} Quand tout a été posé, la liste repart toute seule.</p><button class="alt" id="memreset">🗑 Tout remettre à zéro</button></div>`;
@@ -1697,10 +1701,11 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       document.getElementById("cpop")?.remove();
       const cc = S.content || {}, sel = new Set(["gage", "quiz", "mime", "vf", "chaise", "pred", "dicton", "bac", "grimace"].filter((k) => cc[k] !== false).concat(cc.draw === true ? ["draw"] : [])), d = Object.assign(document.createElement("div"), { id: "cpop" }); // le pop-up reprend ce qui est déjà coché dans « Au programme »
       const draw = () => {
-        d.innerHTML = `<div class="cbox"><h1>🎲 On joue à quoi ?</h1><p class="sub">Choisis ce qui sera dans la roue (au moins un)</p><div class="cpills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mimes"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"], ["dicton", "📜 Dicton"], ["bac", "🔤 Petit bac"], ["grimace", "🤪 Grimace"]].map(([k, v]) => `<button class="alt ${sel.has(k) ? "on" : ""}" data-k="${k}">${sel.has(k) ? "✅ " : ""}${v}</button>`).join("")}</div><button class="hot" id="cok" ${sel.size ? "" : "disabled"}>▶ Valider et commencer</button><button class="alt" id="ccancel">Annuler</button></div>`;
+        d.innerHTML = `<div class="cbox"><h1>🎲 On joue à quoi ?</h1><p class="sub">Choisis ce qui sera dans la roue (au moins un)</p><div class="cpills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mimes"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"], ["dicton", "📜 Dicton"], ["bac", "🔤 Petit bac"], ["grimace", "🤪 Grimace"]].map(([k, v]) => `<button class="alt ${sel.has(k) ? "on" : ""}" data-k="${k}">${sel.has(k) ? "✅ " : ""}${v}</button>`).join("")}</div>${sel.has("draw") ? `<h3 class="sub">✏️ Difficulté des dessins</h3><div class="pillrow">${DHARDS.map(([v, t]) => `<button class="alt ${v === dHard() ? "on" : ""}" data-hd="${v}">${t}</button>`).join("")}</div>` : ""}<button class="hot" id="cok" ${sel.size ? "" : "disabled"}>▶ Valider et commencer</button><button class="alt" id="ccancel">Annuler</button></div>`;
         d.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { sel.has(b.dataset.k) ? sel.delete(b.dataset.k) : sel.add(b.dataset.k); draw(); }));
+        d.querySelectorAll("[data-hd]").forEach((b) => (b.onclick = () => { setHard(+b.dataset.hd); draw(); }));
         d.querySelector("#ccancel").onclick = () => d.remove();
-        d.querySelector("#cok").onclick = () => { send({ t: "contentset", gage: sel.has("gage"), quiz: sel.has("quiz"), mime: sel.has("mime"), draw: sel.has("draw"), vf: sel.has("vf"), chaise: sel.has("chaise"), pred: sel.has("pred"), dicton: sel.has("dicton"), bac: sel.has("bac"), grimace: sel.has("grimace"), fight: sel.has("fight"), calc: sel.has("calc") }); send({ t: "start" }); d.remove(); };
+        d.querySelector("#cok").onclick = () => { if (sel.has("draw")) setHard(dHard()); send({ t: "contentset", gage: sel.has("gage"), quiz: sel.has("quiz"), mime: sel.has("mime"), draw: sel.has("draw"), vf: sel.has("vf"), chaise: sel.has("chaise"), pred: sel.has("pred"), dicton: sel.has("dicton"), bac: sel.has("bac"), grimace: sel.has("grimace"), fight: sel.has("fight"), calc: sel.has("calc") }); send({ t: "start" }); d.remove(); };
       };
       draw(); document.body.append(d);
     };
@@ -1885,6 +1890,15 @@ function flash(text, emoji) {
 }
 
 const REACTS = ["👏", "😂", "😱", "❤️", "🔥"];
+const floatTv = (e) => { // grand écran : gros emoji déplacé image par image, comme la roue (certains rétroprojecteurs ignorent les animations du navigateur)
+  if (!REACTS[e]) return;
+  const el = Object.assign(document.createElement("div"), { textContent: REACTS[e] }), W = innerWidth, H = innerHeight, k = H * 0.14, x = W * (0.06 + Math.random() * 0.8), dx = (Math.random() - 0.5) * W * 0.08, t0 = performance.now();
+  el.className = "emotv"; el.style.cssText = `position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;line-height:1;font-size:${k}px`; document.body.append(el);
+  (function pas(t) {
+    const q = Math.max(0, (t - t0) / 3200); if (q >= 1) return el.remove();
+    el.style.transform = `translate(${x + dx * Math.sin(q * 6)}px,${H - k * 1.1 - q * H * 0.8}px) scale(${q < 0.08 ? 0.5 + q * 6.25 : 1})`; el.style.opacity = q > 0.8 ? (1 - q) * 5 : 1; requestAnimationFrame(pas);
+  })(t0);
+};
 const floatE = (e, de) => { // l'emoji s'envole à l'écran, depuis le bouton touché (de) ou depuis le bas
   if (!REACTS[e]) return;
   const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] }), r = de?.getBoundingClientRect(), H = innerHeight;
@@ -2209,12 +2223,12 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const v = vN.startsWith("jeu:") ? vN.slice(4) : "";
       if (v === "robot") { if (voixOff < Date.now()) return void voixJeu(clean, "robot", vS, force, key1); } else return void voixNat(clean, VNAT[v] ? v : "emma", vS, force, key1);
       if (!force && !key1) return; // voix du téléphone (secours) : elle coupe la musique, on la garde pour les questions
-    } else if (vN.startsWith("jeu:")) return void (vN === "jeu:robot" ? voixJeu(clean, "robot", vS, force, key1) : voixNat(clean, VNAT[vN.slice(4)] ? vN.slice(4) : "emma", vS, force, key1));
+    } else if (!vN || vN.startsWith("jeu:")) return void (vN === "jeu:robot" ? voixJeu(clean, "robot", vS, force, key1) : voixNat(clean, VNAT[vN.slice(4)] ? vN.slice(4) : "emma", vS, force, key1));
     sayTel(clean, force);
   };
   // voix naturelle : la phrase est montée avec des morceaux enregistrés (phrases du jeu, prénoms, ou le surnom dit au micro)
   const nBuf = new Map(), nDec = (k, url) => { if (!nBuf.has(k)) { const p = (async () => { const c = new AbortController(), to = setTimeout(() => c.abort(), 7000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(k); const b = await r.arrayBuffer(); return await new Promise((ok, ko) => audio.decodeAudioData(b, ok, ko)); } finally { clearTimeout(to); } })(); nBuf.set(k, p); p.catch(() => nBuf.delete(k)); while (nBuf.size > 140) nBuf.delete(nBuf.keys().next().value); } return nBuf.get(k); };
-  const nClip = (v, k) => nDec(v + "|" + k, `/voix/nat/${v}/${VoixPlan.nom(k)}.mp3`);
+  const nUrl = (v, k) => `/voix/nat/${v}/${VoixPlan.nom(k)}.mp3`, nClip = (v, k) => nDec(v + "|" + k, nUrl(v, k));
   const natPlan = (t, key1) => { // liste des sons à enchaîner
     const noms = [S?.name, S?.turn?.name, ...(S?.noms || [])].map(prenom).filter(Boolean), L = VoixPlan.decoupe(t, noms, (k) => vIdx.p.has(VoixPlan.nom(k))), out = []; let trou = false;
     for (const m of L) {
@@ -2226,10 +2240,27 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   const voixNat = async (t, v, ton, force, key1) => {
     if (!audio) return; const tok = ++vTok, t0 = Date.now(); let B;
-    try { await voixIndex(); B = await Promise.all(natPlan(t, key1).map((k) => (k.r ? nDec("r|" + k.r + S.nomv[k.r], `/api/nom?r=${code}&key=${akey || store.get("btr-tv-" + code) || ""}&n=${encodeURIComponent(k.r)}&v=${S.nomv[k.r]}`).catch(() => nClip(v, "notre joueur")) : nClip(v, k)))); }
-    catch { if (tok === vTok) voixJeu(t, "robot", ton, force, key1); return; }
+    const charge = async () => { await voixIndex(); return Promise.all(natPlan(t, key1).map((k) => (k.r ? nDec("r|" + k.r + S.nomv[k.r], `/api/nom?r=${code}&key=${akey || store.get("btr-tv-" + code) || ""}&n=${encodeURIComponent(k.r)}&v=${S.nomv[k.r]}`).catch(() => nClip(v, "notre joueur")) : nClip(v, k)))); };
+    try { B = await charge().catch(charge); } // réseau capricieux : on réessaie avant de passer à la voix de secours
+    catch (e) { // l'appareil ne sait pas décoder ces sons : on les lit avec le lecteur audio ordinaire, le robot ne vient qu'en dernier
+      if (tok !== vTok) return; let e2 = null;
+      try { await voixIndex(); await natLecteur(natPlan(t, key1).map((k) => (k.r ? nUrl(v, "notre joueur") : nUrl(v, k))), VTON[ton] || 1, tok); } catch (x) { e2 = x; }
+      vEtat(`${e?.name || ""} ${e?.message || e}${e2 ? " / " + (e2.name || "") + " " + (e2.message || e2) : ""}`, !!e2);
+      if (e2 && tok === vTok) voixJeu(t, "robot", ton, force, key1); return;
+    }
+    vEtat("", false);
     if (tok !== vTok || !B.length || (!force && Date.now() - t0 > 6000)) return;
-    joueVoix(B, { grave: 0.89, aigu: 1.14, show: 1.06, lent: 0.84 }[ton] || 1, 1.5);
+    joueVoix(B, VTON[ton] || 1, 1.5);
+  };
+  const VTON = { grave: 0.89, aigu: 1.14, show: 1.06, lent: 0.84 };
+  let vDit = ""; const vEtat = (why, ko) => { if (loc || viewer) return; const w = why ? `${ko ? "robot" : "secours"} · v${APP_VERSION} · ${why.trim()}`.slice(0, 160) : ""; if (w !== vDit) { vDit = w; send({ t: "vko", why: w }); } }; // l'animateur voit pourquoi
+  const natLecteur = async (urls, r, tok) => {
+    try { vNow?.stop(); } catch {}
+    const el = new Audio(); let stop = null; const me = { stop() { try { el.pause(); } catch {} stop?.(); } }; vNow = me; clearTimeout(speakEnd); talk(true);
+    try {
+      for (const u of urls) { if (vNow !== me || tok !== vTok) break;
+        await new Promise((ok, ko) => { const to = setTimeout(() => ko(new Error("trop lent")), 12000), fin = (f) => (x) => { clearTimeout(to); f(x); }; stop = fin(ok); el.onended = fin(ok); el.onerror = fin(() => ko(new Error("lecture " + (el.error?.code || "")))); el.src = u; el.playbackRate = r; el.volume = Math.min(1, S?.sv?.v ?? 1); el.play().catch((x) => { if (vNow === me) fin(ko)(x); }); }); }
+    } finally { if (vNow === me) { vNow = null; talk(false); } }
   };
   const joueVoix = (B, r, vol) => {
     try { vNow?.stop(); } catch {}
@@ -2239,7 +2270,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   window.__micro = (on) => { micro = on; mix(); }; // on enregistre un prénom : la musique se tait
   let micro = false;
-  if (loc) voixIndex().then(() => { const w = setInterval(() => { if (!audio || !S) return; clearInterval(w); const v = String(S.vn || "").split("##")[0].slice(4); for (const k of ["la roue tourne", "au tour de", "joueur suivant", "notre joueur", "dis quand tu es pret", "c etait", "bravo", "remporte le duel", "a trouve", "question", "buzzez", "vrai ou faux"]) if (vIdx.p.has(VoixPlan.nom(k))) nClip(VNAT[v] ? v : "emma", k).catch(() => {}); }, 800); }).catch(() => {});
+  if (!viewer) voixIndex().then(() => { const w = setInterval(() => { if (!audio || !S) return; clearInterval(w); if (!loc && S.vn && !/^(##|jeu:(?!robot))/.test(S.vn)) return; const v = String(S.vn || "").split("##")[0].slice(4); for (const k of ["la roue tourne", "au tour de", "joueur suivant", "notre joueur", "dis quand tu es pret", "c etait", "bravo", "remporte le duel", "a trouve", "question", "buzzez", "vrai ou faux"]) if (vIdx.p.has(VoixPlan.nom(k))) nClip(VNAT[v] ? v : "emma", k).catch(() => {}); }, 800); }).catch(() => {});
   let voixOff = 0, voixKo = 0, vNow = null, vTok = 0; const vBuf = new Map();
   // voix fabriquée dans le téléphone (SVOX Pico) : ni internet ni voix de l'iPhone, elle est mélangée à la musique
   let vEng = null;
@@ -2287,6 +2318,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   // le texte du panneau de droite doit toujours tenir à l'écran (projecteur 16:9, iPad 4:3…) : on réduit tout jusqu'à ce que ça rentre
   const fitSide = (side, keep) => {
+    if (!viewer && S?.stage === "lobby") { side.style.zoom = ""; return; } // attente : tailles fixes, prévues pour tenir
     if (viewer && side.closest(".dessin")) { side.style.zoom = ""; return; } // dessin sans télé : la feuille prend toute la largeur
     // keep : simple vérification, on ne touche à rien si tout tient déjà
     try {
@@ -2332,6 +2364,30 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     requestAnimationFrame(loop);
   })(prev);
 
+  // attente sur la télé : photos en bas, aussi grandes que possible ; elles rétrécissent à chaque arrivée, le reste ne bouge pas
+  const lobGrid = (st, gr, fl, count) => {
+    if (!gr) { gr = Object.assign(document.createElement("div"), { className: "lobgrid", innerHTML: `<div class="chips lobbychips withfaces"></div>` }); st.appendChild(gr); }
+    const box = gr.firstElementChild, old = new Map([...box.children].map((e) => [e.dataset.k, e])), more = count - fl.length;
+    const L = fl.map((x) => [`${x.p}|${x.f}|${x.n}`, `${x.f ? `<img src="/api/face?r=${code}&p=${x.p}&v=${x.f}" alt="">` : `<i>${esc(x.n.slice(0, 1).toUpperCase())}</i>`}<b>${esc(x.n)}</b>`]);
+    if (more > 0) L.push(["more" + more, `<i>+${more}</i><b>autres</b>`]);
+    L.forEach(([k, h], i) => { // ceux qui sont déjà là restent en place, seul le nouveau apparaît
+      let e = old.get(k); if (e) old.delete(k); else { e = Object.assign(document.createElement("span"), { className: "lp", innerHTML: h }); e.dataset.k = k; }
+      if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
+    });
+    old.forEach((e) => e.remove());
+    box.classList.toggle("dense", L.length > 24);
+    let a = 4, b = 44; // en demi-vh : la plus grande taille qui tient vraiment
+    while (a < b) { const m = (a + b + 1) >> 1; box.style.setProperty("--ph", m / 2 + "vh"); if (box.offsetHeight <= gr.clientHeight) a = m; else b = m - 1; }
+    box.style.setProperty("--ph", a / 2 + "vh");
+  };
+  if (!viewer && !spk) { const re = () => { if (S?.stage === "lobby") panel(); else if (S) fitBoard(); }; addEventListener("resize", () => setTimeout(re, 60)); document.fonts?.ready.then(re).catch(() => {}); }
+
+  const fitBoard = () => { // le classement complet prend toute la place libre, sans jamais sortir de l'écran
+    const b = header.querySelector(".board.tous"); if (!b || !b.offsetParent) return;
+    const land = innerWidth > innerHeight, max = innerHeight * (land ? 0.56 : 0.3); let lo = 8, hi = Math.max(9, Math.round(Math.min(innerHeight * 0.044, innerWidth * (land ? 0.026 : 0.04))));
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; b.style.setProperty("--bf", m + "px"); if (b.offsetHeight <= max) lo = m; else hi = m - 1; }
+    b.style.setProperty("--bf", lo + "px");
+  };
   let seeK = null;
   function panel() {
     const s = S, c = s.cur;
@@ -2347,13 +2403,15 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       face = src ? Object.assign(new Image(), { src }) : null;
     }
     if (host === document.getElementById("app") || !document.body.classList.contains("combo")) decor(s);
-    patch(header, `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span class="goal">Premier à ${s.target} points</span>${s.stage === "lobby" ? "" : boardHtml(s)}` : `<span class="goal">${s.score} / ${s.target} points${s.joker ? " · 1 joker" : ""}</span>${bottle(s)}`}</div>`);
+    patch(header, `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span class="goal">Premier à ${s.target} points</span>${s.stage === "lobby" ? "" : boardHtml(s, !viewer)}` : `<span class="goal">${s.score} / ${s.target} points${s.joker ? " · 1 joker" : ""}</span>${bottle(s)}`}</div>`);
+    if (!viewer) { fitBoard(); requestAnimationFrame(fitBoard); }
     let h = "";
     document.body.classList.toggle("lobbyon", s.stage === "lobby");
     { // attente : plus il y a de joueurs, plus le logo rétrécit et plus leurs photos prennent la place
       const st = app.querySelector(".stage"), fl = s.stage === "lobby" && s.lobp ? s.lobp : [], n = fl.length;
       let gr = st?.querySelector(".lobgrid");
-      if (!st || n < 3) { gr?.remove(); document.body.dataset.lobn = ""; }
+      if (!st || n < (viewer ? 3 : 1)) { gr?.remove(); document.body.dataset.lobn = ""; }
+      else if (!viewer) lobGrid(st, gr, fl, s.count);
       else {
         document.body.dataset.lobn = n <= 5 ? "s" : n <= 12 ? "m" : n <= 24 ? "l" : "xl";
         if (!gr) { gr = document.createElement("div"); gr.className = "lobgrid"; st.appendChild(gr); }
@@ -2366,10 +2424,10 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     } // avant le départ : le logo en très grand, la roue reste une surprise
     if (viewer && s.stage === "lobby") h = `<h2>⏳ En attente du lancement</h2><p>${s.count} joueur(s) · ${GROUP(s) ? "chacun pour soi ou en équipe" : "la partie va commencer"}</p>`;
     else if (s.stage === "lobby") h = `<h2>${s.bankOnly ? "Rejoins la partie" : "Scanne et balance !"}</h2><div class="qrrow"><div class="qr">${qr(link)}</div><div class="qrinfo"><p>Scanne, ou tape le code</p><div class="code">${code}</div>
-      <p>${s.bankOnly ? `<b>${s.count} joueur${s.count > 1 ? "s" : ""}</b> sur le plateau` : `<b>${s.count} invité${s.count > 1 ? "s" : ""}</b> · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</p></div></div>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}`;
+      <p>${s.bankOnly ? `<b>${s.count} joueur${s.count > 1 ? "s" : ""}</b> sur le plateau` : `<b>${s.count} invité${s.count > 1 ? "s" : ""}</b> · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</p></div></div>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}<small class="tvver">v${APP_VERSION}</small>`;
     else if (s.stage === "spinning") h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>Appuie sur STOP !</h1></div>`;
     else if (!settled) h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>La roue ralentit…</h1></div>`;
-    else if (s.stage === "idle") h = `<div class="bn"><p>${GROUP(s) && s.turn ? (s.turn.teamName ? `Au tour de l'équipe ${esc(s.turn.teamName.replace(/^\S+ /, ""))}` : "Au tour de") : "À toi de jouer"}</p><h1 class="${lenCls(GROUP(s) && s.turn ? s.turn.name : s.name, 9, 14)}">${esc(GROUP(s) && s.turn ? s.turn.name : s.name)}</h1></div><p class="dec">${s.minis ? "La roue choisit le jeu !" : s.bankOnly ? `${progTxt(s.content).length < 26 ? progTxt(s.content) + " : la roue décide !" : "La roue décide !"}` : s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Place aux gages surprise de la maison !"}</p>${viewer ? "" : `<div class="joinrow"><div class="qr small">${qr(link)}</div><p>${s.bankOnly ? "Scanne pour rejoindre la partie" : "Encore des choses à balancer ?"}<br><b>${code}</b></p></div>`}`;
+    else if (s.stage === "idle") h = `<div class="bn"><p>${GROUP(s) && s.turn ? (s.turn.teamName ? `Au tour de l'équipe ${esc(s.turn.teamName.replace(/^\S+ /, ""))}` : "Au tour de") : "À toi de jouer"}</p><h1 class="${lenCls(GROUP(s) && s.turn ? s.turn.name : s.name, 9, 14)}">${esc(GROUP(s) && s.turn ? s.turn.name : s.name)}</h1></div><p class="dec">${s.minis ? "La roue choisit le jeu !" : s.bankOnly ? `${progTxt(s.content).length < 26 ? progTxt(s.content) + " : la roue décide !" : "La roue décide !"}` : s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Place aux gages surprise de la maison !"}</p>${viewer || GROUP(s) ? "" : `<div class="joinrow"><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?<br><b>${code}</b></p></div>`}`;
     else if (s.stage === "grimace" && s.grim) h = s.grim.step === "done"
       ? `<span class="tag">🤪 Quelle grimace !</span>${s.grim.hasPic ? `<img class="grimimg" src="/api/grim?r=${code}&p=${s.grim.pid}&v=${s.grim.v}" alt="">` : `<div class="bigico">😜</div>`}<h2>${esc(s.grim.name)} · +1 point</h2>`
       : `<span class="tag">🤪 Grimace !</span><h2>${esc(s.grim.name)}, fais la plus belle grimace de ta vie !</h2><p>Photo sur ton téléphone : 1 point dans tous les cas, et elle s'affiche en grand ici.</p>`;
@@ -2385,7 +2443,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (s.stage === "duel" && s.duel.step === "ready") h = `<span class="tag">⚡ ${esc(s.duel.aName)} contre ${esc(s.duel.oppName)}</span><h2>Prêts ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? d.aName : d.oppName);
-      h = `<span class="tag">${esc(d.aName)} contre ${esc(d.oppName)}</span>${qTv(d.q)}${d.mode === "type" && d.step !== "done" ? `<p>Réponse écrite sur le téléphone</p>` : ansTv(d.choices, d.removed, d.step === "done" ? d.good : null)}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
+      h = `<span class="tag">${esc(d.aName)} contre ${esc(d.oppName)}</span>${qTv(d.q)}${d.choices.length ? ansTv(d.choices, d.removed, d.step === "done" ? d.good : null) : d.step === "answer" ? `<p>${d.mode === "type" ? "Réponse écrite sur le téléphone" : d.mode === "qcm" ? "Choisit parmi les 4 réponses, visibles seulement sur son téléphone" : "La réponse se donne sur le téléphone"}</p>` : ""}${d.hint ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>`;
       else if (d.step === "answer") h += ltv(nm(d.who), d.tried.length ? "a la main" : `a buzzé en ${(d.ms / 1000).toFixed(2).replace(".", ",")} s`);
       else h += d.win ? ltv(nm(d.win), `gagne ! Réponse : ${esc(d.good)}`) : `<h2>Personne n'a trouvé</h2><p>Réponse : ${esc(d.good)}</p>`;
@@ -2393,7 +2451,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       h = `<span class="tag">${quizTitle(s.quiz, turnName(s))}</span>${av(turnName(s), s.turn?.pid, s.turn?.face, "xl")}<h2>${esc(turnName(s))}, tu es prêt ?</h2><p>${s.quiz.solo ? "Dès le top départ, la question s'affiche : seul(e) face à la question, 10 s pour répondre !" : "Dès le top départ, la question s'affiche : buzzez le plus vite possible !"}</p>`;
     } else if (s.stage === "quiz") {
       const d = s.quiz;
-      h = `<span class="tag">${quizTitle(d, turnName(s))} · ${CATS[d.cat] || esc(d.cat)}</span>${qTv(d.q)}${d.mode === "type" && d.step !== "done" ? `<p>Réponse écrite sur le téléphone</p>` : ansTv(d.choices, d.removed, d.step === "done" ? d.good : null)}${d.hint && d.step !== "done" ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
+      h = `<span class="tag">${quizTitle(d, turnName(s))} · ${CATS[d.cat] || esc(d.cat)}</span>${qTv(d.q)}${d.choices.length ? ansTv(d.choices, d.removed, d.step === "done" ? d.good : null) : d.step === "answer" ? `<p>${d.mode === "type" ? "Réponse écrite sur le téléphone" : d.mode === "qcm" ? "Choisit parmi les 4 réponses, visibles seulement sur son téléphone" : "La réponse se donne sur le téléphone"}</p>` : ""}${d.hint && d.step !== "done" ? `<div class="hintbox">${esc(d.hint)}</div>` : ""}`;
       if (d.step === "buzz") h += `<h2>Buzzez !</h2>${d.tried.length ? `<p class="sub">Déjà essayé : ${d.tried.map(esc).join(", ")}</p>` : ""}${d.locked?.length ? `<p class="sub">${d.locked.map(esc).join(", ")} passe${d.locked.length > 1 ? "nt" : ""} cette question</p>` : ""}`;
       else if (d.step === "answer") h += ltv(d.who, d.solo ? "répond seul(e)" : d.tried.length ? "tente sa chance" : `a buzzé en ${(d.ms / 1000).toFixed(2).replace(".", ",")} s`, d.wp, d.wf, rond("qt"));
       else h += d.win ? ltv(d.win, `Bonne réponse : ${esc(d.good)}`, d.wp, d.wf) : `<h2>${d.solo ? "Raté !" : "Personne n'a trouvé"}</h2><p>Réponse : ${esc(d.good)}</p>`;
@@ -2414,7 +2472,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const d = s.mime, fl = d.found || [];
       h = `<span class="tag">${d.draw ? "✏️ Dessine, c'est gagné !" : "🎭 Mime · " + esc(d.cat)}</span><h2>${esc(d.mimer)} ${d.draw ? "dessine" : "mime"} !</h2>`;
       if (d.step === "ready") h += `<p>Dès qu'il est prêt, c'est parti : ${d.draw ? durTxt(d.tot) : "1 minute"} au chrono${d.draw && d.lv === "h" ? " · 🔥 dessin difficile" : ""}. Les autres écrivent leur réponse sur leur téléphone !</p>`;
-      else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}`;
+      else if (d.step === "play") h += `<div class="mimetimer" id="mt"></div>${d.draw ? padHtml(false, true) : ""}<p>Les autres écrivent leur réponse sur leur téléphone</p>${fl.length ? `<p>✅ ${fl.map((f) => esc(f.name)).join(" · ")}</p>` : ""}${d.half?.length ? `<p>🧩 ${d.half.map(esc).join(" · ")} : une partie trouvée, cherche le reste !</p>` : ""}`;
       else h += `<div class="quote">${esc(d.word)}</div>${fl.length ? fl.map((f) => `<p>✅ ${esc(f.name)} · +${f.pts}</p>`).join("") : `<div class="author">Personne !</div>`}`;
     } else if (GROUP(s)) h = `<div class="author">${esc(s.winner?.name || "Fin de partie")} gagne !</div>
       <div class="card"><div class="quote">Les perdants : un gage collectif choisi par l'animateur !</div></div>
@@ -2527,7 +2585,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
 
   const feed = (m) => {
-    if (m.t === "react") return void floatE(m.e);
+    if (m.t === "react") return void (viewer ? floatE : floatTv)(m.e);
     if (m.t !== "state") return;
     const old = S; S = m; if (!shared) setGlobalS(m);
     photosTv(m);
@@ -2854,7 +2912,7 @@ function showRules(m) {
   document.querySelector(".rules")?.remove();
   const c = m.content || {}, teams = m.mode === "teams";
   const rows = [`<p class="rgoal">🏁 Objectif : <b>${m.target} points</b>${teams ? " pour ton équipe" : ""}</p>`];
-  if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · <b>10 s</b> pour répondre (20 s si tu écris) · faux ou trop lent <b class="neg">−1</b> et tu passes la question suivante · 2 jokers : 🔤 indice, ✂️ 50/50 (+5 s)</span></div>`);
+  if (c.quiz !== false) rows.push(`<div class="rrow"><b>❓ Quiz pour tous</b><span>Buzz le plus vite : réponse à choix <b class="pos">+2</b> · réponse écrite <b class="pos">+4</b> · <b>10 s</b> pour répondre (20 s si tu écris) · faux ou trop lent <b class="neg">−1</b> et tu passes la question suivante (à partir de 3 joueurs) · 2 jokers : 🔤 indice, ✂️ 50/50 (+5 s)</span></div>`);
   const MR = { bac: '🔤 <b>Petit bac</b> : un mot de la catégorie qui commence par la lettre, le plus rapide <b class="pos">+2</b>, le deuxième <b class="pos">+1</b>', dicton: '📜 <b>Dicton</b> : retrouve les mots cachés, le plus rapide <b class="pos">+2</b>, les autres bonnes réponses <b class="pos">+1</b>', vf: '⚡ <b>Vrai ou faux</b> : bonne réponse <b class="pos">+1</b>, la plus rapide <b class="pos">+2</b>', chaise: '🪑 <b>Chaise musicale</b> : le 1er à buzzer à l\'arrêt <b class="pos">+1</b>, trop tôt <b class="neg">−1</b>', pred: '🔮 <b>Pari</b> : bon pronostic <b class="pos">+1</b>, le joueur <b class="pos">+2</b> s\'il trouve' };
   const mr = Object.keys(MR).filter((k) => c[k] !== false);
   if (mr.length) rows.push(`<div class="rrow"><b>🎲 Mini-jeux</b><span>${mr.map((k) => MR[k]).join(" · ")}</span></div>`);

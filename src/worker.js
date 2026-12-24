@@ -80,14 +80,10 @@ const mimeMatch = (typed, word) => {
   const got = wk.filter((k) => tk.some((x) => near(x, k)) || (k.length >= 4 && tc.includes(k))).reduce((n, k) => n + k.length, 0); // « cow boy », « cowboy sur un cheval »… comptent aussi
   return got / total >= 0.5; // indulgent : l'essentiel du mot suffit
 };
-// moitié du mot trouvée (ex. « cactus » ou « désert » pour « Cactus dans le désert ») : demi-points
-const mimePart = (typed, word) => {
-  const t = norm(typed), w = norm(word), keys = (x) => x.split(" ").filter((k) => k && !STOP.has(k));
-  const wk = keys(w), tk = keys(t);
-  if (wk.length < 2 || !tk.length) return false;
-  const near = (a, b) => lev(a, b) <= (b.length >= 9 ? 2 : b.length >= 4 ? 1 : 0), tc = t.replace(/ /g, "");
-  return wk.some((k) => k.length >= 3 && (tk.some((x) => near(x, k)) || (k.length >= 4 && tc.includes(k))));
-};
+// phrases à plusieurs morceaux (« Plage avec un parasol ») : [mot affiché, mot comparé] de chaque morceau à trouver
+const PETITS = new Set(["avec", "dans", "entre", "ses", "son", "sa", "qui", "deux", "trois", "sous", "decore", "retourne"]);
+const morceaux = (word) => { const vu = new Set(); return String(word).split(/[\s'’\-]+/).map((x) => [x, norm(x)]).filter(([, k]) => k && !STOP.has(k) && !PETITS.has(k) && !vu.has(k) && vu.add(k)); };
+const trouves = (typed, M) => { const t = norm(typed), tk = t.split(" "), tc = t.replace(/ /g, ""); return M.filter(([, k]) => tk.some((x) => lev(x, k) <= (k.length >= 9 ? 2 : k.length >= 4 ? 1 : 0)) || (k.length >= 4 && tc.includes(k))).map(([x]) => x); };
 const clean = (s, max) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 
 export default {
@@ -117,7 +113,7 @@ export default {
           "Johnny Hallyday", "Jean-Jacques Goldman", "Michel Sardou", "Céline Dion", "Indochine", "Téléphone", "Mylène Farmer", "Francis Cabrel", "Stromae", "Angèle", "Aya Nakamura", "Jul", "Soprano", "Maître Gims", "Vianney", "Louane", "Orelsan", "PNL",
           "ABBA", "Queen", "Michael Jackson", "Madonna", "Prince", "Whitney Houston", "Elton John", "AC/DC", "Europe", "Survivor", "Bon Jovi", "Rihanna", "Beyoncé", "Lady Gaga", "Dua Lipa", "The Weeknd", "Ed Sheeran", "Coldplay", "Mark Ronson", "Pharrell Williams", "Justin Timberlake", "Shakira", "Maroon 5", "Taylor Swift",
           "Les Rita Mitsouko", "Joe Dassin", "Dalida", "Gloria Gaynor", "Boney M", "Village People", "Kool & The Gang", "Earth, Wind & Fire", "Chic", "Bee Gees", "Scorpions", "Oasis", "Mika", "David Guetta", "Martin Solveig", "Alvaro Soler", "Los del Rio", "Gipsy Kings", "Lorie", "Alizée", "Vitaa", "Slimane"],
-        gims: ["Maître Gims", "Gims", "Sexion d'Assaut", "Dadju", "Vitaa", "Soprano", "Slimane", "Dany Synthé"],
+        gims: ["Gims", "Maître Gims", "Sexion d'Assaut"], // lui et son groupe, personne d'autre (voir « seul »)
         rapold: ["IAM", "NTM", "MC Solaar", "Doc Gynéco", "Ménélik", "Passi", "Ministère A.M.E.R.", "Assassin", "Oxmo Puccino", "Booba", "Sexion d'Assaut", "Diam's", "Kery James", "Lunatic", "Fonky Family", "113", "2Pac", "The Notorious B.I.G.", "Dr. Dre", "Snoop Dogg", "Eminem", "50 Cent", "Ice Cube", "Run-DMC", "Public Enemy", "Coolio", "Missy Elliott", "Nelly", "Ludacris", "Jay-Z"],
         disco: ["Earth, Wind & Fire", "Boney M", "Kool & The Gang", "Chic", "Gloria Gaynor", "Bee Gees"],
         annees80: ["Indochine", "Jeanne Mas", "Images", "Wham!", "Cyndi Lauper", "Début de Soirée", "Michael Jackson"],
@@ -125,6 +121,7 @@ export default {
         chaise: ["Boots Randolph", "Los del Rio", "Vengaboys", "Village People", "Aqua", "Mr. President"], // chaise musicale : musique très différente des playlists
         latino: ["Daddy Yankee", "Shakira", "Luis Fonsi", "Gipsy Kings", "Enrique Iglesias", "J Balvin"],
       };
+      const seul = url.searchParams.get("style") === "gims"; // ambiance d'un seul artiste : beaucoup de ses titres, et aucun morceau où il n'est qu'invité
       const names = [...(lists[url.searchParams.get("style")] || lists.fete)].sort(() => Math.random() - 0.5).slice(0, 14); // beaucoup d'artistes différents = un vrai mélange
       try {
         // la recherche "artist:…" de Deezer mélange n'importe quoi : on passe par la fiche de l'artiste
@@ -133,8 +130,11 @@ export default {
         const found = await Promise.all(names.map(async (n) => {
           const hit = (await get(`/search/artist?limit=5&q=${encodeURIComponent(n)}`))
             .filter((x) => norm(x.name) === norm(n)).sort((x, y) => y.nb_fan - x.nb_fan)[0];
-          return hit ? (await get(`/artist/${hit.id}/top?limit=20`)).sort(() => Math.random() - 0.5).slice(0, 3) : []; // 3 titres au hasard par artiste
+          if (!hit) return [];
+          const top = await get(`/artist/${hit.id}/top?limit=${seul ? 60 : 20}`);
+          return seul ? top.filter((x) => names.some((k) => norm(k) === norm(x.artist?.name))) : top.sort(() => Math.random() - 0.5).slice(0, 3); // 3 titres au hasard par artiste
         }));
+        if (seul) { const vu = new Set(); found.splice(0, found.length, found.flat().filter((x) => { const k = norm(x.title_short || x.title); return !vu.has(k) && vu.add(k); })); } // pas deux fois le même titre
         const t = found.flat().filter((x) => x.preview).map((x) => ({ url: x.preview, title: x.title_short || x.title, artist: x.artist?.name || "" }));
         for (let i = t.length - 1; i > 0; i--) { const j = rnd(i + 1); [t[i], t[j]] = [t[j], t[i]]; }
         return json({ tracks: t });
@@ -505,6 +505,7 @@ export class Room extends DurableObject {
     const stage = g.stage;
     if (me.role === "a" && m.t === "pdel") { changed = !!g.album?.[m.id]; if (changed) await this.dropPhoto(m.id); }
     else if (me.role === "tv" && m.t === "audio") { if (!me.ro && g.tvAudio !== !!m.on) { g.tvAudio = !!m.on; changed = true; } } // l'écran dit si son son est débloqué
+    else if (me.role === "tv" && m.t === "vko") { if (!me.ro || me.spk) { const w = String(m.why || "").slice(0, 160); if (w !== (g.vko || "")) { g.vko = w; changed = true; } } } // l'écran n'arrive pas à lire la voix naturelle : l'animateur voit pourquoi
     else if (me.role === "tv" && m.t === "voices") { if ((!me.ro || me.spk) && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 40); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
@@ -768,9 +769,13 @@ export class Room extends DurableObject {
     this.ptsTo(pid, d.x2 ? -2 : -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
     if (d.solo) { d.step = "done"; return true; } // quiz pour le joueur seul : fini, sans pénalité de tour
     p.pen = true;
-    d.who = null; d.mode = null; d.at = Date.now();
-    d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
+    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); // le suivant repart de zéro
+    d.step = this.presents().every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
+  }
+  presents() { // joueurs vraiment là (téléphone connecté, ou faux joueur) : on n'attend pas la réponse d'un absent
+    const g = this.g, on = new Set(this.ctx.getWebSockets().map((s) => { try { return s.deserializeAttachment()?.pid; } catch { return null; } })), l = Object.keys(g.players).filter((id) => g.players[id].bot || on.has(id));
+    return l.length ? l : Object.keys(g.players);
   }
   quizTimeout() { // buzzé mais pas répondu à temps : même sanction qu'une mauvaise réponse
     const g = this.g, d = g.quiz;
@@ -779,8 +784,8 @@ export class Room extends DurableObject {
     d.tried.push(pid); this.ptsTo(pid, d.x2 ? -2 : -1);
     if (d.solo) { d.step = "done"; return true; }
     if (p) p.pen = true;
-    d.who = null; d.mode = null; d.at = Date.now();
-    d.step = Object.keys(g.players).every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
+    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); // le suivant repart de zéro
+    d.step = this.presents().every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
   }
 
@@ -802,10 +807,14 @@ export class Room extends DurableObject {
     const g = this.g, d = g.mime;
     if (g.stage !== "mime" || !d || d.step !== "play" || pid === d.pid || !g.players[pid] || d.found.includes(pid) || !String(text).trim()) return false;
     if (Date.now() > d.end + 1500 || Date.now() < d.at) return false;
-    if (mimeMatch(text, d.word)) { d.answers.push({ pid, text: clean(text, 60), ok: true }); return this.mimeWin(pid); }
-    if (d.answers.filter((x) => x.pid === pid).length >= 12) return false;
-    d.part ||= {};
-    if (!d.part[pid] && mimePart(text, d.word)) { d.part[pid] = 1; this.ptsTo(pid, 1); d.answers.push({ pid, text: clean(text, 60), ok: false, part: true }); return true; } // la moitié du mot : +1 (une seule fois)
+    const M = morceaux(d.word), multi = M.length >= 2, fk = ((d.fk ||= {})[pid] ||= []), neufs = multi ? trouves(text, M).filter((x) => !fk.includes(x)) : [];
+    fk.push(...neufs); // les morceaux déjà trouvés restent acquis : il ne reste qu'à trouver la suite
+    if (multi && d.draw ? fk.length >= M.length : mimeMatch(text, d.word) || (multi && fk.length >= M.length)) { d.answers.push({ pid, text: clean(text, 60), ok: true }); return this.mimeWin(pid); }
+    if (neufs.length) { // une partie de la phrase : +1 (une seule fois), et on continue à chercher
+      d.part ||= {}; if (!d.part[pid]) { d.part[pid] = 1; this.ptsTo(pid, 1); }
+      d.answers.push({ pid, text: clean(text, 60), ok: false, part: true }); return true;
+    }
+    if (d.answers.filter((x) => x.pid === pid && !x.part).length >= 12) return false;
     d.answers.push({ pid, text: clean(text, 60), ok: false }); return true;
   }
 
@@ -821,6 +830,7 @@ export class Room extends DurableObject {
     all.forEach((x) => (x.rank = 1 + all.filter((y) => y.v > x.v).length));
     return { winners: all.filter((x) => x.rank === 1), podium: all.filter((x) => x.rank > 1).slice(0, 3) };
   }
+  rangs() { const g = this.g, l = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pid: id, face: p.face || 0, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts); return l.map((x) => ({ ...x, rank: 1 + l.filter((y) => y.pts > x.pts).length })); } // tous les joueurs, ex æquo au même rang
   soloBoard() { // tableau solo : tous si 4 joueurs ou moins, sinon les 3 premiers (le classement complet = bouton de l'animateur), le joueur du moment s'il est plus loin, et « +N autres » (lisible même à 15 joueurs)
     const g = this.g;
     const all = Object.entries(g.players).map(([id, p]) => ({ name: p.name, pid: id, face: p.face || 0, pts: p.pts, active: g.turn?.pid === id })).sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, rank: i + 1 }));
@@ -1597,7 +1607,8 @@ export class Room extends DurableObject {
         g.cur = null; g.duel = null;
         let locked = Object.keys(g.players).filter((id) => g.players[id].pen); // a raté ou laissé filer la question d'avant : passe son tour
         for (const id of locked) g.players[id].pen = false;
-        if (locked.length >= Object.keys(g.players).length) locked = []; // si tout le monde avait raté, personne n'est bloqué (sinon la question n'aurait aucun joueur)
+        const la = this.presents(); locked = locked.filter((id) => id !== g.turn?.pid); // jamais celui dont c'est le tour
+        if (la.length < 3 || la.filter((id) => !locked.includes(id)).length < 2) locked = []; // à deux, ou s'il ne restait qu'un joueur pour buzzer : personne ne passe son tour
         g.quiz = { solo: this.group() && !!g.turn && Math.random() < 0.5, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
@@ -1884,7 +1895,7 @@ export class Room extends DurableObject {
         else if (side === "x") this.add(2);
         else { this.add(-1); this.bonusTo(d.opp, 1); }
       } else if (g.bankOnly) { this.duelPts(side, -1); // mauvaise réponse : on perd, l'autre peut répondre
-        if (d.tried.length < 2) { d.who = side === "x" ? "opp" : "x"; d.mode = null; } else d.step = "done";
+        if (d.tried.length < 2) { d.who = side === "x" ? "opp" : "x"; d.mode = null; d.hint = null; d.removed = []; } else d.step = "done";
       } else if (d.tried.length < 2) d.who = side === "x" ? "opp" : "x";
       else d.step = "done";
       return true;
@@ -1907,8 +1918,8 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.nomv = g.nomv || {}; base.nat = /^jeu:/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname) : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
@@ -1921,8 +1932,10 @@ export class Room extends DurableObject {
       const d = g.mime, nm = (id) => g.players[id]?.name || "";
       const secret = role !== "a" ? false : !aPid || aPid === d.pid ? false : d.step !== "done"; // animateur-joueur : ni mot ni réponses des autres
       mime = { cat: d.cat, step: d.step, at: d.at, el: d.step === "ready" ? 0 : Date.now() - d.at, tot: d.sec || (d.draw ? 120 : 60), draw: !!d.draw, lv: d.lv || "e", strokes: d.draw ? d.strokes : undefined, mimer: nm(d.pid), found: d.found.map((id) => ({ name: nm(id), pts: d.pts?.[id] || 0 })),
-        word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret };
-      if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok })); // les réponses ne vont qu'au mimeur et à l'animateur
+        word: d.step === "done" || (role === "a" && !secret) ? d.word : null, secret,
+        half: d.step === "play" ? Object.keys(d.part || {}).filter((id) => !d.found.includes(id)).map(nm) : [] }; // qui a trouvé une partie (sans dire laquelle)
+      if (role === "p" && d.step === "play" && d.fk?.[pid]?.length) { mime.fk = d.fk[pid]; mime.reste = morceaux(d.word).length - d.fk[pid].length; }
+      if ((role === "a" && !secret) || (role === "p" && d.pid === pid)) mime.answers = d.answers.map((x, i) => ({ i, name: nm(x.pid), text: x.text, ok: x.ok, part: !!x.part })); // les réponses ne vont qu'au mimeur et à l'animateur
     }
     let mini = null;
     if (g.mini) {
@@ -1990,19 +2003,21 @@ export class Room extends DurableObject {
     let quiz = null;
     if (g.quiz) {
       const d = g.quiz, nm = (id) => g.players[id]?.name || "";
-      quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who ? nm(d.who) : null, wp: d.win || d.who || null, wf: g.players[d.win || d.who]?.face || 0, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
-        good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: d.hint, removed: d.removed, said: d.said, canType: true,
+      const mien = role === "p" && d.who === pid, voit = d.step === "done" || (d.step === "answer" && d.mode === "qcm" && (mien || d.solo)); // les 4 réponses et l'indice : seulement pour celui qui a la main, sinon le suivant en profite
+      quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: voit ? d.choices : [], step: d.step, who: d.who ? nm(d.who) : null, wp: d.win || d.who || null, wf: g.players[d.win || d.who]?.face || 0, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
+        good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: mien || d.solo || d.step === "done" ? d.hint : null, removed: voit ? d.removed : [], said: d.said, canType: true,
         solo: !!d.solo, x2: !!d.x2, steal: d.steal ? g.players[d.steal]?.name || null : null, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
-      if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; }
+      if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; quiz.passe = this.presents().length >= 3; }
     }
     let duel = null;
     if (g.duel) {
-      const d = g.duel;
+      const d = g.duel, main = d.step === "answer" && (role === "p" ? (d.who === "opp" && d.opp === pid) || (d.who === "x" && d.a === pid) : (role === "x" || role === "a") && d.who === "x" && !d.a);
+      const voit = d.step === "done" || (main && (d.mode === "qcm" || !g.bankOnly)); // réponses visibles seulement par celui qui a la main
       duel = {
-        q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: d.step === "ready" ? [] : d.choices, step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
+        q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: voit ? d.choices : [], step: d.step, who: d.who, ms: d.ms, win: d.win, tried: d.tried,
         oppName: g.players[d.opp].name, aName: d.a ? g.players[d.a].name : g.name,
         good: d.step === "done" ? d.item[1] : null,
-        mode: d.mode || null, hint: d.hint || null, removed: d.removed || [], said: d.said || null, canType: !!g.bankOnly,
+        mode: d.mode || null, hint: main || d.step === "done" ? d.hint || null : null, removed: voit ? d.removed || [] : [], said: d.said || null, canType: !!g.bankOnly,
       };
     }
     if (role === "p") {
@@ -2028,7 +2043,7 @@ export class Room extends DurableObject {
         duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp", jk: g.players[pid].jk ?? 2 } : null,
         quiz,
         mini,
-        mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iFound: g.mime.found.includes(pid), myPts: g.mime.pts?.[pid] || 0, tries: g.mime.answers.filter((x) => x.pid === pid && !x.ok).length },
+        mime: mime && { ...mime, word: g.mime.pid === pid || g.mime.step === "done" ? g.mime.word : null, me: g.mime.pid === pid, iFound: g.mime.found.includes(pid), myPts: g.mime.pts?.[pid] || 0, tries: g.mime.answers.filter((x) => x.pid === pid && !x.ok && !x.part).length },
       };
     }
     // le nom de l'auteur ne part jamais avant la révélation
@@ -2043,6 +2058,7 @@ export class Room extends DurableObject {
         : g.mode === "solo" ? this.soloBoard() : null,
       winner: g.stage === "end" && tm ? tm.map((t, i) => ({ name: `${t.ico} Équipe ${t.name}`, v: g.ts[i], team: true })).sort((a, b) => b.v - a.v)[0]
         : g.stage === "end" && g.mode === "solo" ? players.map(([id, p]) => ({ name: p.name, v: p.pts, pid: id, face: p.face || 0 })).sort((a, b) => b.v - a.v)[0] || null : null, joker: g.joker, spins: g.spins, ...(g.stage === "end" && g.bankOnly ? this.podium(tm, players) : {}),
+      full: g.mode === "solo" && g.stage !== "lobby" ? this.rangs().slice(0, 60) : undefined, // classement complet, pour l'écran de la roue
       names: g.stage === "lobby" ? players.map(([, p]) => p.name) : undefined,
       lobp: g.stage === "lobby" ? players.slice(-48).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : undefined,
       count: players.length, left: all.filter((e) => !e.used).length, total: all.length,
