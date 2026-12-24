@@ -1140,3 +1140,75 @@ body.combo #cbot .facecard.facegate{display:block!important;padding:18px;margin:
 body.hasduo #anav{bottom:var(--duo);padding-bottom:6px}body.hasduo #abar{bottom:calc(74px + var(--duo))}body.hasduo .phone.anim{padding-bottom:calc(100px + var(--duo))!important}body.hasduo:has(#abar) .phone.anim{padding-bottom:calc(180px + var(--duo))!important}
 #picbig{z-index:120}
 @media (orientation:landscape) and (max-height:620px){body.hasduo{--duo:calc(42px + env(safe-area-inset-bottom))}#duo button{font-size:1rem}#playov[hidden]{display:grid}}
+/* ---------- PAGE DÉFI SUR UN SEUL ÉCRAN ---------- */
+body.combo #cbot{overscroll-behavior:contain}
+.dfpick{gap:7px}.dfpick h3{margin:0;font-size:1.02rem;line-height:1.1}
+.dfpick .dfopp{flex:none;gap:7px;margin:0 -16px;padding:3px 16px}.dfpick .dfopp button{flex:0 0 auto;max-width:150px;display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:center;text-align:left;padding:5px 11px 5px 5px;border-radius:12px}.dfpick .dfopp .av{grid-row:1/3;width:36px;height:36px;font-size:.95rem}.dfpick .dfopp b{font-size:.92rem;line-height:1.1;max-width:88px}.dfpick .dfopp small{font-size:.78rem;line-height:1.1}
+.dfpick .dfgrid{grid-template-columns:repeat(4,1fr);gap:7px;margin:0;padding:3px}.dfpick .dfgrid button{min-height:74px;padding:6px 2px 5px;gap:3px;border-radius:12px;justify-content:center}.dfpick .dfgrid svg{width:36px;height:36px}.dfpick .dfgrid b{font-size:.78rem;line-height:1.05;hyphens:none;-webkit-hyphens:none}
+.dfpick .dfgrid button.on{box-shadow:0 0 0 3px #FFCF5C}.dfpick .dfgrid button.on::after{width:22px;height:22px;top:-5px;right:-4px}
+.dffoot{position:sticky;bottom:0;z-index:4;display:flex;flex-direction:column;gap:7px;background:#06122F;border:2px solid #F5BE3C;border-radius:16px;padding:9px;box-shadow:0 -10px 24px #06122Fcc}
+.dffoot .dfsum{border:0;background:none;padding:0;gap:10px;border-radius:0}.dffoot .elogo{width:54px;height:54px;box-shadow:none}.dffoot .dfsum b{font-size:1.15rem}.dffoot .dfsum p{font-size:.95rem;margin-top:1px;line-height:1.2}
+.dffoot .howsm{margin:0;padding:6px 10px;font-size:.88rem;max-height:32dvh;overflow:auto}.dffoot .dflvl{gap:7px}.dffoot .dflvl button{padding:9px 4px;font-size:.98rem}
+.dfpick .dffoot #migo{position:static;margin:0;padding:14px;font-size:1.3rem}
+.phone.play:has(.dfpick) .react,.phone.play:has(.dfpick) #seetv,.phone.play:has(.dfpick) .turnline{display:none}
+.phone.play:has(.dfpick){padding-bottom:10px}
+.anim .dffoot{bottom:calc(72px + var(--duo))}
+@supports selector(:has(a)){ /* la grille prend exactement la place restante */
+.phone.play:has(.dfpick){box-sizing:border-box;height:100dvh;min-height:0}body.combo #cbot .phone.play:has(.dfpick){height:100%}
+.phone.play .dfpick{flex:1 1 0;min-height:0}.phone.play .dfpick .dfgrid{flex:1 1 0;min-height:0;grid-auto-rows:minmax(58px,1fr);overflow-y:auto}.phone.play .dfpick .dfgrid button{min-height:0}.phone.play .dfpick .dffoot{flex:none;margin-top:auto}}
+@media (orientation:landscape) and (max-height:620px){.dfpick h3{display:none}.dfpick .dfgrid{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}.dffoot{display:grid;grid-template-columns:1fr auto;align-items:center}.dffoot .howsm{display:none}.dffoot .dflvl{grid-column:1/-1;order:3}.dffoot .elogo{width:40px;height:40px}.dfpick .dffoot #migo{padding:12px 16px;font-size:1.05rem;width:auto}}
+@media (max-height:640px) and (orientation:portrait){.dfpick .dfgrid svg{width:28px;height:28px}.dfpick .dfgrid b{font-size:.74rem}.dffoot .elogo{width:42px;height:42px}.dffoot .stake{display:none}.dfpick h3{font-size:.92rem}.dfpick .dffoot #migo{padding:11px;font-size:1.15rem}}
+.dfpick .dfgrid button{padding:4px 0;gap:1px}.dfpick .dfgrid svg{width:31px;height:31px}.dfpick .dfgrid b{font-size:.74rem;padding:0 2px}
+.dfpick .dfopp{position:relative}
+@media (min-height:720px) and (orientation:portrait){.dfpick .dfgrid svg{width:34px;height:34px}}
+@media (max-height:640px) and (orientation:portrait){.dfpick h3{display:none}.dfpick .dfgrid svg{width:24px;height:24px}.dfpick .dfgrid b{font-size:.7rem;line-height:1}.dfpick .dfgrid{gap:6px}.dffoot .howsm{display:none}}
+@supports selector(:has(a)){@media (max-height:640px) and (orientation:portrait){.phone.play .dfpick .dfgrid{grid-auto-rows:minmax(50px,1fr)}}}
+@media (orientation:landscape) and (max-height:620px){.dfpick .dfopp{padding-right:70px}.dfpick .dfgrid svg{width:24px;height:24px}.dffoot{padding:6px 9px}.dffoot .stake{display:none}.dfpick .dffoot #migo{padding:9px 16px}}
+#sndfr{position:fixed;left:0;bottom:0;width:4px;height:4px;border:0;opacity:.01;pointer-events:none;z-index:-1}
+.vh{margin:14px 0 6px;font-family:Titre;font-weight:400;font-size:1.1rem}.vlist{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vlist button{margin:0;padding:11px 6px;font-size:.98rem;overflow-wrap:anywhere}
+/* jeux à deux : la grille tient dans la hauteur */
+body.combo[data-cm=duel] #cbot .phone.play>.card>h2:first-child{display:none}
+body.combo #cbot .batg,body.combo #cbot .tttg,body.combo #cbot .simon,body.combo #cbot .oddgrid{max-width:min(100%,300px,36dvh);margin-left:auto;margin-right:auto}body.combo #cbot .batg .bcell{min-height:0}
+/* ---------- TABLETTES ---------- */
+@media (min-width:700px) and (min-height:760px){
+html:has(.phone){font-size:20px}.phone{max-width:640px}.phone.home2{max-width:760px}
+.dfpick .dfgrid svg{width:52px;height:52px}.dfpick .dfgrid b{font-size:.86rem}.dfpick .dfopp .av{width:48px;height:48px}.dffoot .elogo{width:74px;height:74px}
+body.combo #cbot .batg,body.combo #cbot .tttg,body.combo #cbot .simon,body.combo #cbot .oddgrid{max-width:min(100%,440px,40dvh)}
+body.hasduo{--duo:calc(70px + env(safe-area-inset-bottom))}}
+/* grand écran couché, sans télé : roue à gauche, jeu à droite */
+@media (orientation:landscape) and (min-height:621px){
+body.combo #app{flex-direction:row}body.combo #cbar{display:none!important}
+body.combo #ctop,body.combo[data-cm] #ctop{flex:0 0 50vw!important;height:100dvh;min-width:0}body.combo #ctop .tv,body.combo[data-cm] #ctop .tv{height:100dvh!important;display:flex;flex-direction:column!important;align-items:center;justify-content:center!important;gap:1.6dvh;padding:2dvh 2vw;overflow:hidden}
+body.combo #ctop .stage{width:auto;flex:none}body.combo[data-cm] #ctop #wheel{width:min(44vw,58dvh)!important;height:min(44vw,58dvh)!important}
+body.combo[data-cm=wheel] #ctop .tv>header{display:block;width:100%;flex:none}body.combo[data-cm=duel] #ctop .tv>header,body.combo[data-cm=duel] #ctop .stage{display:none!important}body.combo[data-cm=duel] #ctop .side{display:flex!important}
+body.viewer .tv header .scorebox{display:block;width:100%}body.viewer .tv header .board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:6px;margin:0}body.combo #ctop .side{width:100%;text-align:center;align-items:center;justify-content:center;font-size:min(2.6dvh,1.9vw)}
+body.combo #cbot{flex:1 1 0;width:0;min-width:0;height:100dvh}body.combo #cbot .phone{max-width:none;padding-left:20px;padding-right:20px}body.combo #cbot .phone.play:not(:has(.dfpick)){min-height:100%;justify-content:center;box-sizing:border-box}
+body.combo[data-cm=wheel] #cbot .buzz{--b:min(34vw,46dvh)}body.combo[data-cm=duel] #cbot .phone.play>.card>h2:first-child{display:block}
+body.combo[data-cm] #photofab{top:10px;right:10px;bottom:auto}body.combo[data-cm] .soundbtn{top:10px!important;left:10px!important;right:auto!important;bottom:auto!important}.dfpick .dfopp{padding-right:70px}
+body.combo[data-cm=drawme] #ctop{flex:0 0 0!important}}
+/* jeux à deux sans télé : le chrono et le tour sont déjà dans le bandeau du haut */
+body.combo #cbot .howsm{margin:0;padding:6px 10px;font-size:.9rem}
+@media (orientation:portrait){body.combo[data-cm=duel] #cbot .card:has(.pdkb,.batg,.tttg) .mimetimer,body.combo[data-cm=duel] #cbot .card:has(.pdkb) .author{display:none}
+body.combo #cbot .pdsvg{width:auto;height:min(19dvh,190px)}body.combo #cbot .pdl{font-size:min(6vw,30px)}body.combo #cbot .pdwrap{margin:4px 0}body.combo #cbot .pdkb{gap:6px;margin:8px 0 0}body.combo #cbot .pdk{padding:min(1.35dvh,14px) 0}}
+#askpic{position:fixed;inset:0;z-index:95;background:#030816d9;display:flex;align-items:center;justify-content:center;padding:18px}#askpic .card{width:min(100%,460px);background:#0A1F52;border:2px solid #F5BE3C;text-align:center;padding:22px 18px}#askpic .bigico{font-size:3.4rem}#askpic h2{font-size:2rem;margin:6px 0}#askpic p{color:#DCE8FF;line-height:1.35;margin:0 0 14px}#askpic button{width:100%;margin:10px 0 0}
+.askb{width:100%;margin:0;background:#0A1F52;color:#fff;border:2px solid #F5BE3C;box-shadow:none;font-size:1.05rem;padding:14px 8px}
+.floaty{z-index:130}
+/* fin de la roue sans télé : les deux joueurs sur une ligne, jamais coupés */
+body.combo[data-cm=wheel] #ctop .vs{gap:10px;align-items:center;flex:none}body.combo[data-cm=wheel] #ctop .vs>div{flex:0 1 auto;flex-direction:row;gap:7px;min-width:0}body.combo[data-cm=wheel] #ctop .vs>div:last-child{flex-direction:row-reverse}
+body.combo[data-cm=wheel] #ctop .vs .av.xl{width:38px;height:38px;border-width:2px;flex:none}body.combo[data-cm=wheel] #ctop .vs .av.xl i{font-size:1.1rem}body.combo[data-cm=wheel] #ctop .vs b{font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:27vw}body.combo[data-cm=wheel] #ctop .vs .df{font-size:1.35rem}body.combo[data-cm=wheel] #ctop .eprow{display:none}
+/* jeux à deux : tout dans la hauteur, sur chaque appareil */
+body.combo #cbot .simonmsg{font-size:1.02rem;line-height:1.25;margin:4px 0;padding:6px}
+body.combo #cbot .batmsg{font-size:1rem;margin:4px 0;padding:6px 8px}body.combo #cbot .card:has(.batsm)>p.sub{font-size:.84rem;margin:3px 0;line-height:1.2}
+@media (orientation:portrait){body.combo #cbot .card:has(.batsm)>.batg{max-width:min(100%,29dvh)}body.combo #cbot .batsm .batg{max-width:14dvh;gap:2px}body.combo #cbot .batsm .bcell{font-size:.8rem;border-radius:4px}body.combo #cbot .card:has(.batsm) .calcscore{display:none}
+body.combo[data-cm=duel] #cbot .card:has(.simon,.oddgrid,.s5c) .mimetimer{display:none}}
+@media (orientation:portrait) and (max-height:640px){body.combo[data-cm=duel] #cbot .howsm,body.combo[data-cm=duel] #cbot .phone.play:has(.card) .react{display:none}body.combo[data-cm=duel] #cbot .card{padding:10px 12px}body.combo #cbot .batg,body.combo #cbot .tttg,body.combo #cbot .simon,body.combo #cbot .oddgrid{max-width:min(100%,32dvh)}body.combo #cbot .chcol button,body.combo #cbot .chcol .hot{padding:11px 10px}}
+@media (orientation:landscape){ /* la partie gauche montre déjà les scores, le chrono et les règles du tour */
+body.combo[data-cm=duel] #cbot .card .calcscore,body.combo[data-cm=duel] #cbot .card .howsm,body.combo[data-cm=duel] #cbot .card .mimetimer,body.combo[data-cm=duel] #cbot .phone.play:has(.card) .react{display:none}
+body.combo[data-cm=duel] #cbot .card:has(.pdkb,.batsm,.tttg) .author{display:none}
+body.combo #cbot .card:has(.pdkb) .pdwrap{display:none}
+body.combo #cbot .card:has(.batsm){display:grid;grid-template-columns:3fr 2fr;gap:4px 14px;align-items:center}body.combo #cbot .card:has(.batsm)>*{grid-column:1/-1}body.combo #cbot .card:has(.batsm)>.batg{grid-column:1;grid-row:3}body.combo #cbot .card:has(.batsm)>.batsm{grid-column:2;grid-row:3}body.combo #cbot .card:has(.batsm)>p.sub{display:none}
+body.combo #cbot .batg,body.combo #cbot .tttg,body.combo #cbot .simon,body.combo #cbot .oddgrid,body.combo #cbot .card:has(.batsm)>.batg{max-width:min(100%,58dvh)}body.combo #cbot .oddgrid{max-width:min(100%,62dvh)}}
+@media (orientation:landscape) and (max-height:620px){body.combo[data-cm=duel] #cbot .card{padding:8px 12px}body.combo[data-cm=duel] #cbot .phone{padding-top:6px;padding-bottom:6px;padding-right:62px}body.combo #cbot .card>*{margin-top:3px;margin-bottom:3px}body.combo #cbot .pdk{padding:8px 0}body.combo #cbot .reflex{min-height:0;height:52dvh;margin:4px 0}body.combo #cbot .goalb{padding:10px 4px}body.combo #cbot .chcol{display:grid;grid-template-columns:1fr 1fr;gap:6px}body.combo #cbot .chcol button{margin:0;padding:10px 8px}body.combo #cbot .calcq{font-size:1.3rem}body.combo #cbot .simonmsg{font-size:.85rem}body.combo #cbot .oc{font-size:1rem;padding:0}}
+body.combo[data-cm=duel] #cbot .phone.play:has(.batsm,.simon,.s5c) .react{display:none}
+@media (orientation:portrait){body.combo #cbot .card:has(.batsm)>.batg{max-width:min(100%,27dvh)}}
+@media (orientation:landscape) and (max-height:620px){body.combo #cbot .card:has(.s5c) .reflex,body.combo #cbot .hotbtn{height:32dvh}body.combo #cbot .simon{max-width:46dvh}}

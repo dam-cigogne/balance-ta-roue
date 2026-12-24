@@ -165,6 +165,7 @@ const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Ro
 const games = () => { try { return JSON.parse(store.get("btr-games")) || []; } catch { return []; } };
 const forget = (url) => store.set("btr-games", JSON.stringify(games().filter((g) => g.url !== url)));
 const remember = (m) => {
+  if (Q.get("loc")) return;
   const url = location.pathname + location.search, old = games().find((g) => g.url === url);
   if (old && old.title === titleOf(m)) return;
   store.set("btr-games", JSON.stringify([{ url, title: titleOf(m), role: m.role, date: new Date().toLocaleDateString("fr-FR"), time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) }, ...games().filter((g) => g.url !== url)].slice(0, 12)));
@@ -482,7 +483,7 @@ function home() {
 const CHALMARK = "<!--defi-->";
 function guest(code) {
   const embed = Q.get("embed");
-  if (Q.get("ov")) document.body.classList.add("ovp"); // écran joueur ouvert depuis le téléphone animateur
+  if (Q.get("ov")) { document.body.classList.add("ovp"); for (const ev of ["click", "touchend"]) document.addEventListener(ev, () => { try { window.parent !== window && window.parent.__kick?.(); } catch {} }, true); } // écran joueur ouvert depuis le téléphone animateur
   let app = document.getElementById("app"); // devient la moitié basse quand la roue s'affiche en haut (sans télé)
   let tvFeed = null, tvPrev = null;
   const setupCombo = () => { // roue en haut, jeu en bas : une seule page, une seule connexion
@@ -544,7 +545,7 @@ function guest(code) {
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     if (s.noscreen && s.stage === "lobby") body = body + `<p class="sub" style="margin:6px 12px">💡 Sans télé, ton téléphone fait la télé : la roue en haut, ton jeu en bas.</p>`;
-    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += GROUP(s) ? (s.stage === "lobby" || s.stage === "idle") && !(s.myTurn && s.stage === "idle") && !s.rulesOpen ? `<button class="alt picbtn" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>📷 ${s.pics ? `Photos envoyées : ${s.pics} sur 3` : "Envoyer une photo de la soirée"}</button>` : "" : `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
+    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += GROUP(s) ? (s.stage === "lobby" || s.stage === "idle") && !(s.myTurn && s.stage === "idle") && !s.rulesOpen ? `<button class="alt picbtn" id="sendpic" ${s.pics >= s.picMax ? "disabled" : ""}>📷 ${s.pics ? `Photos envoyées : ${s.pics} sur ${s.picMax}` : "Envoyer une photo de la soirée"}</button>` : "" : `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = GROUP(s) && s.myFace && s.stage === "lobby" ? `<div class="row facerow"><button class="alt" id="selfie">Refaire mon selfie</button><button class="alt" id="gal">Galerie</button></div>` : GROUP(s) && !s.myFace && s.stage !== "end" && !s.duel && !s.mime && !s.quiz ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
@@ -563,6 +564,7 @@ function guest(code) {
     document.body.classList.toggle("ns", !!s.noscreen);
     decor(s);
     patch(app, `<div class="phone play"><div class="who">${av(s.me, s.mePid, s.myFace)}<b>${esc(s.me)}</b>${s.rk && s.stage !== "lobby" ? `<span>${s.rk === 1 ? "1er" : s.rk + "e"} sur ${s.np}</span>` : ""}<em>${s.team ? `${s.team.ico} ${s.team.score} pt${s.team.score > 1 ? "s" : ""}` : `${s.pts} pt${s.pts > 1 ? "s" : ""}`}</em></div>${sobre(body).replace(CHALMARK, s.canChal ? `<button class="chalfab" id="chalbtn">Lancer un défi<small>${s.dfl} restant${s.dfl > 1 ? "s" : ""}</small></button>` : "")}</div>`);
+    { const pk = `${s.stage}|${s.mini?.type || ""}|${s.mini?.step || ""}|${s.quiz?.step || ""}`; if (window.__pk !== pk) { window.__pk = pk; app.scrollTop = 0; const o = app.querySelector(".dfopp .on"); if (o) o.parentNode.scrollLeft = o.offsetLeft - o.parentNode.offsetLeft - 16; } } // nouvelle étape : on repart du haut
     enter(app.firstElementChild, `${s.stage}|${s.hold > 0}|${s.mini?.type || ""}|${s.mini?.step || ""}|${s.quiz?.step || ""}|${s.myTurn}`);
     on("#ovrules", () => { try { window.parent.document.querySelector("#rulesshow")?.click(); } catch {} });
     const t = app.querySelector("#txt");
@@ -590,9 +592,18 @@ function guest(code) {
     on("#jkback", () => { jkPick = null; render(); });
     on("#gstop", () => send({ t: "stop" }));
     on("[data-tm]", (b) => send({ t: "team", team: +b.dataset.tm }));
-    on("[data-r]", (b) => { send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
+    on("[data-r]", (b) => { floatE(+b.dataset.r); send({ t: "react", e: +b.dataset.r }); navigator.vibrate?.(30); });
     on("[data-v]", (b) => send({ t: "vote", ok: b.dataset.v === "1" }));
     bindDuel();
+  };
+  const askPic = (m) => { // l'animateur demande une photo à tout le monde
+    const k = "btr-ask-" + code, seen = +(store.get(k) || 0), box = document.getElementById("askpic");
+    if (!joined || !m.askP || m.askP <= seen || m.pics >= m.picMax) return void box?.remove();
+    if (box || !(m.pause || ["lobby", "idle", "end", "reveal"].includes(m.stage)) || (m.myTurn && m.stage === "idle" && !m.pause)) { if (box && !m.pause && !["lobby", "idle", "end", "reveal"].includes(m.stage)) box.remove(); return; } // jamais pendant une épreuve
+    const d = Object.assign(document.createElement("div"), { id: "askpic" });
+    d.innerHTML = `<div class="card"><div class="bigico">📸</div><h2>Une photo !</h2><p>Envoie la photo que tu veux : un selfie, un souvenir, un dossier… Elle peut passer à l'écran !</p><button class="big" data-ap2="1">Prendre ou choisir une photo</button><button class="alt" data-ap2="0">Pas maintenant</button></div>`;
+    d.onclick = (e) => { const b = e.target.closest("[data-ap2]"); if (!b) return; store.set(k, String(S.askP)); if (b.dataset.ap2 === "1") pick.click(); d.remove(); };
+    document.body.append(d);
   };
   let pickedTeam = null, nn = [];
   const form = (name, mode, teams) => {
@@ -614,6 +625,7 @@ function guest(code) {
     on("#fsel", () => selfie.click()); on("#fgal", () => gallery.click());
   };
   connect(code, () => ({ t: "hello", role: "p", token, ...(embed ? { embed: 1 } : Q.get("p") ? { wantTv: 1 } : {}), ...(joined ? who : {}) }), (m) => {
+    if (m.t === "react") return void floatE(m.e);
     if (m.t === "needName") { nn = [m.name, m.mode, m.teams]; return form(...nn); }
     if (m.t === "exists") {
       app.innerHTML = `<div class="phone"><h1>Balance<br>ta Roue</h1><div class="card"><h2>${esc(m.who)} est déjà inscrit(e)</h2><p class="sub">C'est toi ? Tu retrouves ta place, tes envois et tes points sur ce téléphone.</p><button id="me">✅ Oui, c'est moi</button><button class="alt" id="notme">Non, une autre personne</button></div></div>`;
@@ -627,7 +639,7 @@ function guest(code) {
       if (m.hold === 0 && m.tv.hold > 0) m.tv.hold = 0;
       tvFeed(m.tv);
     }
-    if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; comboMode(m); if (m.duel?.step === "buzz" || m.quiz?.step === "buzz" || (m.mini?.type === "chaise" && m.mini.step === "buzz")) navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
+    if (m.t === "state") { if (S && S.stage !== m.stage) flash = ""; S = m; comboMode(m); askPic(m); if (m.duel?.step === "buzz" || m.quiz?.step === "buzz" || (m.mini?.type === "chaise" && m.mini.step === "buzz")) navigator.vibrate?.(200); if (m.mime && m.mime.at !== mimeKey) { mimeKey = m.mime.at; mimeT0 = performance.now() - (m.mime.el || 0); } render(); }
   });
 }
 
@@ -996,14 +1008,14 @@ function duelReady(d, s, me, boss) { // page de préparation d'un défi ou d'un 
   let sum = `<div class="dfsum">${eprLogo(k)}<div><b>${EPR[k][0]}${k === "calc" ? ` · ${{ facile: "facile", moyen: "moyen", dur: "dur" }[d.lvl] || ""}` : ""}</b><p>${rule}</p><p class="stake"><em>+2</em> au gagnant${d.chal || d.type !== "fight" ? " · <u>−2</u> au perdant" : ""}</p></div></div>`;
   if (d.type === "game" && GAMEHOW[d.kind]) sum += `<details class="howsm"><summary>Les règles en détail</summary>${GAMEHOW[d.kind]}</details>`;
   const T = me ? "Ton" : "Son";
-  if (pick) {
-    h += `<h3>${T} adversaire</h3><div class="dfopp">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${av(o.name, o.pid, o.face)}<b>${esc(o.name)}</b><small>${o.pts} pt${o.pts > 1 ? "s" : ""}</small></button>`).join("")}</div>`;
-    h += `<h3>${T} épreuve</h3>${sum}`;
-    if (k === "calc") h += `<div class="dflvl">${[["facile", "Facile"], ["moyen", "Moyen"], ["dur", "Dur"]].map(([q, n]) => `<button class="alt ${d.lvl === q ? "on" : ""}" data-mcl="${q}">${n}</button>`).join("")}</div>`;
+  if (pick) { // tout tient sur un écran : adversaires, épreuves, puis la règle de l'épreuve choisie juste au-dessus du bouton
+    const lv = k === "calc" ? `<div class="dflvl">${[["facile", "Facile"], ["moyen", "Moyen"], ["dur", "Dur"]].map(([q, n]) => `<button class="alt ${d.lvl === q ? "on" : ""}" data-mcl="${q}">${n}</button>`).join("")}</div>` : "";
+    h = `<div class="dfpage dfpick"><h3>${T} adversaire</h3><div class="dfopp">${(d.opts || []).map((o) => `<button class="alt ${o.cur ? "on" : ""}" data-mcvs="${o.pid}">${av(o.name, o.pid, o.face)}<b>${esc(o.name)}</b><small>${o.pts} pt${o.pts > 1 ? "s" : ""}</small></button>`).join("")}</div>`;
     if (d.chal) h += `<div class="dfgrid">${Object.keys(EPR).filter((q) => !d.kinds || d.kinds.includes(q)).map((q) => `<button class="${q === k ? "on" : ""}" style="--k:${EPR[q][1]}" data-mct="${q}"><svg viewBox="0 0 64 64" aria-hidden="true">${EPR[q][3]}</svg><b>${EPR[q][0]}</b></button>`).join("")}</div>`;
-  } else if (mine) h += `<h2>${d.chal ? `${esc(d.a)} te défie !` : `Tu joues contre ${esc(d.a)}`}</h2>`;
-  if (!pick) h += sum;
-  return h + (pick ? `<button class="hot" id="migo">${d.chal ? "Lancer le défi" : "C'est parti"}</button>` : `<p class="sub">${esc(t)} lance quand il est prêt.</p>`) + `</div>`;
+    return h + `<div class="dffoot">${sum}${lv}<button class="hot" id="migo">${d.chal ? "Lancer le défi" : "C'est parti"}</button></div></div>`;
+  }
+  if (mine) h += `<h2>${d.chal ? `${esc(d.a)} te défie !` : `Tu joues contre ${esc(d.a)}`}</h2>`;
+  return h + sum + `<p class="sub">${esc(t)} lance quand il est prêt.</p></div>`;
 }
 function miniPhone(d, s, boss) {
   const me = !boss && (d.chal ? d.myChal : s.myTurn), t = d.chal ? d.a : d.turnName || s.turn?.name || "";
@@ -1236,7 +1248,13 @@ const saved = (k) => { try { return JSON.parse(store.get(k)) || []; } catch { re
 const ATABS = [["jeu", "Jeu", "🎡"], ["joueurs", "Joueurs", "👥"], ["musique", "Musique", "🎵"], ["reglages", "Réglages", "⚙️"]];
 function remote(code, role, key) {
   let atab = "jeu", face2 = false;
-  let picId = null, albBack = false, photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
+  const hostVoices = () => { try { return [...new Set(speechSynthesis.getVoices().filter((v) => /^fr/i.test(v.lang)).map((v) => v.name))].slice(0, 40); } catch { return []; } };
+  if (role === "a") {
+    window.__kick = () => { const f = document.getElementById("sndfr"); try { const w = f?.contentWindow; if (!w?.__startShow || !S?.noscreen) return false; if (!w.__started()) w.__startShow(); w.__wake?.(); return true; } catch { return false; } }; // appelé à chaque appui : l'iPhone n'autorise le son que pendant un appui
+    for (const ev of ["click", "touchend"]) document.addEventListener(ev, () => window.__kick(), true);
+    try { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged", () => { if (S) window.__render?.(); }); } catch {}
+  }
+  let askN = null, picId = null, albBack = false, photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
   let synced = false;
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
@@ -1268,6 +1286,11 @@ function remote(code, role, key) {
       patch(d, `<button class="${p ? "" : "on"}" data-duo="a">Animateur</button><button class="${p ? "on" : ""} ${!p && mine ? "call" : ""}" data-duo="p">${!inn ? "Je joue aussi" : !p && mine ? "À toi de jouer" : "Joueur"}</button>`);
     };
     window.__duo = duo; duo();
+    if (role === "a") { // le son sort de ce téléphone quand il n'y a pas de télé
+      let sf = document.getElementById("sndfr");
+      if (s.noscreen && !sf) { sf = Object.assign(document.createElement("iframe"), { id: "sndfr", src: `/?spk=${code}&a=${key}&loc=1${/[?&]son=iphone/.test(location.search) ? "&son=iphone" : ""}`, title: "Son", tabIndex: -1 }); sf.setAttribute("aria-hidden", "true"); sf.allow = "autoplay"; document.body.append(sf); }
+      if (!s.noscreen && sf) sf.remove();
+    }
     window.__strip = () => { // barre de commandes de l'animateur quand il joue aussi
       const ov = document.getElementById("playov"); if (!ov) return;
       const A = bossAct();
@@ -1301,11 +1324,14 @@ function remote(code, role, key) {
     const apple = (term) => term ? `<a class="apple" data-ap="${esc(term)}" target="_blank" rel="noopener" href="https://music.apple.com/fr/search?term=${encodeURIComponent(term)}">🍎 En entier sur Apple Music</a>` : "";
     const IDEAS = ["Alexandra Lamy","Stromae Alors on danse","Daft Punk One More Time","Gloria Gaynor I Will Survive","Earth Wind Fire September","ABBA Dancing Queen","Michael Jackson Billie Jean","Queen Don't Stop Me Now","Magic System Premier gaou","Claude François Alexandrie","Indochine L'aventurier","Johnny Hallyday Allumer le feu","Gims Sois pas timide","Aya Nakamura Djadja","Julien Clerc Ce n'est rien","Pharrell Williams Happy","Mika Relax Take It Easy","Bruno Mars Uptown Funk","Tryo Hymne de nos campagnes","Les Rois Mages Boule de neige"].slice(1);
     const contentCard = () => `<div class="card">${s.stage === "lobby" && s.bankOnly && !s.minis ? `<p class="sub">🎲 Le programme (gages, quiz, mimes…) se choisit au moment de « Commencer le jeu ».</p>` : `<h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"], ["dicton", "📜 Dicton"], ["bac", "🔤 Petit bac"], ["grimace", "🤪 Grimace"]].filter(() => !s.minis).map(([k, v]) => `<button class="alt ${(k === "draw" ? s.content?.draw === true : s.content?.[k] !== false) ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>`}${s.bankOnly ? `<h2>⚔️ Défis face à face</h2><p class="sub">Les épreuves que les joueurs peuvent choisir quand ils en lancent un (au moins une).</p><div class="pills">${[["dc", "🧮 Calcul", s.content?.dc !== false], ["dq", "❓ Quiz", s.content?.dq !== false], ["dv", "⚡ Vrai/Faux", s.content?.dv !== false], ["dp", "⚽ Penalty (tir / plongeon)", s.content?.dp !== false], ["dr", "⚡ Réflexe (premier à taper)", s.content?.dr !== false], ["dt", "👆 Tape-tape (10 s)", s.content?.dt !== false], ["ds", "✊ Pierre-feuille-ciseaux", s.content?.ds !== false], ["dh", "🔥 Patate chaude", s.content?.dh !== false], ["da", "💪 Bras de fer", s.content?.da !== false], ["d5", "⏱️ Stop au chrono", s.content?.d5 !== false], ["dm", "🎨 Simon", s.content?.dm !== false], ["do", "🔍 Trouve l'intrus", s.content?.do !== false], ["dx", "⭕ Morpion", s.content?.dx !== false], ["db", "🚢 Bataille navale", s.content?.db !== false], ["dj", "🪢 Pendu", s.content?.dj !== false], ["df", "🥊 Gage jugé par vote (blagues…)", s.content?.df === true]].map(([k, v, on]) => `<button class="alt ${on ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>` : ""}</div>`;
-const soundCard1 = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons</h2><p class="sub">Sans télé, le son sort de TON téléphone d'animateur (musique, voix, bruitages), jamais de ceux des invités : branche l'enceinte sur ce téléphone (jack ou Bluetooth), touche le bouton une fois et garde le volume assez haut.</p><button id="phonesound">🔊 Activer sur ce téléphone</button></div>` : `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">🔊 Le son (musique, voix, bruitages) sort de l'appareil qui affiche l'écran TV (iPad, ordinateur, télé), jamais de ton téléphone d'animateur ni de ceux des invités. Branche l'enceinte sur CET appareil (câble jack ou Bluetooth). En Bluetooth, si ça coupe ou saute, le câble est plus fiable. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
+const soundCard1 = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et sons</h2><p class="sub">Sans télé, le son sort de ce téléphone, jamais de ceux des invités. Branche ton enceinte dessus (Bluetooth ou jack) et monte le volume.</p><button id="phonesound">🔊 Activer sur ce téléphone</button></div>` : `<div class="card"><h2>🔊 Son de l'écran</h2><p class="sub">🔊 Le son (musique, voix, bruitages) sort de l'appareil qui affiche l'écran TV (iPad, ordinateur, télé), jamais de ton téléphone d'animateur ni de ceux des invités. Branche l'enceinte sur CET appareil (câble jack ou Bluetooth). En Bluetooth, si ça coupe ou saute, le câble est plus fiable. Sur l'écran, appuie d'abord sur « ▶ Démarrer le jeu ». La musique d'ambiance joue dès l'attente.</p>${s.tvAudio === true ? `<p class="sub">✅ Son actif sur l'écran</p>` : s.tvAudio === false ? `<p class="sub" style="color:#ff9a8a">🔇 Son pas encore activé sur l'écran : sur la télé, appuie sur OK (télécommande) ou touche l'écran.</p>` : ""}<div class="row"><button class="alt" id="music2">${s.music ? "⏸ Couper la musique" : "▶ Musique d'ambiance"}</button><button class="alt" id="soundtest">🔔 Tester le son</button></div><div class="row"><button class="alt" id="volm">🔉 Moins fort</button><button class="alt" id="volp">🔊 Plus fort</button></div></div>`;
 const spkCard = () => `<div class="card"><h2>🔊 Son sur un autre appareil</h2>${s.spkLive ? `<p class="sub">✅ Haut-parleur connecté : le son sort de lui, l'écran est muet.</p><button class="alt" id="spkoff">↩ Remettre le son sur l'écran</button>` : `<p class="sub">Ouvre ce lien sur l'appareil branché à l'enceinte, puis touche « Activer le son ». L'écran se met en muet tout seul.</p><div class="row"><button class="alt" id="spkcopy">📋 Copier le lien</button><button class="alt" id="spkshare">📤 Envoyer</button></div>`}</div>`;
 const soundCard = () => soundCard1() + spkCard();
-const sndWin = () => { for (const f of document.querySelectorAll("#pplay, #awheel iframe")) { try { if (f.contentWindow.__phoneSound?.()) return f.contentWindow; } catch {} } return window.__phoneSound?.() ? window : null; }; // sans télé, le son sort de l'écran joueur (cadre)
-const voiceCard = () => { const w = s.spkLive ? null : sndWin(), l = w ? w.__frNames?.() || [] : s.vl || [], st = w?.__sndState?.(); return `<div class="card"><h2>Présentateur</h2><p class="sub">La voix qui annonce les tours et lit les questions.</p><button class="${s.voice ? "on" : "alt"}" id="voice">Voix ${s.voice ? "activée" : "coupée"}</button>${l.length ? `<select id="vsel"><option value="">Voix automatique</option>${l.map((n) => `<option value="${esc(n)}" ${s.vn === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}<button class="alt" id="vtest">Écouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
+const sndWin = () => { try { const w = document.getElementById("sndfr")?.contentWindow; if (w?.__startShow) return w; } catch {} return null; };
+const voiceCard = () => { const here = s.noscreen && !s.spkLive, w = here ? sndWin() : null, l = here ? hostVoices() : s.vl || [], [vN, vS, vA] = String(s.vn || "").split("##"), st = w?.__sndState?.(), ko = w?.__voix?.() === "ko"; return `<div class="card"><h2>Présentateur</h2><p class="sub">La voix qui annonce les tours et lit les questions.</p><button class="${s.voice ? "on" : "alt"}" id="voice">${s.voice ? "Voix activée" : "Voix coupée : touche pour l'activer"}</button>
+  <h3 class="vh">Choisis la voix</h3><div class="vlist">${[""].concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : here ? "Voix du jeu" : "Automatique"}</button>`).join("")}</div>
+  <h3 class="vh">Choisis le ton</h3><div class="vlist">${Object.entries(VSTYLE).map(([k, v]) => `<button class="${(vS || "normal") === k ? "on" : "alt"}" data-vs="${k}">${v[0]}</button>`).join("")}</div>
+  ${here ? (vN ? `<h3 class="vh">Il parle</h3><div class="vlist"><button class="${vA === "tout" ? "alt" : "on"}" data-va="">Pour les questions</button><button class="${vA === "tout" ? "on" : "alt"}" data-va="tout">Tout le temps</button></div><p class="sub">Cette voix vient de ton téléphone : la musique s'arrête pendant qu'elle parle. La « Voix du jeu » ne la coupe pas.</p>` : ko ? `<p class="sub">Voix du jeu indisponible pour l'instant : la voix du téléphone lit seulement les questions.</p>` : "") : ""}<p class="sub">${l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
 const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des questions</h2><p class="sub">${s.memN ? `${s.memN} questions, gages, mimes et défis déjà posés : ils ne reviendront pas aux prochaines parties (même demain).` : "Rien de mémorisé pour l'instant."} Quand tout a été posé, la liste repart toute seule.</p><button class="alt" id="memreset">🗑 Tout remettre à zéro</button></div>`;
     const modeCard = () => `<div class="card"><h2>Avec ou sans télé ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">Avec télé<br><small>ou projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">Sans télé<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
     const pairCard = () => `<div class="card"><h2>Connecter la télé</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
@@ -1400,9 +1426,10 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     const A0 = boss && !sub ? bossAct() : null, tn = s.turn || (GROUP(s) ? null : { name: s.name });
     const now = boss && !sub && !["lobby", "end"].includes(s.stage) && !s.pause ? `<div class="card now">${tn ? `<div class="nowt">${av(tn.name, tn.pid, tn.face)}<p>Au tour de<b>${esc(tn.name)}</b></p>${s.stage === "quiz" && s.quiz.step === "answer" ? rond("qt") : ""}</div>` : ""}${s.rulesOpen ? `<p class="sub">Explique les règles à tout le monde${s.noscreen ? "" : " (elles sont sur la télé)"}, puis commence.</p>${s.noscreen ? `<button class="alt" id="rulesshow">Voir les règles</button>` : ""}` : ""}${A0 && A0[1] !== "back" && A0[1] !== "cancel" ? `<button class="big ${A0[1] === "stop" ? "hot" : ""}" data-act="${A0[1]}">${A0[0]}</button>` : ""}</div>` : "";
     const shots = boss ? `<button class="alt" id="openalb">Photos · ${s.album.length}</button>` : ""; // toujours accessibles, même pendant une épreuve
-    const extra = `<div class="row">${shots}${s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "Fermer le classement" : "Classement"}</button>` : ""}</div>`;
+    const askB = boss ? `<button class="askb" id="askb">${askN && s.askP >= askN[0] ? `Demande envoyée · ${Math.max(0, s.album.length - askN[1])} photo${s.album.length - askN[1] > 1 ? "s" : ""} reçue${s.album.length - askN[1] > 1 ? "s" : ""}` : "📸 Demander une photo à tout le monde"}</button>` : "";
+    const extra = askB + `<div class="row">${shots}${s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "Fermer le classement" : "Classement"}</button>` : ""}</div>`;
     const pauseCard = s.mode === "anniv" && s.stage === "idle" && !s.pause ? `<div class="card"><h2>Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>` : "";
-    const quick = boss && idleG ? `<div class="agrid"><button class="k0" id="face2">Face à face</button><button class="k1" id="chal">Défi buzzer</button>${GROUP(s) ? `<button class="k2" id="mimego">Mime</button>` : ""}<button class="k4" id="bank">Gages</button>${s.bankOnly ? `<button class="k3" id="rankbtn">${s.rankAll ? "Fermer" : "Classement"}</button>` : ""}<button class="k5" id="openalb">Photos · ${s.album.length}</button></div>${face2 ? adminDuelCard() : ""}${GROUP(s) ? "" : `<p class="sub">${s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>`}${pauseCard}` : "";
+    const quick = boss && idleG ? `<div class="agrid"><button class="k0" id="face2">Face à face</button><button class="k1" id="chal">Défi buzzer</button>${GROUP(s) ? `<button class="k2" id="mimego">Mime</button>` : ""}<button class="k4" id="bank">Gages</button>${s.bankOnly ? `<button class="k3" id="rankbtn">${s.rankAll ? "Fermer" : "Classement"}</button>` : ""}<button class="k5" id="openalb">Photos · ${s.album.length}</button></div>${askB}${face2 ? adminDuelCard() : ""}${GROUP(s) ? "" : `<p class="sub">${s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>`}${pauseCard}` : "";
     const T = (id, h) => `<section class="atab" data-at="${id}" ${atab === id ? "" : "hidden"}>${h}</section>`, lob = s.stage === "lobby";
     if (!boss) { // téléphone de la personne fêtée
       const pic = s.photo ? `<span class="av xl"><img src="/api/photo?r=${code}&v=${s.photo}" alt=""></span>` : av(s.name, 0, 0, "xl");
@@ -1569,6 +1596,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     });
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
+    on("#askb", () => { askN = [(S.askP || 0) + 1, S.album.length]; send({ t: "askpic" }); setTimeout(() => { askN = null; render(); }, 60000); });
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; if (albBack) { albBack = false; window.__openPlay(); } render(); });
     on("#albhd", () => { photos = true; dj = catView = choosing = bank = false; render(); scrollTo(0, 0); });
@@ -1593,8 +1621,17 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("#spkoff", () => send({ t: "spkoff" }));
     on("#spkcopy", (b) => { try { navigator.clipboard.writeText(spkUrl); b.textContent = "✅ Lien copié"; } catch { prompt("Copie ce lien :", spkUrl); } });
     on("#spkshare", () => { if (navigator.share) navigator.share({ title: "Haut-parleur Balance ta Roue", url: spkUrl }).catch(() => {}); else prompt("Copie ce lien :", spkUrl); });
-    const vsel = app.querySelector("#vsel"); if (vsel) vsel.onchange = () => { send({ t: "voicepick", name: vsel.value }); };
-    on("#vtest", () => { const w = S?.spkLive ? null : sndWin(); if (w) { w.__startShow?.(); w.__sayTest(app.querySelector("#vsel")?.value); } else send({ t: "voicetest" }); });
+    const sayV = (vn) => { // essai immédiat, dans le même appui (obligatoire sur iPhone)
+      if (vn != null) { S.vn = vn; send({ t: "voicepick", name: vn }); if (!S.voice) send({ t: "voice" }); }
+      const w = S.noscreen && !S.spkLive ? sndWin() : null;
+      if (w) { window.__kick(true); w.__sayTest(S.vn || "", true); } else setTimeout(() => send({ t: "voicetest" }), 250);
+      render();
+    };
+    const vp = () => String(S.vn || "").split("##");
+    on("[data-vn]", (el) => sayV(`${el.dataset.vn}##${vp()[1] || "normal"}##${vp()[2] || ""}`));
+    on("[data-vs]", (el) => sayV(`${vp()[0]}##${el.dataset.vs}##${vp()[2] || ""}`));
+    on("[data-va]", (el) => { S.vn = `${vp()[0]}##${vp()[1] || "normal"}##${el.dataset.va}`; send({ t: "voicepick", name: S.vn }); render(); });
+    on("#vtest", () => sayV(null));
     const pic = app.querySelector("#pic");
     if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
@@ -1626,9 +1663,9 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     window.__startGame = startGame;
     on("[data-ns]", (el) => send({ t: "noscreen", on: el.dataset.ns === "1" }));
     on("#phonesound", (b) => { // réveille le son dans la roue en direct (cadre) ; si le téléphone refuse, un bouton apparaît dans la roue au départ
-      let ok = 0;
-      document.querySelectorAll("#awheel iframe, #pplay").forEach((f) => { try { f.contentWindow.__startShow?.(); ok++; } catch {} });
-      b.textContent = ok ? "✅ Son activé" : "⏳ Le son s'activera au départ : touche le bouton 🔊 dans la roue";
+      const ok = window.__kick(true); if (ok) sndWin().__ding?.();
+      if (!S.music) send({ t: "music" });
+      b.textContent = ok ? "✅ Son activé" : "⏳ Encore une seconde, puis touche à nouveau";
     });
     on("#start", startGame);
     on("[data-gt]", (el) => send({ t: "gtimer", sec: +el.dataset.gt }));
@@ -1674,6 +1711,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     bindDuel();
   };
   connect(code, () => ({ t: "hello", role, key, token }), (m) => {
+    if (m.t === "react") return void floatE(m.e);
     if (m.t !== "state") return;
     if (S?.stage === "spinning" && ["vote", "guess", "bonus"].includes(m.stage)) { stoppedAt = Date.now(); setTimeout(render, 6600); }
     if (S && S.stage !== m.stage) { filter = ""; choosing = false; bank = false; }
@@ -1803,6 +1841,13 @@ function flash(text, emoji) {
 }
 
 const REACTS = ["👏", "😂", "😱", "❤️", "🔥"];
+const floatE = (e) => { // l'emoji s'envole à l'écran
+  const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] || "" });
+  el.style.left = `${5 + Math.random() * 80}vw`;
+  document.body.append(el); setTimeout(() => el.remove(), 3300);
+};
+/* styles du présentateur : nom affiché, vitesse, hauteur */
+const VSTYLE = { normal: ["Normale", 0.98, 1.05], grave: ["Grave", 0.9, 0.55], aigu: ["Aiguë", 1.02, 1.7], show: ["Animateur télé", 1.14, 1.2], lent: ["Mystérieuse", 0.76, 0.75] };
 /* ---------- Télé ---------- */
 let audio;
 let sfxBus = null; // tous les bruitages passent par là : on les baisse d'un coup quand la voix parle
@@ -1985,7 +2030,8 @@ const setGlobalS = (v) => { S = v; };
 function tv(code, host = document.getElementById("app"), akey = "", shared = false) {
   let S = null; // l'état de la télé est local : sur un téléphone sans écran, le joueur a son propre état à côté
   const app = host; // peut s'afficher dans la moitié haute de l'écran joueur
-  const spk = !!Q.get("spk") && !!akey; // appareil « haut-parleur » : joue le son, n'affiche rien
+  const spk = !!Q.get("spk") && !!akey, loc = spk && !!Q.get("loc"); // loc : le son du téléphone de l'animateur (sans télé)
+   // appareil « haut-parleur » : joue le son, n'affiche rien
   const viewer = spk ? "" : Q.get("v") || ((host !== document.getElementById("app") || akey) && "combo"); // écran affiché sur le téléphone d'un invité : sans son, lecture seule
   const key = store.get("btr-tv-" + code);
   if (!key && !viewer && !spk) return message("Cet écran n'a pas créé la partie.");
@@ -1996,8 +2042,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
   let started = false;
   // sans télé : le téléphone de l'animateur fait la télé, il joue donc la musique et les sons (pas les téléphones des invités)
-  const phoneSound = () => !!(viewer && S?.noscreen && !S?.tvLive && !S?.spkLive && (akey || Q.get("ov")));
-  const off = () => !!(S?.spkLive && !spk); // un autre appareil (haut-parleur) joue le son : celui-ci reste muet
+  const phoneSound = () => !!(viewer && S?.noscreen && !S?.tvLive && !S?.spkLive && !S?.spkLoc && (akey || Q.get("ov")));
+  const off = () => loc ? !!(S?.spkLive || !S?.noscreen) : !!(S?.spkLive && !spk); // un autre appareil (haut-parleur) joue le son : celui-ci reste muet
   const mute = () => viewer && !phoneSound();
   const startShow = async () => { // débloque le son (un appui suffit) ; sans appui, le jeu s'affiche quand même
     if (started) return; started = true;
@@ -2005,11 +2051,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {} // iPhone : le son sort même avec le bouton silencieux
     audio = new AudioContext(); audio.resume?.().catch(() => {});
     if (music.single) { try { const e = music.els[0]; e.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; e.play().catch(() => {}); } catch {} // garde le lecteur simple utilisable en secours
-      const wake = () => { if (audio.state !== "running" && !document.hidden) audio.resume().catch(() => {}); };
-      setInterval(wake, 1000); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake; }
+      const wake = () => { if (audio.state !== "running" && !document.hidden && !window.__talk) audio.resume().catch(() => {}); }; // jamais pendant une phrase : relancer la musique couperait la voix
+      setInterval(wake, 300); audio.onstatechange = () => setTimeout(wake, 30); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake; }
     window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain")?.remove();
-    if (!viewer) document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!viewer && !loc) document.documentElement.requestFullscreen?.().catch(() => {});
     await loading; music.start(); mix();
     let w = 0; try { w = +sessionStorage.getItem("btr-welcome") || 0; sessionStorage.setItem("btr-welcome", String(Date.now())); } catch {}
     if (Date.now() - w > 20 * 60000) flash("Bienvenue !", ["🎉", "🎈", "✨"]); // pas à chaque rechargement de la télé
@@ -2044,9 +2090,10 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
+  const sess = (t) => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch {} };
   let cutMusic = false; // iPhone : la musique n'est mise en pause que pour la lecture d'une question
   const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
-    if (speaking === on) return; speaking = on; mix();
+    if (speaking === on) return; speaking = on; mix(); window.__talk = on; if (music.single) { sess(on ? "ambient" : "playback"); if (!on) window.__wake?.(); }
     if (music.single && !music.useWA && music.live && S?.music && !music.silent) { if (on && cutMusic) music.els[0].pause(); else if (!on && music.els[0].paused) music.els[0].play().catch(() => {}); }
   };
   let curU = null; // la voix en cours : la fin d'une phrase annulée ne doit pas remonter la musique pendant la suivante
@@ -2057,18 +2104,40 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       const nm = new Set([S?.turn?.name, S?.mini?.a, S?.mini?.b, S?.mini?.turnName, S?.mini?.win, S?.duel?.who, S?.quiz?.who, S?.mime?.mimer, S?.name, ...(S?.board || []).map((x) => x?.name), ...(S?.names || []), ...(S?.lobp || []).map((x) => x.n), ...(S?.players || []).map((x) => x?.name)].filter((x) => typeof x === "string" && x.includes(" ")));
       for (const full of [...nm].sort((x, y) => y.length - x.length)) clean = clean.split(full).join(full.trim().split(/\s+/)[0]);
     }
+    const [vN, vS, vA] = String(S?.vn || "").split("##"), key1 = /^(Question|Gage|Un souvenir|Vrai ou faux \?|Parions|Voici les règles|Tout le monde, une photo)/.test(clean);
+    if (loc) { // téléphone de l'animateur : la voix du jeu passe dans le même canal que la musique, l'iPhone n'a rien à couper
+      if (!vN && voixOff < Date.now()) return void voixJeu(clean, vS, force, key1);
+      if (!force && !key1 && vA !== "tout") return; // voix du téléphone : elle coupe la musique, on la garde pour les questions
+    }
+    sayTel(clean, force);
+  };
+  let voixOff = 0, voixKo = 0, vNow = null, vTok = 0; const vBuf = new Map();
+  const voixGet = (t) => { if (!vBuf.has(t)) { const pr = (async () => { const c = new AbortController(), to = setTimeout(() => c.abort(), 9000); try { const r = await fetch(`/api/voix?r=${code}&key=${akey}&t=${encodeURIComponent(t)}`, { signal: c.signal }); if (!r.ok) throw new Error("voix"); const b = await r.arrayBuffer(); return await new Promise((ok, ko) => audio.decodeAudioData(b, ok, ko)); } finally { clearTimeout(to); } })(); vBuf.set(t, pr); pr.catch(() => vBuf.delete(t)); while (vBuf.size > 24) vBuf.delete(vBuf.keys().next().value); } return vBuf.get(t); };
+  const voixJeu = async (t, style, force, key1) => {
+    if (!audio) return; const tok = ++vTok, t0 = Date.now(); let b;
+    try { b = await voixGet(t); voixKo = 0; } catch { if (++voixKo >= 2) { voixOff = Date.now() + 120000; voixKo = 0; } if (tok === vTok && (force || key1)) sayTel(t, false); return; }
+    if (tok !== vTok || (!force && Date.now() - t0 > 6000)) return; // une annonce arrivée trop tard ne sert plus à rien
+    try { vNow?.stop(); } catch {}
+    const src = audio.createBufferSource(), g = audio.createGain(), sty = { grave: 0.84, aigu: 1.22, show: 1.1, lent: 0.76 }[style] || 1;
+    src.buffer = b; src.playbackRate.value = sty; g.gain.value = 1.5 * (S?.sv?.v ?? 1); src.connect(g).connect(audio.destination);
+    vNow = src; clearTimeout(speakEnd); talk(true); src.onended = () => { if (vNow === src) { vNow = null; talk(false); } }; src.start(); setTimeout(() => src.onended?.(), (b.duration / sty) * 1000 + 1500); // filet : la musique remonte toujours
+  };
+  const talk = (on) => { if (speaking === on) return; speaking = on; mix(); }; // la musique baisse, sans jamais s'arrêter
+  window.__voix = () => (!loc ? "" : voixOff > Date.now() ? "ko" : "ok");
+  const sayTel = (clean, force) => {
     clearTimeout(speakEnd); cutMusic = /^(Question|Gage|Un souvenir)/.test(clean); if (cutMusic && speaking && music.single && !music.useWA && music.live) music.els[0].pause(); quiet(true);
     speakEnd = setTimeout(() => quiet(false), 2500 + clean.length * 110); // filet de sécurité ; la fin réelle de la voix coupe avant
     if (window.AndroidTTS) return window.AndroidTTS.speak(clean);
     if (!window.speechSynthesis) return quiet(false);
     const busy = speechSynthesis.speaking || speechSynthesis.pending; if (busy) speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = "fr-FR"; u.rate = 0.98; u.pitch = 1.05; u.volume = S?.sv?.v ?? 1;
-    const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr")); u.voice = (S?.vn && fr.find((v) => v.name === S.vn)) || fr.find((v) => /premium|enhanced|amélie|thomas|audrey|google/i.test(v.name)) || fr[0] || null; // voix française la plus nette disponible
+    const [vN, vS] = String(S?.vn || "").split("##"), sty = VSTYLE[vS] || VSTYLE.normal;
+    u.lang = "fr-FR"; u.rate = sty[1]; u.pitch = sty[2]; u.volume = S?.sv?.v ?? 1;
+    const fr = speechSynthesis.getVoices().filter((v) => v.lang.startsWith("fr")); u.voice = (vN && fr.find((v) => v.name === vN)) || fr.find((v) => /premium|enhanced|amélie|thomas|audrey|google/i.test(v.name)) || fr[0] || null; // voix française la plus nette disponible
     curU = u;
     u.onend = u.onerror = () => { if (curU !== u) return; clearTimeout(speakEnd); speakEnd = setTimeout(() => quiet(false), 400); };
     const go = () => { if (curU !== u) return; try { speechSynthesis.resume(); } catch {} speechSynthesis.speak(u); };
-    if (busy) setTimeout(go, 90); else go(); // Safari avale parfois une phrase lancée juste après une annulation
+    if (busy) setTimeout(go, 90); else if (music.single && !force) setTimeout(go, 70); else go(); // Safari avale parfois une phrase lancée juste après une annulation
   };
   // le texte du panneau de droite doit toujours tenir à l'écran (projecteur 16:9, iPad 4:3…) : on réduit tout jusqu'à ce que ça rentre
   const fitSide = (side, keep) => {
@@ -2087,8 +2156,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   };
   const frNames = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.startsWith("fr")).map((v) => v.name);
   let lastVL = "";
-  const reportVoices = () => { if (viewer || (S?.spkLive && !spk)) return; const l = frNames().slice(0, 15), k = l.join("|"); if (k && k !== lastVL) { lastVL = k; send({ t: "voices", list: l }); } };
-  window.__frNames = frNames; window.__sndState = () => (!started ? "Son pas encore activé : touche 🔊 sur l'écran Joueur." : !music.single ? "" : music.wa ? "Son iPhone : musique continue." : music.wa === false ? "Son iPhone : mode simple (petite coupure entre deux morceaux)." : ""); window.__phoneSound = phoneSound; window.__sayTest = (n) => { if (n) S.vn = n; say("Bonjour, je suis votre présentateur. On joue ?", true); };
+  const reportVoices = () => { if (viewer || (S?.spkLive && !spk)) return; const l = frNames().slice(0, 40), k = l.join("|"); if (k && k !== lastVL) { lastVL = k; send({ t: "voices", list: l }); } };
+  window.__frNames = frNames; window.__started = () => started; window.__ding = () => jingle(true); window.__sndState = () => (!started ? "Son pas encore activé." : !music.single ? "" : music.wa ? "Son iPhone : musique continue." : music.wa === false ? "Son iPhone : mode simple (petite coupure entre deux morceaux)." : ""); window.__phoneSound = phoneSound; window.__sayTest = (n, any) => { if (S && (n || any)) S.vn = n; say("Bonjour, je suis votre présentateur. On joue ?", true); };
   try { reportVoices(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = reportVoices; setTimeout(reportVoices, 1500); setTimeout(reportVoices, 5000); } catch {}
   const mix = () => {
     try { music.els.forEach((e) => { e.muted = off(); }); } catch {}
@@ -2113,7 +2182,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     step(now);
     const seg = Math.floor(angle / SEG);
     if (seg !== lastSeg && motion !== "rest") { lastSeg = seg; pv = -11; wheelClick(); }
-    drawWheel(now);
+    if (!spk) drawWheel(now);
     requestAnimationFrame(loop);
   })(prev);
 
@@ -2307,16 +2376,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (c.kind === "photo") say("Une photo mystère !");
     else if (c.kind === "bonus") say("Joker ! L'animateur choisit la suite.");
     else if (c.kind === "gage") say(`Gage ! ${c.text}`);
-    else say(`Un souvenir ! ${c.text} . Mais qui a écrit ça ?`);
-  };
-  const float = (e) => {
-    const el = Object.assign(document.createElement("div"), { className: "floaty", textContent: REACTS[e] });
-    el.style.left = `${5 + Math.random() * 85}vw`;
-    document.body.append(el); setTimeout(() => el.remove(), 3300);
+    else say(c.text ? `Un souvenir ! ${c.text} . Mais qui a écrit ça ?` : "Un souvenir ! Mais à qui est-il ?");
   };
 
   const feed = (m) => {
-    if (m.t === "react") return void float(m.e);
+    if (m.t === "react") return void floatE(m.e);
     if (m.t !== "state") return;
     const old = S; S = m; if (!shared) setGlobalS(m);
     photosTv(m);
@@ -2328,6 +2392,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if ((old?.dj?.n || 0) !== (m.dj?.n || 0)) loading = loading.then(() => music.dj(m.dj)).then(mix);
     else if (old && old.skip !== m.skip) music.next();
     window.__curtainCheck?.(m.stage);
+    if (viewer && !phoneSound() && !started) document.querySelector(".soundbtn")?.remove();
     if (viewer && phoneSound() && !started && !document.querySelector(".soundbtn")) { // bouton à toucher une fois : le navigateur exige un geste avant le son
       const b = Object.assign(document.createElement("button"), { className: "soundbtn", textContent: "🔊 Activer la musique et les sons" }); b.onclick = startShow; document.body.append(b);
     }
@@ -2390,7 +2455,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     }
     { const mm = m.mini, gx = mm?.gx; // duels au tour par tour : la voix dit à qui c'est de jouer
       if (mm && mm.type === "game" && ["pendu", "ttt", "bat"].includes(mm.kind) && mm.step === "play" && gx?.tt && (mm.kind !== "pendu" || mm.ph === "play") && (mm.kind !== "bat" || mm.ph === "play")) {
-        const key = `${mm.kind}:${mm.rd}:${gx.tt}`; if (window.__ttKey !== key) { const first = !window.__ttKey || !window.__ttKey.startsWith(mm.kind + ":" + mm.rd + ":"); window.__ttKey = key; setTimeout(() => say(first && mm.kind === "pendu" ? `${gx.tt}, à toi de choisir une lettre !` : `${gx.tt}, à toi de jouer !`), 600); }
+        const key = `${mm.kind}:${mm.rd}:${gx.tt}`; if (window.__ttKey !== key) { const first = !window.__ttKey || !window.__ttKey.startsWith(mm.kind + ":" + mm.rd + ":"); window.__ttKey = key; if (loc && !first) { beep(784, 0.12, "sine", 0.2); setTimeout(() => beep(1047, 0.16, "sine", 0.2), 110); } /* sans télé : un petit son suffit, la voix ne coupe pas la musique à chaque coup */ else setTimeout(() => say(first && mm.kind === "pendu" ? `${gx.tt}, à toi de choisir une lettre !` : `${gx.tt}, à toi de jouer !`), 600); }
       } else if (!mm || mm.step !== "play") window.__ttKey = null; }
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
     if (old && old.stage !== m.stage) {
@@ -2422,12 +2487,13 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         say(m.winner ? `${m.winner.name} gagne la partie !` : won ? `Victoire ! Bravo ${m.name} !` : "La partie est terminée. Bravo à tous !");
       }
     }
+    if (old && (m.askP || 0) > (old.askP || 0)) { flash("Une photo !", ["📸", "🤳"]); fanfare(); say("Tout le monde, une photo ! Prenez votre téléphone et envoyez celle que vous voulez."); }
     if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
     if (old && m.show && m.show !== old.show) whoosh();
     if (!m.rulesOpen) document.querySelector(".rules")?.remove(); // l'animateur a lancé la partie : les règles disparaissent
     if (m.bankOnly && !viewer && ((old && (m.rulesN || 0) !== (old.rulesN || 0)) || (!old && m.rulesOpen))) showRules(m);
     if (!viewer && JSON.stringify(m.vl || []) !== JSON.stringify(frNames().slice(0, 15)) && frNames().length) { lastVL = ""; reportVoices(); }
-    if (old && !!m.spkLive !== !!old.spkLive) mix();
+    if (old && (!!m.spkLive !== !!old.spkLive || !!m.noscreen !== !!old.noscreen)) mix();
     if (!old && m.spkLive) mix();
     if (old && (m.vtn || 0) !== (old.vtn || 0) && !viewer) setTimeout(() => say("Bonjour, je suis votre présentateur. On joue ?", true), 50);
     if (old && (m.testN || 0) !== (old.testN || 0) && !viewer && audio) { fanfare(); flash("🔊 Le son marche !", ["🎵", "🎉"]); }
@@ -2451,7 +2517,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     panel();
   };
   if (shared) return feed; // une seule connexion : la page joueur lui passe la vue « télé »
-  connect(code, () => ({ t: "hello", role: "tv", key: viewer || spk ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey, ...(spk ? { spk: true } : {}) }), feed);
+  connect(code, () => ({ t: "hello", role: "tv", key: viewer || spk ? "" : key, ptoken: viewer === "combo" ? store.get("btr-token") : viewer, akey, ...(spk ? { spk: true } : {}), ...(loc ? { loc: true } : {}) }), feed);
 }
 
 /* ---------- QR à imprimer (invités uniquement) ---------- */

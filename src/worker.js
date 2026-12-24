@@ -153,7 +153,7 @@ export default {
       return json({ error: "réessayez" }, 500);
     }
     if (url.pathname === "/vr") return Response.redirect(url.origin + "/vr.html", 302);
-    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/voix" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -305,6 +305,7 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
     if (url.pathname === "/api/bg") return this.bgFile(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
+    if (url.pathname === "/api/voix") return this.voix(url);
     if (url.pathname === "/api/catalog") { // liste complète des gages et quiz (réponses comprises) : animateur uniquement
       const g = this.g, key = url.searchParams.get("key");
       if (!g || !key || key !== g.aKey) return json({ error: "refusé" }, 403);
@@ -413,6 +414,23 @@ export class Room extends DurableObject {
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
 
+  // voix du présentateur fabriquée par Cloudflare (seulement pour l'animateur) ; une phrase déjà dite est gardée une semaine
+  async voix(url) {
+    const g = this.g, key = url.searchParams.get("key"), text = clean(url.searchParams.get("t"), 300);
+    if (!g || !key || (key !== g.aKey && key !== g.tvKey)) return json({ error: "refusé" }, 403);
+    if (!text) return json({ error: "vide" }, 400);
+    if (!this.env.AI) return json({ error: "indisponible" }, 503);
+    const ck = new Request("https://voix.balance-ta-roue/v1?t=" + encodeURIComponent(text)), hit = await caches.default.match(ck).catch(() => null);
+    if (hit) return new Response(hit.body, hit);
+    try {
+      const r = await this.env.AI.run("@cf/myshell-ai/melotts", { prompt: text, lang: "fr" });
+      const body = r?.audio ? Uint8Array.from(atob(r.audio), (c) => c.charCodeAt(0)) : r instanceof ReadableStream ? new Uint8Array(await new Response(r).arrayBuffer()) : null;
+      if (!body || body.length < 200) throw new Error("pas de son");
+      const res = new Response(body, { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=604800" } });
+      this.ctx.waitUntil(caches.default.put(ck, res.clone()).catch(() => {}));
+      return res;
+    } catch (e) { return json({ error: "voix indisponible", detail: String(e?.message || e).slice(0, 160) }, 502); }
+  }
   // album de la soirée : visible seulement par l'animateur et la télé
   async album(req, url) {
     const g = this.g;
@@ -427,7 +445,7 @@ export class Room extends DurableObject {
       if (bytes.length > 400000 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return json({ error: "image refusée" }, 400);
       g.album ||= {};
       const by = boss ? null : pid;
-      if (by && Object.values(g.album).filter((a) => a.by === by).length >= 3) return json({ error: "3 photos maximum" }, 409); // 3 photos par invité
+      if (by && Object.values(g.album).filter((a) => a.by === by).length >= 3 + (g.askP || 0)) return json({ error: "nombre de photos atteint" }, 409); // 3 photos par invité
       if (Object.keys(g.album).length >= 300) return json({ error: "album plein" }, 409);
       const id = rid().slice(0, 8);
       await this.ctx.storage.put("al:" + id, bytes);
@@ -469,7 +487,7 @@ export class Room extends DurableObject {
       this.reacted ||= new WeakMap();
       if (!(m.e >= 0 && m.e < 5) || now - (this.reacted.get(ws) || 0) < 700) return;
       this.reacted.set(ws, now);
-      for (const s of this.ctx.getWebSockets()) if (s.deserializeAttachment()?.role === "tv") try { s.send(JSON.stringify({ t: "react", e: m.e | 0 })); } catch {}
+      for (const s of this.ctx.getWebSockets()) if (s !== ws && ((r) => r === "tv" || (g.noscreen && (r === "p" || r === "a")))(s.deserializeAttachment()?.role)) try { s.send(JSON.stringify({ t: "react", e: m.e | 0 })); } catch {}
       return;
     }
     let changed = false;
@@ -483,7 +501,7 @@ export class Room extends DurableObject {
     const stage = g.stage;
     if (me.role === "a" && m.t === "pdel") { changed = !!g.album?.[m.id]; if (changed) await this.dropPhoto(m.id); }
     else if (me.role === "tv" && m.t === "audio") { if (!me.ro && g.tvAudio !== !!m.on) { g.tvAudio = !!m.on; changed = true; } } // l'écran dit si son son est débloqué
-    else if (me.role === "tv" && m.t === "voices") { if ((!me.ro || me.spk) && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 15); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
+    else if (me.role === "tv" && m.t === "voices") { if ((!me.ro || me.spk) && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 40); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
@@ -499,8 +517,8 @@ export class Room extends DurableObject {
     if (m.role === "tv") {
       const viewer = (m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40))) || (m.akey && m.akey === g.aKey);
       if (m.key !== g.tvKey && !viewer) return deny("Écran non autorisé");
-      att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
-      if (att.spk) g.spkOff = false;
+      att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true, ...(m.loc ? { loc: true } : {}) } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
+      if (att.spk && !att.loc) g.spkOff = false;
     } else if (m.role === "a") {
       if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
       g.aToken = clean(m.token, 40);
@@ -1446,6 +1464,8 @@ export class Room extends DurableObject {
         g.mute = !g.mute; return true;
       case "music":
         g.music = !g.music; return true;
+      case "askpic": // l'animateur demande une photo à tout le monde (une photo de plus autorisée à chaque demande)
+        g.askP = (g.askP || 0) + 1; return true;
       case "spkoff": // retour du son sur l'écran
         g.spkOff = true; return true;
       case "memreset": // l'animateur remet à zéro la mémoire des questions, gages, mimes et défis déjà posés
@@ -1856,7 +1876,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen;
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.spk; } catch { return false; } }); base.vl = g.vlist || []; base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
