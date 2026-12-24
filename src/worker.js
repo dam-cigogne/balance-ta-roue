@@ -154,7 +154,7 @@ export default {
       return json({ error: "réessayez" }, 500);
     }
     if (url.pathname === "/vr") return Response.redirect(url.origin + "/vr.html", 302);
-    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/nom" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -303,6 +303,7 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/photo") return this.photo(req, url);
     if (url.pathname === "/api/vrclaim") return this.vrClaim(url);
     if (url.pathname === "/api/face") return this.face(req, url);
+    if (url.pathname === "/api/nom") return this.nom(req, url);
     if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
     if (url.pathname === "/api/bg") return this.bgFile(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
@@ -380,6 +381,26 @@ export class Room extends DurableObject {
     const bytes = g.grim?.pid === pid && g.grim.v ? await this.ctx.storage.get("gr:" + pid) : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=3600" } });
+  }
+
+  // prénom ou surnom dit au micro : le joueur enregistre le sien, l'animateur peut enregistrer, écouter ou effacer
+  async nom(req, url) {
+    const g = this.g; if (!g) return json({ error: "absente" }, 404);
+    const cle = (s) => String(s || "").trim().split(/\s+/)[0].toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const key = url.searchParams.get("key"), boss = !!key && key === g.aKey, tok = url.searchParams.get("t");
+    const me = tok ? Object.values(g.players).find((p) => p.token === tok) : null;
+    if (req.method === "GET") {
+      const k = cle(url.searchParams.get("n")); if (!boss && (!key || key !== g.tvKey)) return json({ error: "refusé" }, 403);
+      const b = g.nomv?.[k] ? await this.ctx.storage.get("nm:" + k) : null; if (!b) return json({ error: "absent" }, 404);
+      return new Response(b, { headers: { "content-type": "audio/wav", "cache-control": "private, max-age=86400" } });
+    }
+    const k = boss ? cle(url.searchParams.get("n")) : me ? cle(me.name) : ""; if (!k) return json({ error: "refusé" }, 403);
+    if (![g.name, ...Object.values(g.players).map((p) => p.name)].some((n) => cle(n) === k)) return json({ error: "inconnu" }, 400);
+    if (req.method === "DELETE" && boss) { delete g.nomv?.[k]; await this.ctx.storage.delete("nm:" + k); await this.save(); this.broadcast(); return json({ ok: true }); }
+    if (req.method !== "POST") return json({ error: "non" }, 405);
+    if (Number(req.headers.get("content-length")) > 125000) return json({ error: "trop long" }, 413);
+    const b = new Uint8Array(await req.arrayBuffer()); if (b.length > 125000 || b.length < 2000 || String.fromCharCode(...b.slice(0, 4)) !== "RIFF") return json({ error: "son refusé" }, 400);
+    await this.ctx.storage.put("nm:" + k, b); (g.nomv ||= {})[k] = Date.now(); await this.save(); this.broadcast(); return json({ ok: true });
   }
 
   // selfie d'un joueur (modes équipes et solo) : au centre de la roue pendant son tour
@@ -1886,6 +1907,7 @@ export class Room extends DurableObject {
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen;
+    base.nomv = g.nomv || {}; base.nat = /^jeu:/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname) : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
@@ -2039,7 +2061,7 @@ export class Room extends DurableObject {
     }
     return {
       ...shared, ...pics, aKey: g.aToken ? null : g.aKey,
-      last: players.slice(-12).map(([, p]) => p.name),
+      last: players.slice(-12).map(([, p]) => p.name), noms: players.map(([, p]) => p.name),
       top: g.stage === "end" ? players.map(([, p]) => p).filter((p) => p.pts).sort((a, b) => b.pts - a.pts).slice(0, 3).map((p) => ({ name: p.name, pts: p.pts })) : [],
     };
   }

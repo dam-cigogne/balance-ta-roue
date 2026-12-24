@@ -157,8 +157,8 @@ function comboMode(s) {
   const bar = document.getElementById("cbar"); if (!bar) return;
   const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
   const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");
-  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : d?.a && d?.b && s.stage === "mini" ? `${esc(d.a)} contre ${esc(d.b)}` : esc(turnName(s));
-  bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span>${who}${d && d.left != null && s.stage === "mini" ? ` · <em id="mit"></em>` : ""}</span>`;
+  const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : d?.a && d?.b && s.stage === "mini" ? `${esc(d.a.split(" ")[0])} contre ${esc(d.b.split(" ")[0])}` : esc(turnName(s));
+  bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span><i>${who}</i>${d && d.left != null && s.stage === "mini" ? `<em id="mit"></em>` : ""}</span>`;
 }
 const message = (txt) => { app.innerHTML = `<div class="phone"><h1>Balance ta Roue</h1><div class="card"><h2>${esc(txt)}</h2><button onclick="location.href='/'">Accueil</button></div></div>`; if (ws) ws.onclose = null; };
 /* parties enregistrées sur cet appareil */
@@ -555,6 +555,7 @@ function guest(code) {
     else if (s.myTurn && s.stage === "guess") top = `<div class="card"><h2>🎤 Qui a écrit ça ?</h2><p class="sub">Dis-le à voix haute, l'animateur valide.</p></div>`;
     else if (s.turn && !["lobby", "end", "idle", "spinning"].includes(s.stage)) top = `<p class="sub turnline">Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>`;
     if (s.stage === "lobby" && s.teams) top = `<div class="card"><h2>Ton équipe</h2><div class="row">${s.teams.map((t, i) => `<button class="alt ${s.team.i === i ? "on" : ""}" style="--c:${t.color}" data-tm="${i}">${t.ico} ${t.name}</button>`).join("")}</div></div>`;
+    if (s.nat && (s.stage === "lobby" || s.stage === "idle") && !s.myTurn && !s.rulesOpen && microPossible()) { if (!vIdx) voixIndex().then(render, () => {}); else if (!nomConnu(s.me)) body = `<div class="card nomcard"><h2>${s.nomv?.[nomCle(s.me)] ? "Ton nom est enregistré ✅" : `Je ne connais pas « ${esc(prenom(s.me))} »`}</h2><p class="sub">${s.nomv?.[nomCle(s.me)] ? "Le présentateur t'appellera avec ta voix." : "Dis-le toi-même : le présentateur t'appellera avec ta voix. C'est facultatif."}</p><button class="${s.nomv?.[nomCle(s.me)] ? "alt" : "hot"}" id="nommic">🎤 ${s.nomv?.[nomCle(s.me)] ? "Le redire" : "Dire mon nom"}</button></div>` + body; }
     body = top + CHALMARK + live + (s.stage === "lobby" || s.stage === "idle" ? faceCard : "") + body
       
       + (s.stage === "lobby" && !Q.get("ov") ? `<button class="alt" id="leave">🚪 Je ne joue pas (je reste spectateur ou animateur)</button>` : "");
@@ -574,6 +575,7 @@ function guest(code) {
     on("[data-k]", (b) => { kind = b.dataset.k; draft = ""; flash = ""; render(); });
     on("#add", () => draft.trim().length >= 4 && send({ t: "add", kind, text: draft }));
     on("#sendpic", () => pick.click());
+    on("#nommic", () => micNom(prenom(S.me), `/api/nom?r=${code}&t=${encodeURIComponent(token)}`));
     on("#leave", () => { send({ t: "leave" }); store.set("btr-in-" + code, ""); store.set("btr-first", ""); store.set("btr-last", ""); setTimeout(() => location.reload(), 400); });
     on("#selfie", () => selfie.click());
     on("#gal", () => gallery.click());
@@ -913,7 +915,7 @@ function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la té
   if (d.kind === "simon") {
     const can = me && d.ph === "in" && !x.meFin, st = (p, dn, f) => (dn ? "✅" : f ? "❌" : p + "/" + x.len);
     const tiles = [0, 1, 2, 3].map((i) => `<button class="sc sc${i}" data-sc="${i}" ${can ? `data-mg="${i}"` : "disabled"}></button>`).join("");
-    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub simonmsg">👀 PRÉPARE-TOI ! Les couleurs vont s'allumer dans quelques secondes : regarde bien la suite de ${x.len} couleurs… <b>ne touche pas encore !</b></p>` : `${can ? `<p class="sub simonmsg go">👉 À TOI ! Touche les couleurs dans le même ordre (${x.len} au total)</p>` : ""}<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
+    return `<div class="simon">${tiles}</div>` + (d.ph === "show" ? `<p class="sub simonmsg">👀 REGARDE ! ${x.len} couleurs vont s'allumer. Retiens l'ordre, <b>ne touche pas encore !</b></p>` : `${can ? `<p class="sub simonmsg go">👉 À TOI ! Touche les couleurs dans le même ordre (${x.len} au total)</p>` : ""}<p class="sub">${esc(d.a)} ${st(x.pa, x.da, x.fa)} · ${esc(d.b)} ${st(x.pb, x.db, x.fb)}</p>`) + (res ? `<div class="author">${gameLast(d)}</div>` : miniTimer);
   }
   if (d.kind === "odd") {
     const og = x.og; if (!og) return "";
@@ -945,11 +947,12 @@ function gameUi(d, tv, boss) { // les nouveaux jeux : même affichage sur la té
   return "";
 }
 let s5k = "", s5t = 0, smk = "";
+const allume = (c, ms) => document.querySelectorAll(`.simon [data-sc="${c}"]`).forEach((t) => { t.classList.add("lit"); clearTimeout(t._l); t._l = setTimeout(() => t.classList.remove("lit"), ms); try { t.animate([{ opacity: 1, transform: "scale(1.09)", filter: "brightness(1.5)", boxShadow: "0 0 0 6px #fff, 0 0 40px #fff" }, { opacity: 1, transform: "scale(1.09)", filter: "brightness(1.5)", boxShadow: "0 0 0 6px #fff, 0 0 40px #fff", offset: 0.8 }, { opacity: t.dataset.mg != null ? 1 : 0.32 }], ms); } catch {} }); // animation : elle survit aux mises à jour de l'écran
 setInterval(() => { // chrono « 5 secondes » (visible 2 s puis caché) et animation de la suite de Simon
-  const e = document.getElementById("s5c");
-  if (e && S?.mini) { const k = "" + S.mini.at; if (k !== s5k) { s5k = k; s5t = performance.now(); } const el = (performance.now() - s5t) / 1000; e.textContent = el < 2 ? el.toFixed(2) : "?.??"; }
+  const es = document.querySelectorAll("#s5c"); // sans télé, le jeu est deux fois dans la page : on anime les deux copies
+  if (es.length && S?.mini) { const k = "" + S.mini.at; if (k !== s5k) { s5k = k; s5t = performance.now(); } const el = (performance.now() - s5t) / 1000; es.forEach((e) => (e.textContent = el < 2 ? el.toFixed(2) : "?.??")); }
   const m = S?.mini;
-  if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { const t = document.querySelector(`.simon [data-sc="${c}"]`); if (t) { t.classList.add("lit"); beep(330 + c * 110, 0.25, "sine", 0.3); setTimeout(() => t.classList.remove("lit"), 520); } }, 3600 + i * 800); }); } }
+  if (m?.kind === "simon" && m.ph === "show" && m.gx?.seq) { const k = m.at + ":" + m.rd; if (k !== smk) { smk = k; m.gx.seq.forEach((c, i) => { setTimeout(() => { if (S?.mini?.kind === "simon" && S.mini.ph === "show") { allume(c, 560); beep(330 + c * 110, 0.25, "sine", 0.3); } }, 3600 + i * 800); }); } }
 }, 60);
 function penScene(d) { // but en plein écran, en direct : le tireur et le gardien choisissent, suspense, puis le ballon part dans la lucarne
   const l = d.last, res = d.ph === "res" && l, shot = res ? l.shot : null, dive = res ? l.dive : null, x = d.gx || {};
@@ -1221,7 +1224,7 @@ function bindDuel() {
       }
     }
   }
-  app.querySelectorAll("[data-mg]").forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(40); send({ t: "mg", v: +b.dataset.mg }); }));
+  app.querySelectorAll("[data-mg]").forEach((b) => (b.onpointerdown = (e) => { e.preventDefault(); navigator.vibrate?.(40); if (b.dataset.sc != null) allume(b.dataset.sc, 260); send({ t: "mg", v: +b.dataset.mg }); }));
   app.querySelectorAll("[data-mch]").forEach((b) => (b.onclick = () => { navigator.vibrate?.(30); if (b.dataset.i != null) { if (performance.now() - mchT < 350) return; mchT = performance.now(); app.querySelectorAll("[data-mch]").forEach((x) => (x.disabled = true)); return send({ t: "mcalc", v: b.dataset.mch, i: +b.dataset.i }); } send({ t: "mcalc", v: b.dataset.mch }); }));
   const ci = app.querySelector("#calcin");
   if (ci) {
@@ -1358,10 +1361,16 @@ const soundCard1 = () => s.noscreen ? `<div class="card"><h2>🔊 Musique et son
 const spkCard = () => `<div class="card"><h2>🔊 Son sur un autre appareil</h2>${s.spkLive ? `<p class="sub">✅ Haut-parleur connecté : le son sort de lui, l'écran est muet.</p><button class="alt" id="spkoff">↩ Remettre le son sur l'écran</button>` : `<p class="sub">Ouvre ce lien sur l'appareil branché à l'enceinte, puis touche « Activer le son ». L'écran se met en muet tout seul.</p><div class="row"><button class="alt" id="spkcopy">📋 Copier le lien</button><button class="alt" id="spkshare">📤 Envoyer</button></div>`}</div>`;
 const soundCard = () => soundCard1() + spkCard();
 const sndWin = () => { try { const w = document.getElementById("sndfr")?.contentWindow; if (w?.__startShow) return w; } catch {} return null; };
+const nomsCard = () => { // prénoms que le présentateur ne sait pas dire
+  if (!s.nat) return ""; if (!vIdx) { voixIndex().then(() => window.__render?.(), () => {}); return ""; }
+  const vus = new Set(), L = []; for (const n of [GROUP(s) ? "" : s.name, ...(s.players || []).map((x) => x.name)]) { const k = nomCle(n); if (k && !vus.has(k) && !nomConnu(n)) { vus.add(k); L.push([k, prenom(n), !!s.nomv?.[k]]); } }
+  if (!L.length) return "";
+  return `<div class="card"><h2>Prénoms inconnus</h2><p class="sub">Le présentateur ne sait pas les dire. Dis-les toi-même, ou laisse chacun le faire sur son téléphone. Sinon il dira « Joueur suivant ! ».</p>${L.map(([k, n, ok]) => `<div class="nomrow"><b>${esc(n)}</b>${ok ? `<button class="alt" data-nec="${k}" aria-label="Écouter ${esc(n)}">▶</button><button class="alt" data-nsup="${k}" aria-label="Effacer ${esc(n)}">✖</button>` : ""}<button class="${ok ? "alt" : "hot"}" data-nmic="${esc(n)}">🎤 ${ok ? "Refaire" : "Dire"}</button></div>`).join("")}<button class="alt" id="nomcop">Copier la liste</button></div>`;
+};
 const voiceCard = () => { const here = s.noscreen && !s.spkLive, w = here ? sndWin() : null, l = here ? hostVoices() : s.vl || [], [vN, vS, vA] = String(s.vn || "").split("##"), st = w?.__sndState?.(), ko = w?.__voix?.() === "ko"; return `<div class="card"><h2>Présentateur</h2><p class="sub">La voix qui annonce les tours et lit les questions.</p><button class="${s.voice ? "on" : "alt"}" id="voice">${s.voice ? "Voix activée" : "Voix coupée : touche pour l'activer"}</button>
-  ${here ? `<h3 class="vh">Voix du jeu</h3><div class="vlist">${Object.entries(VJEU).map(([k, v]) => `<button class="${(vN || "jeu:claire") === "jeu:" + k ? "on" : "alt"}" data-vn="jeu:${k}">${v[0]}</button>`).join("")}</div><p class="sub">La musique continue pendant qu'elles parlent.</p>` : ""}${here && !l.length ? "" : `<h3 class="vh">${here ? "Voix du téléphone" : "Choisis la voix"}</h3><div class="vlist">${(here ? [] : [""]).concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : "Automatique"}</button>`).join("")}</div>`}
+  <h3 class="vh">Voix du jeu</h3><div class="vlist">${[...Object.entries(VNAT), ["robot", "Robot"]].map(([k, n]) => `<button class="${(vN || (here ? "jeu:emma" : "")) === "jeu:" + k || (here && k === "emma" && !/^jeu:(louise|antoine|victor|robot)$/.test(vN)) ? "on" : "alt"}" data-vn="jeu:${k}">${n}</button>`).join("")}</div><p class="sub">${here ? "La musique continue pendant qu'elles parlent. " : ""}Robot lit aussi les textes écrits par les invités.</p>${here ? "" : `<h3 class="vh">Voix de l'écran</h3><div class="vlist">${[""].concat(l).map((n) => `<button class="${(vN || "") === n ? "on" : "alt"}" data-vn="${esc(n)}">${n ? esc(n.replace(/\s*\((Fran[cç]ais|French|France).*$/i, "")) : "Automatique"}</button>`).join("")}</div>`}
   <h3 class="vh">Choisis le ton</h3><div class="vlist">${Object.entries(VSTYLE).map(([k, v]) => `<button class="${(vS || "normal") === k ? "on" : "alt"}" data-vs="${k}">${v[0]}</button>`).join("")}</div>
-  ${here ? (vN && !vN.startsWith("jeu:") ? `<h3 class="vh">Il parle</h3><div class="vlist"><button class="${vA === "tout" ? "alt" : "on"}" data-va="">Pour les questions</button><button class="${vA === "tout" ? "on" : "alt"}" data-va="tout">Tout le temps</button></div><p class="sub">Cette voix vient de ton téléphone : la musique s'arrête pendant qu'elle parle. Les voix du jeu ne la coupent pas.</p>` : ko ? `<p class="sub">Voix du jeu indisponibles pour l'instant : la voix du téléphone lit seulement les questions.</p>` : "") : ""}<p class="sub">${here || l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
+  <p class="sub">${here || l.length ? "Touche une voix ou un ton pour l'écouter." : "Les voix de l'appareil qui joue le son apparaîtront ici."}</p><button class="alt" id="vtest">Réécouter la voix</button>${st ? `<p class="sub">${esc(st)}</p>` : ""}</div>`; };
 const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des questions</h2><p class="sub">${s.memN ? `${s.memN} questions, gages, mimes et défis déjà posés : ils ne reviendront pas aux prochaines parties (même demain).` : "Rien de mémorisé pour l'instant."} Quand tout a été posé, la liste repart toute seule.</p><button class="alt" id="memreset">🗑 Tout remettre à zéro</button></div>`;
     const modeCard = () => `<div class="card"><h2>Avec ou sans télé ?</h2><div class="row"><button class="${s.noscreen ? "alt" : "on"}" data-ns="0">Avec télé<br><small>ou projecteur</small></button><button class="${s.noscreen ? "on" : "alt"}" data-ns="1">Sans télé<br><small>tout sur les téléphones</small></button></div><p class="sub">${s.noscreen ? "Le son (musique, voix) sort de ton téléphone." : "Le son sort de l'écran connecté (télé, projecteur)."}</p></div>`;
     const pairCard = () => `<div class="card"><h2>Connecter la télé</h2><p class="sub">Sur la télé (Fire Stick, rétro) : « Écran en attente ». Tape ici le code à 4 chiffres affiché.</p><input id="paircode" maxlength="4" inputmode="numeric" placeholder="Code de l'écran (4 chiffres)"><button class="alt" id="pairgo">Connecter</button><p id="pairmsg" class="sub">${pairMsg}</p></div>`;
@@ -1470,7 +1479,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       const jeu = sub ? b : lob ? modeCard() + (s.noscreen || s.tvLive ? "" : pairCard()) + lobbyQr + lobbyX + extra : now + (GROUP(s) ? `<div class="astrip">${(s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).slice(0, 12).map((q) => `<div class="${s.turn?.pid === q.id ? "on" : ""}">${av(q.name, q.id, q.face)}<b>${q.pts ?? 0}</b><span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : scoreCard(s)) + (s.stage === "idle" && !s.pause ? quick : `<div class="abody">${b}</div>${extra}`);
       patch(app, `<div class="phone anim ${sub ? "" : "main"}"><div class="ahd"><b>Animateur</b><span class="${s.tvLive ? "ok" : ""}">${s.tvLive ? "Télé connectée" : s.noscreen ? "Sans télé" : "Télé non connectée"}</span><em>${code}</em>${s.album.length && !photos ? `<button class="alt" id="albhd">📷 ${s.album.length}</button>` : ""}</div>
         ${sub ? `<section class="atab" data-at="sub">${jeu}</section>` : T("jeu", jeu)}
-        ${sub ? "" : T("joueurs", (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
+        ${sub ? "" : T("joueurs", nomsCard() + (lob ? lobbyBots + lobbyTeams : `<div class="card"><h2>Faire entrer un joueur</h2><div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div></div>${GROUP(s) ? `<div class="card"><h2>Classement</h2>${boardHtml({ ...s, board: s.teams ? s.board : (s.players || []).slice().sort((x, y) => (y.pts || 0) - (x.pts || 0)).map((q) => ({ name: q.name, pts: q.pts ?? 0, pid: q.id, face: q.face, active: s.turn?.pid === q.id })) })}<p class="sub">Objectif ${s.target} points</p></div>` : ""}`) + `<button class="alt" id="share">Inviter à l'avance (WhatsApp, SMS)</button><button class="alt" id="qrprint">Imprimer les QR invités</button>`)
         + T("musique", `<div class="row player"><button class="alt" id="music">${s.music ? "Pause" : "Musique"}</button><button class="alt" id="skip">Suivant</button><button class="alt ${dj ? "on" : ""}" id="opendj">Choisir</button></div><button class="alt" id="sndbtn">Volumes : musique, voix, bruitages</button>${voiceCard()}${soundCard()}`)
         + T("reglages", `${s.bankOnly && s.stage !== "end" && (lob || s.stage === "idle") ? contentCard() : ""}${s.content?.draw ? `<button class="alt" id="drawbtn">Réglages du dessin</button>` : ""}${s.stage !== "end" ? `<button class="alt" id="bgbtn">Arrière-plan de la télé</button>` : ""}<label class="file alt2">${s.photo ? "Changer la" : "Ajouter une"} photo sur la roue<input id="pic" type="file" accept="image/*"></label><button class="alt" id="opencat">Liste des gages et quiz</button>${memCard()}${!s.noscreen && (!lob || s.tvLive) ? pairCard() : ""}${s.pin ? `<div class="card"><h2>Écran rétro ou PC</h2><p class="sub">Sur cet écran : « Écran télé », puis « Afficher une partie ici ».</p><p class="codes">Partie <b class="big-code">${code}</b> Écran <b class="big-code">${s.pin}</b></p><button class="alt" id="apk">Envoyer l'adresse du jeu</button></div>` : ""}<button class="alt" id="updbtn">Mettre à jour l'appli</button>${verHtml()}<div class="card"><h2>La partie</h2>${lob ? "" : `<button class="alt" id="replay">Rejouer avec les mêmes</button>`}${s.stage === "idle" ? `<button class="alt" id="end">Terminer la partie</button>` : ""}<button class="alt" id="quit">Quitter (partie enregistrée)</button><button class="alt danger" id="del">Effacer définitivement</button></div>`)}
         </div>`);
@@ -1662,6 +1671,11 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("[data-vs]", (el) => sayV(`${vp()[0]}##${el.dataset.vs}##${vp()[2] || ""}`));
     on("[data-va]", (el) => { S.vn = `${vp()[0]}##${vp()[1] || "normal"}##${el.dataset.va}`; send({ t: "voicepick", name: S.vn }); render(); });
     on("#vtest", () => sayV(null));
+    const nomUrl = (k) => `/api/nom?r=${code}&key=${key}&n=${encodeURIComponent(k)}`;
+    on("[data-nmic]", (el) => micNom(el.dataset.nmic, nomUrl(nomCle(el.dataset.nmic))));
+    on("[data-nec]", (el) => { try { const a = new Audio(nomUrl(el.dataset.nec) + "&v=" + S.nomv[el.dataset.nec]); a.play().catch(() => {}); } catch {} });
+    on("[data-nsup]", (el) => confirm("Effacer cet enregistrement ?") && fetch(nomUrl(el.dataset.nsup), { method: "DELETE" }));
+    on("#nomcop", (b) => { const t = [...app.querySelectorAll("[data-nmic]")].map((x) => x.dataset.nmic).join(", "); try { navigator.clipboard.writeText(t); b.textContent = "✅ Liste copiée"; } catch { prompt("Copie cette liste :", t); } });
     const pic = app.querySelector("#pic");
     if (pic) pic.onchange = () => pic.files[0] && sendPhoto(code, key, pic.files[0]);
     on("#quit", () => (location.href = "/"));
@@ -1877,7 +1891,57 @@ const floatE = (e) => { // l'emoji s'envole à l'écran
   document.body.append(el); setTimeout(() => el.remove(), 3300);
 };
 /* styles du présentateur : nom affiché, vitesse, hauteur */
-const VJEU = { claire: ["Claire", 100, 100, 1], sophie: ["Sophie", 118, 112, 1], marc: ["Marc", 88, 122, 0.82], hugo: ["Hugo", 78, 128, 0.76], mamie: ["Mamie", 150, 82, 1.04], robot: ["Robot", 50, 100, 1] }; // voix du jeu : hauteur, débit, timbre
+const VNAT = { emma: "Emma", louise: "Louise", antoine: "Antoine", victor: "Victor" }; // voix naturelles, enregistrées d'avance (public/voix/nat)
+const VJEU = { robot: ["Robot", 60, 100, 1] }; // voix fabriquée dans le téléphone : lit tout, même les textes des invités
+// index des phrases et prénoms enregistrés, partagé par l'animateur, les joueurs et l'écran qui parle
+let vIdx = null, vIdxP = null;
+const voixIndex = () => vIdxP ||= (async () => {
+  if (!window.VoixPlan) await new Promise((ok, ko) => document.head.append(Object.assign(document.createElement("script"), { src: "/voix/plan.js?v=" + APP_VERSION, onload: ok, onerror: ko })));
+  const r = await fetch("/voix/nat/index.json?v=" + APP_VERSION); if (!r.ok) throw new Error("index"); const d = await r.json();
+  vIdx = { p: new Set(d.p), n: new Set(d.n) }; return vIdx;
+})().catch((e) => { vIdxP = null; throw e; });
+const prenom = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const nomCle = (n) => window.VoixPlan ? VoixPlan.cle(prenom(n)) : "";
+const nomConnu = (n) => !vIdx || !nomCle(n) || vIdx.n.has(nomCle(n)); // tant que l'index n'est pas chargé, on ne demande rien
+/* micro : on dit un prénom ou un surnom, on l'écoute, on le garde (WAV 16 kHz, lisible par tous les téléphones) */
+async function micNom(nom, url, fini) {
+  if (document.getElementById("micnom")) return;
+  const d = Object.assign(document.createElement("div"), { id: "micnom" }), W = (h) => (d.innerHTML = `<div class="card">${h}</div>`), sn = typeof sndWin === "function" ? sndWin() : null;
+  document.body.append(d); let st = null, cx = null, wav = null, pcm = null, mort = false;
+  const fin = () => { mort = true; try { st?.getTracks().forEach((t) => t.stop()); } catch {} try { cx?.close(); } catch {} try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch {} try { sn?.__micro?.(false); } catch {} d.remove(); };
+  const rate = (t) => { W(`<h2>${esc(nom)}</h2><p>${t}</p><button class="big" data-mn="go">🎤 Réessayer</button><button class="alt" data-mn="x">Annuler</button>`); };
+  const prend = async () => {
+    W(`<h2>Autorise le micro</h2><p class="sub">Ton téléphone te demande la permission.</p><button class="alt" data-mn="x">Annuler</button>`);
+    try {
+      try { sn?.__micro?.(true); } catch {} try { if (navigator.audioSession) navigator.audioSession.type = "play-and-record"; } catch {}
+      cx ||= new (window.AudioContext || window.webkitAudioContext)(); cx.resume?.();
+      st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) { return rate(e?.name === "NotAllowedError" ? "Le micro est refusé. Autorise-le dans les réglages du navigateur, puis réessaie." : "Le micro ne répond pas sur cet appareil."); }
+    if (mort) return st.getTracks().forEach((t) => t.stop());
+    const src = cx.createMediaStreamSource(st), n = cx.createScriptProcessor(4096, 1, 1), z = cx.createGain(), tas = []; z.gain.value = 0; let on = false;
+    n.onaudioprocess = (e) => { if (on) tas.push(new Float32Array(e.inputBuffer.getChannelData(0))); }; src.connect(n); n.connect(z); z.connect(cx.destination);
+    for (const c of ["3", "2", "1"]) { W(`<h2>Dis : « ${esc(nom)} »</h2><div class="mnum">${c}</div>`); await new Promise((r) => setTimeout(r, 600)); if (mort) return; if (c === "1") on = true; }
+    W(`<h2>Parle maintenant !</h2><div class="mnum on">🎤</div><p>« ${esc(nom)} »</p>`); await new Promise((r) => setTimeout(r, 2400)); on = false; if (mort) return;
+    try { src.disconnect(); n.disconnect(); st.getTracks().forEach((t) => t.stop()); } catch {}
+    const len = tas.reduce((a, b) => a + b.length, 0), x = new Float32Array(len); { let o = 0; for (const b of tas) { x.set(b, o); o += b.length; } }
+    const q = cx.sampleRate / 16000, y = new Float32Array(Math.floor(len / q)); for (let i = 0; i < y.length; i++) { const a = Math.floor(i * q), b = Math.max(a + 1, Math.floor((i + 1) * q)); let t = 0; for (let k = a; k < b; k++) t += x[k] || 0; y[i] = t / (b - a); }
+    const F = 320, en = []; for (let i = 0; i + F <= y.length; i += F) { let t = 0; for (let k = i; k < i + F; k++) t += y[k] * y[k]; en.push(Math.sqrt(t / F)); }
+    const mx = Math.max(0, ...en), seuil = Math.max(0.004, mx * 0.12), a = en.findIndex((v) => v > seuil), b = en.length - 1 - [...en].reverse().findIndex((v) => v > seuil);
+    if (mx < 0.008 || a < 0) return rate("Je n'ai rien entendu. Approche le téléphone et parle plus fort.");
+    pcm = y.slice(Math.max(0, (a - 4) * F), Math.min(y.length, (b + 6) * F)); let pk = 0; for (const v of pcm) pk = Math.max(pk, Math.abs(v)); const g = Math.min(12, 0.85 / pk); for (let i = 0; i < pcm.length; i++) pcm[i] *= g * Math.min(1, i / 160, (pcm.length - i) / 480);
+    wav = new DataView(new ArrayBuffer(44 + pcm.length * 2)); const T = (o, t) => [...t].forEach((c, i) => wav.setUint8(o + i, c.charCodeAt(0))); T(0, "RIFF"); wav.setUint32(4, 36 + pcm.length * 2, true); T(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 16000, true); wav.setUint32(28, 32000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); T(36, "data"); wav.setUint32(40, pcm.length * 2, true); for (let i = 0; i < pcm.length; i++) wav.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 32767, true);
+    W(`<h2>C'est bon ?</h2><p>Le présentateur dira : « Au tour de… » puis ta voix.</p><button class="alt" data-mn="ec">▶ Réécouter</button><button class="big" data-mn="ok">Garder</button><button class="alt" data-mn="go">Refaire</button><button class="alt" data-mn="x">Annuler</button>`); joue();
+  };
+  const joue = () => { try { const b = cx.createBuffer(1, pcm.length, 16000); b.getChannelData(0).set(pcm); const z = cx.createBufferSource(); z.buffer = b; z.connect(cx.destination); z.start(); } catch {} };
+  d.onclick = async (e) => {
+    const k = e.target.closest("[data-mn]")?.dataset.mn; if (!k) return;
+    if (k === "x") return fin(); if (k === "ec") return joue(); if (k === "go") return prend();
+    W(`<h2>Envoi…</h2>`); let ok = false; for (let i = 0; i < 3 && !ok; i++) try { ok = (await fetch(url, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav.buffer })).ok; } catch {}
+    if (ok) { fin(); fini?.(); } else rate("L'envoi n'a pas marché.");
+  };
+  prend();
+}
+const microPossible = () => !!(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
 const VSTYLE = { normal: ["Normale", 0.98, 1.05], grave: ["Grave", 0.9, 0.55], aigu: ["Aiguë", 1.02, 1.7], show: ["Animateur télé", 1.14, 1.2], lent: ["Mystérieuse", 0.76, 0.75] };
 /* ---------- Télé ---------- */
 let audio;
@@ -2132,18 +2196,45 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (off() || (!force && (!S?.voice || mute()))) return;
     let clean = String(text).replace(/[«»]/g, "").slice(0, 300);
     { // la voix ne dit que les prénoms : « Cyril DEJEANS » devient « Cyril »
-      const nm = new Set([S?.turn?.name, S?.mini?.a, S?.mini?.b, S?.mini?.turnName, S?.mini?.win, S?.duel?.who, S?.quiz?.who, S?.mime?.mimer, S?.name, ...(S?.board || []).map((x) => x?.name), ...(S?.names || []), ...(S?.lobp || []).map((x) => x.n), ...(S?.players || []).map((x) => x?.name)].filter((x) => typeof x === "string" && x.includes(" ")));
+      const nm = new Set([S?.turn?.name, S?.mini?.a, S?.mini?.b, S?.mini?.turnName, S?.mini?.win, S?.duel?.who, S?.quiz?.who, S?.mime?.mimer, S?.name, ...(S?.board || []).map((x) => x?.name), ...(S?.names || []), ...(S?.noms || []), ...(S?.lobp || []).map((x) => x.n), ...(S?.players || []).map((x) => x?.name)].filter((x) => typeof x === "string" && x.includes(" ")));
       for (const full of [...nm].sort((x, y) => y.length - x.length)) clean = clean.split(full).join(full.trim().split(/\s+/)[0]);
     }
     const [vN, vS, vA] = String(S?.vn || "").split("##"), key1 = /^(Question|Gage|Un souvenir|Vrai ou faux \?|Parions|Voici les règles|Tout le monde, une photo)/.test(clean);
     if (loc) { // téléphone de l'animateur : la voix du jeu passe dans le même canal que la musique, l'iPhone n'a rien à couper
-      const jeu = !vN || vN.startsWith("jeu:");
-      if (jeu && voixOff < Date.now()) return void voixJeu(clean, vN.slice(4) || "claire", vS, force, key1);
-      if (!jeu) vTok++; try { vNow?.stop(); } catch {}
-      if (!force && !key1 && vA !== "tout") return; // voix du téléphone : elle coupe la musique, on la garde pour les questions
-    }
+      const v = vN.startsWith("jeu:") ? vN.slice(4) : "";
+      if (v === "robot") { if (voixOff < Date.now()) return void voixJeu(clean, "robot", vS, force, key1); } else return void voixNat(clean, VNAT[v] ? v : "emma", vS, force, key1);
+      if (!force && !key1) return; // voix du téléphone (secours) : elle coupe la musique, on la garde pour les questions
+    } else if (vN.startsWith("jeu:")) return void (vN === "jeu:robot" ? voixJeu(clean, "robot", vS, force, key1) : voixNat(clean, VNAT[vN.slice(4)] ? vN.slice(4) : "emma", vS, force, key1));
     sayTel(clean, force);
   };
+  // voix naturelle : la phrase est montée avec des morceaux enregistrés (phrases du jeu, prénoms, ou le surnom dit au micro)
+  const nBuf = new Map(), nDec = (k, url) => { if (!nBuf.has(k)) { const p = (async () => { const c = new AbortController(), to = setTimeout(() => c.abort(), 7000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(k); const b = await r.arrayBuffer(); return await new Promise((ok, ko) => audio.decodeAudioData(b, ok, ko)); } finally { clearTimeout(to); } })(); nBuf.set(k, p); p.catch(() => nBuf.delete(k)); while (nBuf.size > 140) nBuf.delete(nBuf.keys().next().value); } return nBuf.get(k); };
+  const nClip = (v, k) => nDec(v + "|" + k, `/voix/nat/${v}/${VoixPlan.nom(k)}.mp3`);
+  const natPlan = (t, key1) => { // liste des sons à enchaîner
+    const noms = [S?.name, S?.turn?.name, ...(S?.noms || [])].map(prenom).filter(Boolean), L = VoixPlan.decoupe(t, noms, (k) => vIdx.p.has(VoixPlan.nom(k))), out = []; let trou = false;
+    for (const m of L) {
+      if (m.k) out.push(m.k);
+      else if (m.n) { const k = nomCle(m.n); if (S?.nomv?.[k]) out.push({ r: k }); else if (vIdx.n.has(k)) out.push("n " + k); else if (/^Au tour de /.test(t)) return ["joueur suivant"]; else out.push("notre joueur"); }
+      else if (key1 && !trou) { trou = true; out.push("lisez vite ce qui est ecrit a l ecran"); } // texte écrit par un invité
+    }
+    return out;
+  };
+  const voixNat = async (t, v, ton, force, key1) => {
+    if (!audio) return; const tok = ++vTok, t0 = Date.now(); let B;
+    try { await voixIndex(); B = await Promise.all(natPlan(t, key1).map((k) => (k.r ? nDec("r|" + k.r + S.nomv[k.r], `/api/nom?r=${code}&key=${akey || store.get("btr-tv-" + code) || ""}&n=${encodeURIComponent(k.r)}&v=${S.nomv[k.r]}`).catch(() => nClip(v, "notre joueur")) : nClip(v, k)))); }
+    catch { if (tok === vTok) voixJeu(t, "robot", ton, force, key1); return; }
+    if (tok !== vTok || !B.length || (!force && Date.now() - t0 > 6000)) return;
+    joueVoix(B, { grave: 0.89, aigu: 1.14, show: 1.06, lent: 0.84 }[ton] || 1, 1.5);
+  };
+  const joueVoix = (B, r, vol) => {
+    try { vNow?.stop(); } catch {}
+    const g = audio.createGain(), me = { l: [], stop() { this.l.forEach((x) => { try { x.stop(); } catch {} }); } }; g.gain.value = vol * (S?.sv?.v ?? 1); g.connect(audio.destination);
+    let at = audio.currentTime + 0.03; for (const b of B) { const x = audio.createBufferSource(); x.buffer = b; x.playbackRate.value = r; x.connect(g); x.start(at); at += b.duration / r; me.l.push(x); }
+    vNow = me; clearTimeout(speakEnd); talk(true); setTimeout(() => { if (vNow === me) { vNow = null; talk(false); } }, (at - audio.currentTime) * 1000 + 60);
+  };
+  window.__micro = (on) => { micro = on; mix(); }; // on enregistre un prénom : la musique se tait
+  let micro = false;
+  if (loc) voixIndex().then(() => { const w = setInterval(() => { if (!audio || !S) return; clearInterval(w); const v = String(S.vn || "").split("##")[0].slice(4); for (const k of ["la roue tourne", "au tour de", "joueur suivant", "notre joueur", "dis quand tu es pret", "c etait", "bravo", "remporte le duel", "a trouve", "question", "buzzez", "vrai ou faux"]) if (vIdx.p.has(VoixPlan.nom(k))) nClip(VNAT[v] ? v : "emma", k).catch(() => {}); }, 800); }).catch(() => {});
   let voixOff = 0, voixKo = 0, vNow = null, vTok = 0; const vBuf = new Map();
   // voix fabriquée dans le téléphone (SVOX Pico) : ni internet ni voix de l'iPhone, elle est mélangée à la musique
   let vEng = null;
@@ -2155,7 +2246,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (m.ccall("voix_init", "number", [], [])) throw new Error("voix"); return m;
   })().catch((e) => { vEng = null; throw e; });
   const voixGet = async (t, nom, ton) => {
-    const [, p, d, r] = VJEU[nom] || VJEU.claire, [kp, kd] = { grave: [0.8, 0.96], aigu: [1.25, 1.04], show: [1.08, 1.16], lent: [0.88, 0.74] }[ton] || [1, 1], k = [nom, ton, t].join("|");
+    const [, p, d, r] = VJEU[nom] || VJEU.robot, [kp, kd] = { grave: [0.8, 0.96], aigu: [1.25, 1.04], show: [1.08, 1.16], lent: [0.88, 0.74] }[ton] || [1, 1], k = [nom, ton, t].join("|");
     if (vBuf.has(k)) return vBuf.get(k);
     const m = await Promise.race([voixMoteur(), new Promise((_, ko) => setTimeout(() => ko(new Error("lent")), 9000))]);
     const txt = t.replace(/[<>\\]/g, " ").replace(/\p{Extended_Pictographic}|\uFE0F/gu, " ").replace(/&/g, " et ").replace(/_{2,}/g, ", hmm hmm, ");
@@ -2165,15 +2256,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     for (let i = 0; i < n; i++) { const x = pcm[i] / 32768, y = (i + 1 < n ? pcm[i + 1] : 0) / 32768; c[i * 2] = x; c[i * 2 + 1] = (x + y) / 2; }
     const res = { b, r }; vBuf.set(k, res); while (vBuf.size > 12) vBuf.delete(vBuf.keys().next().value); return res;
   };
-  if (loc) setTimeout(() => voixMoteur().catch(() => {}), 600); // prête avant le premier appui
   const voixJeu = async (t, nom, style, force, key1) => {
     if (!audio) return; const tok = ++vTok, t0 = Date.now(); let b;
     let r; try { ({ b, r } = await voixGet(t, nom, style)); voixKo = 0; } catch { if (++voixKo >= 2) { voixOff = Date.now() + 120000; voixKo = 0; } if (tok === vTok && (force || key1)) sayTel(t, false); return; }
     if (tok !== vTok || (!force && Date.now() - t0 > 6000)) return; // une annonce arrivée trop tard ne sert plus à rien
-    try { vNow?.stop(); } catch {}
-    const src = audio.createBufferSource(), g = audio.createGain(), sty = r;
-    src.buffer = b; src.playbackRate.value = sty; g.gain.value = 2 * (S?.sv?.v ?? 1); src.connect(g).connect(audio.destination);
-    vNow = src; clearTimeout(speakEnd); talk(true); src.onended = () => { if (vNow === src) { vNow = null; talk(false); } }; src.start(); setTimeout(() => src.onended?.(), (b.duration / sty) * 1000 + 1500); // filet : la musique remonte toujours
+    joueVoix([b], r, 2);
   };
   const talk = (on) => { if (speaking === on) return; speaking = on; mix(); }; // la musique baisse, sans jamais s'arrêter
   window.__voix = () => (!loc ? "" : voixOff > Date.now() ? "ko" : "ok");
@@ -2217,7 +2304,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     try { music.els.forEach((e) => { e.muted = off(); }); } catch {}
     try { if (audio) bus().gain.setTargetAtTime(off() ? 0 : (S?.sv?.s ?? 1) * (speaking ? 0.2 : 1), audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) : curseur de l'animateur, et baissés pendant la voix
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(!S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
+    music.level(micro || !S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
   };
   let settled = true, afterLand = null;
 
@@ -2498,7 +2585,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         else if (b.type === "chaise" && b.step === "buzz") { music.pause(); beep(880, 0.25, "square", 0.4); flash("STOP !", ["🛑"]); }
         else if (b.type === "chaise" && b.step === "done") sy(b.win ? `${b.win} a buzzé le premier !` : "Personne n'a buzzé !");
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);
-        else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! La réponse était ${b.good}.`); }
+        else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! C'était ${b.good}.`); }
         else if (b.type === "calc" && b.step === "play") sy(b.kind === "calc" ? "Top départ ! Calculez vite !" : "Top départ ! Répondez vite !");
         else if (b.type === "game" && b.step === "play") sy({ hot: "Patate chaude ! Renvoyez la bombe vite !", arm: "Bras de fer ! Tapez, tapez, tapez !", s5: "Stop au chrono ! Visez le temps annoncé, puis arrêtez-le à l'aveugle.", simon: "Simon ! Regardez bien la suite de couleurs.", odd: "Trouve l'intrus ! Le plus rapide marque.", ttt: "Morpion ! Alignez trois symboles.", pendu: "Le pendu ! Une bonne lettre, tu rejoues. Une erreur, c'est à l'autre. Attention au bonhomme !", bat: "Bataille navale ! Placez vos bateaux.", ref: "Réflexe ! Attendez le vert…", tap: "Tape-tape ! Préparez vos doigts…", rps: "Pierre, feuille, ciseaux ! Choisissez en secret." }[b.kind] || "Penalty ! Tirez et plongez !");
         else if (b.type === "game" && b.step === "done") { b.win === "tie" ? sy("Égalité, personne ne perd de points !") : (applause(), sy(`${b.win} remporte le duel, et ${b.lose} perd 2 points !`)); }
@@ -2563,7 +2650,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (m.quiz && old?.quiz && (m.quiz.step === "buzz" || (m.quiz.solo && m.quiz.step === "answer")) && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""}${m.quiz.solo ? "" : " Buzzez !"}`); }
     if (m.mime && old?.mime) {
       if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
-      if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `Le mot était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
+      if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `C'était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
     }
     if (m.duel && old?.duel) {
       if (m.duel.step === "answer" && old.duel.step === "buzz") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.duel.who === "x" ? m.duel.aName : m.duel.oppName} a buzzé !`); }
