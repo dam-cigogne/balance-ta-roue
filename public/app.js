@@ -490,6 +490,8 @@ function distSync(code) {
   if (!distWant(code)) { f?.remove(); b?.remove(); return; }
   if (!f) { f = Object.assign(document.createElement("iframe"), { id: "distfr", src: `/?spk=${code}&dist=1&loc=1`, title: "Son", tabIndex: -1 }); f.setAttribute("aria-hidden", "true"); f.allow = "autoplay"; document.body.append(f); }
   const on = !!distWin()?.__started?.();
+  let coupe = false; try { coupe = on && distWin().__sonOk?.() === false; } catch {} distSync.n = coupe ? (distSync.n || 0) + 1 : 0;
+  if (distSync.n > 4) { if (!b) document.body.append((b = Object.assign(document.createElement("div"), { id: "distbar" }))); b.textContent = "🔇 Son coupé (appel, visio ?) · Touche l'écran"; return; }
   if (on) b?.remove(); else if (!b) document.body.append(Object.assign(document.createElement("div"), { id: "distbar", textContent: "🔊 Touche l'écran pour lancer le son" }));
 }
 const distKick = () => { const w = distWin(); if (!w) return; try { if (!w.__started()) w.__startShow(); w.__wake?.(); } catch {} }; // le téléphone n'autorise le son que pendant un appui
@@ -1311,6 +1313,16 @@ function remote(code, role, key) {
   if (role === "a") {
     window.__kick = () => { const f = document.getElementById("sndfr"); try { const w = f?.contentWindow; if (!w?.__startShow || !sonIci(S)) return false; if (!w.__started()) w.__startShow(); w.__wake?.(); return true; } catch { return false; } }; // appelé à chaque appui : l'iPhone n'autorise le son que pendant un appui
     for (const ev of ["click", "touchend"]) document.addEventListener(ev, () => window.__kick(), true);
+    let sonKo = 0, sansEcran = 0; setInterval(() => { // le son doit toujours sortir de quelque part : sinon on le dit, et on le répare
+      const s = S; let t = "";
+      if (s?.stage && !s.spkLive && document.visibilityState === "visible") {
+        if (sonIci(s)) { sansEcran = 0; const w = document.getElementById("sndfr")?.contentWindow; let ok = false, on = false; try { on = !!w?.__started?.(); ok = !!w?.__sonOk?.(); } catch {} sonKo = on && ok ? 0 : sonKo + 1; if (sonKo >= 3) t = on ? "🔇 Son coupé (appel, visio ?) · Touche ici" : "🔊 Touche ici pour activer le son"; }
+        else if (!s.tvLive && (s.stage !== "lobby" || s.dist)) { if (++sansEcran === 8) send({ t: "psnd", on: true, auto: true }); }
+        else sansEcran = 0;
+      }
+      let b = document.getElementById("sonbar"); if (!t) return b?.remove();
+      if (!b) { b = Object.assign(document.createElement("button"), { id: "sonbar" }); document.body.append(b); } if (b.textContent !== t) b.textContent = t;
+    }, 1000);
     try { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged", () => { if (S) window.__render?.(); }); } catch {}
   }
   let askN = null, picId = null, albBack = false, photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
@@ -2182,7 +2194,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   const header = app.querySelector("header"), side = app.querySelector(".side");
   let loading = null, shown = "";
   app.querySelector(".exit").onclick = () => confirm("Quitter ? La partie reste enregistrée.") && (location.href = (() => { try { return localStorage.getItem("btr-screenmode") ? "/?wait=1" : "/"; } catch { return "/"; } })());
-  let started = false;
+  let started = false, mixte = false; // mixte : un appel ou une visio occupe le son du téléphone, on se mélange à lui au lieu de lui disputer
   // sans télé : le téléphone de l'animateur fait la télé, il joue donc la musique et les sons (pas les téléphones des invités)
   const phoneSound = () => !!(viewer && S?.noscreen && !S?.tvLive && !S?.spkLive && !S?.spkLoc && (akey || Q.get("ov")));
   const off = () => dist ? false : loc ? !!(S?.spkLive || !sonIci(S)) : !!((S?.spkLive && !spk) || (S?.psnd && S.spkLoc && !viewer && !spk)); // un autre appareil (haut-parleur) joue le son : celui-ci reste muet
@@ -2194,7 +2206,9 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     audio = new AudioContext(); audio.resume?.().catch(() => {});
     if (music.single) { try { const e = music.els[0]; e.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; e.play().catch(() => {}); } catch {} // garde le lecteur simple utilisable en secours
       const wake = () => { if (audio.state !== "running" && !document.hidden && !window.__talk) audio.resume().catch(() => {}); }; // jamais pendant une phrase : relancer la musique couperait la voix
-      setInterval(wake, 300); audio.onstatechange = () => setTimeout(wake, 30); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake; }
+      setInterval(wake, 300); audio.onstatechange = () => setTimeout(wake, 30); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake;
+      let ko = 0; setInterval(() => { if (document.hidden || window.__talk || audio.state === "running") { ko = 0; return; } if (++ko === 3 && !mixte) { mixte = true; try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {} audio.resume().catch(() => {}); } }, 700); }
+    window.__sonOk = () => audio.state === "running";
     if (!loc) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" ")); // débloque la voix sur iPhone et Mac
     app.querySelector(".curtain")?.remove();
     if (!viewer && !loc) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -2232,7 +2246,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   }
   // présentateur : voix du navigateur, ou celle d'Android dans l'appli du rétro
   let speaking = false, speakEnd = null;
-  const sess = (t) => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch {} };
+  const sess = (t) => { if (mixte && t === "playback") t = "ambient"; try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch {} };
   let cutMusic = false; // iPhone : la musique n'est mise en pause que pour la lecture d'une question
   const quiet = (on) => { // la musique baisse pendant que la voix parle (sur iPhone, le volume n'est pas réglable : pause puis reprise)
     if (speaking === on) return; speaking = on; mix(); window.__talk = on; if (music.single) { sess(on ? "ambient" : "playback"); if (!on) window.__wake?.(); }

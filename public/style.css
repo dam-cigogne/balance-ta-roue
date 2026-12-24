@@ -1268,3 +1268,5 @@ body:not(.viewer) .tv~.exit{left:.5vw;right:auto;top:.6vh;bottom:auto;padding:0;
 @media (orientation:landscape){.waitscr .pincode{font-size:min(calc(34*var(--vh)),17vw);line-height:1.05}}
 @media (orientation:portrait){body.waitpage .waitscr{padding-bottom:16vh}body.waitpage .waitscr .logo{width:min(40vw,30vh)}body.waitpage .soundbtn{bottom:3vh;top:auto}}
 #distbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:9999;background:#ffcf56;color:#07102b;font-weight:800;padding:10px 16px;border-radius:999px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 18px #0008}
+#sonbar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);transform:translateX(-50%);z-index:9999;width:auto;margin:0;background:#ffcf56;color:#07102b;font-weight:800;font-size:15px;padding:12px 16px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 18px #0008}
+#sonbar,#distbar{max-width:94vw;white-space:normal;text-align:center}

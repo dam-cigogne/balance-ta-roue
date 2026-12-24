@@ -533,6 +533,7 @@ export class Room extends DurableObject {
       if (m.dist) att = { role: "tv", ro: true, dist: true }; // joueur à distance : il écoute le même son, sans rien commander
       else att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true, ...(m.loc ? { loc: true } : {}) } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
       if (att.spk && !att.loc) g.spkOff = false;
+      if (!att.ro && !att.spk && g.psnd === "auto") g.psnd = false; // une vraie télé arrive : elle reprend le son
     } else if (m.role === "a") {
       if (m.key !== g.aKey || (g.aToken && g.aToken !== m.token)) return deny("Un animateur est déjà connecté");
       g.aToken = clean(m.token, 40);
@@ -1513,7 +1514,7 @@ export class Room extends DurableObject {
       case "askpic": // l'animateur demande une photo à tout le monde (une photo de plus autorisée à chaque demande)
         g.askP = (g.askP || 0) + 1; return true;
       case "psnd": // avec télé : le son sort du téléphone de l'animateur, la télé se tait
-        g.psnd = !!m.on; return true;
+        g.psnd = m.on ? (m.auto ? "auto" : true) : false; return true; // « auto » : aucune télé branchée, le téléphone prend le relais
       case "spkoff": // retour du son sur l'écran
         g.spkOff = true; return true;
       case "memreset": // l'animateur remet à zéro la mémoire des questions, gages, mimes et défis déjà posés
@@ -1620,7 +1621,16 @@ export class Room extends DurableObject {
         for (const id of locked) g.players[id].pen = false;
         const la = this.presents(); locked = locked.filter((id) => id !== g.turn?.pid); // jamais celui dont c'est le tour
         if (la.length < 3 || la.filter((id) => !locked.includes(id)).length < 2) locked = []; // à deux, ou s'il ne restait qu'un joueur pour buzzer : personne ne passe son tour
-        g.quiz = { solo: this.group() && !!g.turn && Math.random() < 0.5, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
+        // sur 3 quiz : 2 pour tous, 1 pour le joueur seul ; jamais deux « seul » de suite, et chacun en a autant que les autres
+        let solo = false; const tp = g.turn && g.players[g.turn.pid];
+        if (this.group() && tp) {
+          if (!(g.qbag ||= []).length) { g.qbag = [false, false, true]; for (let i = 2; i > 0; i--) { const j = rnd(i + 1); [g.qbag[i], g.qbag[j]] = [g.qbag[j], g.qbag[i]]; } if (g.qseul) g.qbag = [true, false, false]; } // on tire par la fin : le premier est « pour tous »
+          solo = g.qbag.pop();
+          if (solo && (tp.qs || 0) > Math.min(...la.map((id) => g.players[id].qs || 0))) { solo = false; g.qbag.unshift(true); } // déjà servi : gardé pour quelqu'un d'autre
+          if (solo) tp.qs = (tp.qs || 0) + 1;
+          g.qseul = solo;
+        }
+        g.quiz = { solo, locked, cat, item, choices, step: "ready", who: null, tried: [], win: null, at: 0, ms: 0, mode: null, hint: null, removed: [], said: null };
         g.stage = "quiz"; return true;
       }
       case "mini": { // mini-jeux : vrai ou faux, chaise musicale du buzz, pari, face à face
