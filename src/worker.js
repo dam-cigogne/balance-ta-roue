@@ -206,14 +206,14 @@ export class Room extends DurableObject {
     ctx.blockConcurrencyWhile(async () => { this.g = await ctx.storage.get("g"); });
   }
 
-  async create({ mode, name, target, style, teams, noscreen, minis, mem, seed }) {
+  async create({ mode, name, target, style, teams, noscreen, far, minis, mem, seed }) {
     if (this.g) return null;
     this.g = {
       mode: ["evg", "teams", "solo"].includes(mode) ? mode : "anniv",
       name: clean(name, 30) || (minis && mode === "solo" ? "Mini-jeux" : { teams: "Soirée par équipes", solo: "Chacun pour sa peau" }[mode] || "X"),
       minis: !!minis && mode === "solo", // partie « Mini-jeux » : la roue ne contient que les jeux de défi
       content: minis && mode === "solo" ? { gage: false, quiz: false, mime: false, draw: false, vf: false, chaise: false, pred: false, dicton: false, bac: false, fight: false, calc: false, auto: false } : undefined,
-      noscreen: !!noscreen, bankOnly: mode === "solo" || mode === "teams", // solo et équipes : uniquement gages et quiz de l'appli
+      noscreen: !!noscreen, far: !!far, bankOnly: mode === "solo" || mode === "teams", // solo et équipes : uniquement gages et quiz de l'appli
        nt: Math.min(4, Math.max(2, parseInt(teams) || 2)), ts: [0, 0, 0, 0], tn: {}, turn: null,
       target: Math.min(100, Math.max(5, parseInt(target) || 20)),
       tvKey: rid(), xKey: rid(), xToken: null, aKey: rid(), aToken: null,
@@ -559,6 +559,7 @@ export class Room extends DurableObject {
         const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
         const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`.trim()));
         if (twin && !m.reclaim) return ws.send(JSON.stringify({ t: "exists", who: g.players[twin].name }));
+        if (twin && m.loin) { g.players[twin].loin = true; g.far = true; }
         if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}), ...(m.ov ? { ov: true } : {}) }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
         if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
         pid = rid().slice(0, 8);
@@ -567,7 +568,7 @@ export class Room extends DurableObject {
           const size = (t) => Object.values(g.players).filter((p) => p.team === t).length;
           team = Number.isInteger(m.team) && m.team >= 0 && m.team < g.nt ? m.team : [...Array(g.nt).keys()].sort((a, b) => size(a) - size(b))[0];
         }
-        g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`.trim(), pts: 0, team };
+        g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`.trim(), pts: 0, team, ...(m.loin ? { loin: true } : {}) }; if (m.loin) g.far = true;
       }
       att = { role: "p", pid, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}), ...(m.ov ? { ov: true } : {}) };
     }
@@ -726,6 +727,11 @@ export class Room extends DurableObject {
   }
 
   duels() { const c = this.cont(), l = []; for (const [k, f] of Object.entries(DUEL_KEYS)) if (c[f] !== false) l.push(k); if (c.df === true && !this.g.minis) l.push("fight"); return l.length ? l : ["calc"]; }
+  aDistance() { const g = this.g; return Object.values(g.players).some((p) => p.loin && !p.bot); } // seulement les joueurs marqués « à distance » (par le lien, ou par l'animateur qui touche leur photo)
+  contV() { // programme réellement joué : pas de chaise musicale à distance (avec le décalage de la visio, le plus rapide n'est pas le bon)
+    const c = this.cont(); if (c.chaise === false || !this.aDistance()) return c;
+    const v = { ...c, chaise: false }; return v.gage || v.quiz || v.mime || v.draw || MINIS.some((k) => v[k] !== false) ? v : c;
+  }
   cont() { return this.g.content || { gage: true, quiz: true, mime: true, vf: true, chaise: true, pred: true, dicton: true, bac: true, grimace: true, fight: true, calc: true, auto: false }; }
 
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
@@ -752,11 +758,18 @@ export class Room extends DurableObject {
   }
 
   // quiz ouvert à tous : buzz, choix multiple (+2) ou réponse écrite (+4), 2 jokers par joueur
+  // anti « je buzze d'abord, je lis après » : temps de lecture pour tous, retard pour celui qui vient de buzzer, et pour celui qui tape trop tôt
+  buzzOuvre(pid) { const g = this.g, d = g.quiz; return (d.ouvre || 0) + (d.tried.length ? 0 : Math.min(3, g.players[pid]?.bz || 0) * 1500) + (d.tot?.[pid] || 0) * 1500; }
   quizAction(pid, m) {
     const g = this.g, d = g.quiz, p = g.players[pid];
     if (g.stage !== "quiz" || !d || !p) return false;
     if (m.t === "buzz" && d.step === "buzz" && !d.tried.includes(pid) && !(d.locked || []).includes(pid) && Date.now() >= d.at) {
-      d.who = pid; d.ms = Date.now() - d.at; d.step = "answer"; d.mode = null;
+      if (Date.now() < this.buzzOuvre(pid) - 80) { // buzzer encore fermé : 1,5 s de plus, deux fois au maximum
+        if (p.bot || ((d.tot ||= {})[pid] || 0) >= 2) return false;
+        d.tot[pid] = (d.tot[pid] || 0) + 1; return true;
+      }
+      if (!d.tried.length) for (const id of Object.keys(g.players)) g.players[id].bz = id === pid ? (p.bz || 0) + 1 : 0; // premier à buzzer : il partira un peu après les autres la prochaine fois
+      d.who = pid; d.ms = Math.max(0, Date.now() - (d.ouvre || d.at)); d.step = "answer"; d.mode = null;
       d.until = Date.now() + 10000; this.ctx.storage.setAlarm(d.until); // 10 s pour répondre : on ne buzze plus « pour réfléchir après »
       return true;
     }
@@ -785,7 +798,7 @@ export class Room extends DurableObject {
     this.ptsTo(pid, d.x2 ? -2 : -1); // mauvaise réponse : on perd 1 point, on passe la prochaine question, et le buzz se rouvre pour les autres
     if (d.solo) { d.step = "done"; return true; } // quiz pour le joueur seul : fini, sans pénalité de tour
     p.pen = true;
-    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); // le suivant repart de zéro
+    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); d.ouvre = d.at; d.tot = {}; // le suivant repart de zéro
     d.step = this.presents().every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
   }
@@ -805,7 +818,7 @@ export class Room extends DurableObject {
     d.tried.push(pid); this.ptsTo(pid, d.x2 ? -2 : -1);
     if (d.solo) { d.step = "done"; return true; }
     if (p) p.pen = true;
-    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); // le suivant repart de zéro
+    d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); d.ouvre = d.at; d.tot = {}; // le suivant repart de zéro
     d.step = this.presents().every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
   }
@@ -1355,7 +1368,7 @@ export class Room extends DurableObject {
           g.stage = "spinning";
         }
         if (g.bankOnly) { // solo / équipes : au hasard parmi ce que l'animateur a activé (gages, quiz, mime)
-          const c = this.cont(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []).concat(c.grimace !== false && g.turn && (g.spins || 0) - (g.grimAt ?? -99) >= 6 ? ["grimace"] : []); // grimace : au plus une fois tous les 6 tours de roue
+          const c = this.contV(), kinds = ["gage", "quiz", "mime", "draw"].filter((k) => c[k]).concat(MINIS.some((k) => c[k] !== false) ? ["mini"] : []).concat(c.grimace !== false && g.turn && (g.spins || 0) - (g.grimAt ?? -99) >= 6 ? ["grimace"] : []); // grimace : au plus une fois tous les 6 tours de roue
           const fresh = kinds.filter((x) => x !== g.lastK); // jamais deux fois de suite la même case
           const k = (fresh.length ? fresh : kinds)[rnd((fresh.length ? fresh : kinds).length)] || "gage";
           g.lastK = k; if (k === "grimace") g.grimAt = g.spins || 0;
@@ -1528,6 +1541,11 @@ export class Room extends DurableObject {
         if (m.id === "*") { g.mOff = !m.on; return true; }
         if (!g.players[m.id]) return false;
         (g.snd ||= {})[m.id] = !!m.on; return true;
+      case "far": // la soirée se joue-t-elle avec des gens à distance ? Non : tout ce qui concerne la distance disparaît
+        g.far = !!m.on; if (!g.far) { for (const p of Object.values(g.players)) delete p.loin; g.snd = Object.fromEntries(Object.keys(g.snd || {}).map((id) => [id, false])); g.mOff = false; } return true;
+      case "loin": // l'animateur touche la photo d'un joueur : à distance (son téléphone fait le son) ou dans la pièce (il se tait)
+        if (!g.players[m.id] || g.players[m.id].bot) return false;
+        g.players[m.id].loin = !!m.on; (g.snd ||= {})[m.id] = !!m.on; return true;
       case "psnd": // avec télé : le son sort du téléphone de l'animateur, la télé se tait
         g.psnd = m.on ? (m.auto ? "auto" : true) : false; return true; // « auto » : aucune télé branchée, le téléphone prend le relais
       case "spkoff": // retour du son sur l'écran
@@ -1652,7 +1670,7 @@ export class Room extends DurableObject {
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || !g.turn) return false;
         const ids = Object.keys(g.players), tid = g.turn.pid;
         const others = ids.filter((id) => id !== tid && !(g.mode === "teams" && g.players[id].team === g.turn.team));
-        const on = (k) => this.cont()[k] !== false, types = [];
+        const on = (k) => this.contV()[k] !== false, types = [];
         if (on("vf")) types.push("vf");
         if (on("chaise")) types.push("chaise");
         if (on("dicton")) types.push("dicton");
@@ -1750,7 +1768,7 @@ export class Room extends DurableObject {
         }
         if (g.stage === "mime") { d.step = "play"; d.end = d.at + (d.sec || (d.draw ? 120 : 60)) * 1000; this.ctx.storage.setAlarm(d.end); }
         else if (g.stage === "quiz" && d.solo && g.turn) { d.who = g.turn.pid; d.ms = 0; d.mode = null; d.step = "answer"; d.until = d.at + 10000; this.ctx.storage.setAlarm(d.until); } // quiz pour le joueur seul : pas de buzz, il répond direct
-        else d.step = "buzz"; // quiz et duel : les buzzers s'ouvrent
+        else { d.step = "buzz"; if (g.stage === "quiz") { d.ouvre = d.at + Math.max(5000, Math.min(9000, 3500 + d.item[0].length * 45)); d.tot = {}; } } // quiz : le temps de lire, puis les buzzers s'ouvrent ; duel : tout de suite
         return true;
       }
       case "mimeok": return this.mimeValidate(m.i | 0);
@@ -1848,7 +1866,7 @@ export class Room extends DurableObject {
         const bots = Object.keys(g.players).filter((id) => g.players[id].bot && !qz.tried.includes(id) && !(qz.locked || []).includes(id));
         if (bots.length) {
           qz.botBusy = true;
-          later(humans ? 9000 + rnd(9000) : 2000 + rnd(5000), () => { qz.botBusy = false; return g.quiz === qz && qz.step === "buzz" && this.quizAction(bots[rnd(bots.length)], { t: "buzz" }); });
+          later(Math.max(0, (qz.ouvre || 0) - Date.now()) + (humans ? 9000 + rnd(9000) : 5000 + rnd(4000)), () => { qz.botBusy = false; return g.quiz === qz && qz.step === "buzz" && this.quizAction(bots[rnd(bots.length)], { t: "buzz" }); });
         }
       } else if (qz.step === "answer" && g.players[qz.who]?.bot) {
         qz.botBusy = true;
@@ -1955,7 +1973,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.mOff = !!g.noscreen && !!g.mOff; base.lead = this.meneur(); base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
-    base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
@@ -2043,7 +2061,8 @@ export class Room extends DurableObject {
       quiz = { q: d.step === "ready" ? "" : d.item[0], cat: d.cat, choices: voit ? d.choices : [], step: d.step, who: d.who ? nm(d.who) : null, wp: d.win || d.who || null, wf: g.players[d.win || d.who]?.face || 0, tried: d.tried.map(nm), win: d.win ? nm(d.win) : null, ms: d.ms,
         good: d.step === "done" ? d.item[1] : null, mode: d.mode, hint: mien || d.solo || d.step === "done" ? d.hint : null, removed: voit ? d.removed : [], said: d.said, canType: true,
         solo: !!d.solo, x2: !!d.x2, steal: d.steal ? g.players[d.steal]?.name || null : null, left: d.step === "answer" ? Math.max(0, d.until - Date.now()) : null, locked: (d.locked || []).map(nm) };
-      if (role === "p") { quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; quiz.passe = this.presents().length >= 3; }
+      if (d.step === "buzz") quiz.dans = Math.max(0, (d.ouvre || 0) - Date.now());
+      if (role === "p") { if (d.step === "buzz") { quiz.dans = Math.max(0, this.buzzOuvre(pid) - Date.now()); quiz.lent = d.tried.length ? 0 : Math.min(3, g.players[pid].bz || 0) * 1.5; quiz.tot = d.tot?.[pid] || 0; } quiz.meLocked = (d.locked || []).includes(pid); quiz.myTurn = g.turn?.pid === pid; quiz.turnName = tp?.name || ""; quiz.meWho = d.who === pid; quiz.meTried = d.tried.includes(pid); quiz.jk = g.players[pid].jk ?? 2; quiz.passe = this.presents().length >= 3; }
     }
     let duel = null;
     if (g.duel) {
@@ -2109,7 +2128,7 @@ export class Room extends DurableObject {
       return {
         ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
-        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, loin: !!p.loin, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {
