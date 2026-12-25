@@ -494,12 +494,17 @@ export class Room extends DurableObject {
       for (const s of this.ctx.getWebSockets()) if (s !== ws && ((r) => r === "tv" || (g.noscreen && (r === "p" || r === "a")))(s.deserializeAttachment()?.role)) try { s.send(JSON.stringify({ t: "react", e: m.e | 0 })); } catch {}
       return;
     }
+    if (me.role === "tv" && m.t === "snd") { // l'appareil dit si le son sort vraiment de lui (un appel ou une visio peut le bloquer)
+      if ((me.ok !== false) !== !!m.ok || me.ok === undefined) { ws.serializeAttachment({ ...me, ok: !!m.ok }); this.broadcast(); }
+      return;
+    }
     if (me.role === "tv" && m.t === "mus") { // l'appareil qui joue le son dit quel morceau passe et où il en est : relayé aux joueurs à distance
-      if (me.ro && !me.spk) return;
-      const now = Date.now(); if (this.musBy && this.musBy !== ws && now - this.musAt < 12000) return; // deux écrans : un seul mène
+      const lead = this.meneur(); if (me.dist ? lead !== me.lp : lead || (me.ro && !me.spk)) return; // un seul appareil mène la musique
+      const now = Date.now(); if (this.musLead !== lead) { this.musLead = lead; this.musBy = null; } // le meneur vient de changer
+      if (!me.dist && this.musBy && this.musBy !== ws && now - this.musAt < 12000) return; // deux écrans : un seul mène
       this.musBy = ws; this.musAt = now;
       const u = (x) => (typeof x === "string" && /^https:\/\//.test(x) ? x.slice(0, 900) : ""), out = JSON.stringify({ t: "mus", on: !!m.on, u: u(m.u), nx: u(m.nx), p: Math.max(0, Math.min(3600, Number(m.p) || 0)), ti: clean(m.ti, 120), ar: clean(m.ar, 80) });
-      for (const s of this.ctx.getWebSockets()) try { if (s.deserializeAttachment()?.dist) s.send(out); } catch {}
+      for (const s of this.ctx.getWebSockets()) try { if (s !== ws && s.deserializeAttachment()?.dist) s.send(out); } catch {}
       return;
     }
     let changed = false;
@@ -530,7 +535,7 @@ export class Room extends DurableObject {
     if (m.role === "tv") {
       const viewer = (m.ptoken && Object.values(g.players).some((p) => p.token === clean(m.ptoken, 40))) || (m.akey && m.akey === g.aKey);
       if (m.key !== g.tvKey && !viewer) return deny("Écran non autorisé");
-      if (m.dist) att = { role: "tv", ro: true, dist: true }; // joueur à distance : il écoute le même son, sans rien commander
+      if (m.dist) { const lp = Object.keys(g.players).find((id) => g.players[id].token === clean(m.ptoken, 40)) || ""; att = { role: "tv", ro: true, dist: true, lp, ok: false }; ws.send(JSON.stringify({ t: "moi", lp })); } // joueur à distance : il écoute le même son, sans rien commander
       else att = { role: "tv", ro: m.key !== g.tvKey, ...(m.spk && m.akey && m.akey === g.aKey ? { spk: true, ...(m.loc ? { loc: true } : {}) } : {}) }; // écran sur téléphone d'invité : lecture seule ; « haut-parleur » : un appareil branché à l'enceinte qui joue le son à la place de l'écran
       if (att.spk && !att.loc) g.spkOff = false;
       if (!att.ro && !att.spk && g.psnd === "auto") g.psnd = false; // une vraie télé arrive : elle reprend le son
@@ -554,7 +559,7 @@ export class Room extends DurableObject {
         const norm = (x) => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
         const twin = Object.keys(g.players).find((id) => !g.players[id].bot && norm(g.players[id].name) === norm(`${first} ${last}`.trim()));
         if (twin && !m.reclaim) return ws.send(JSON.stringify({ t: "exists", who: g.players[twin].name }));
-        if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
+        if (twin) { g.players[twin].token = clean(m.token, 40); att = { role: "p", pid: twin, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}), ...(m.ov ? { ov: true } : {}) }; ws.serializeAttachment(att); this.last.delete(ws); await this.save(); this.broadcast(); return; }
         if (Object.keys(g.players).length >= 600) return deny("La partie est complète");
         pid = rid().slice(0, 8);
         let team = 0;
@@ -564,7 +569,7 @@ export class Room extends DurableObject {
         }
         g.players[pid] = { token: clean(m.token, 40), name: `${first} ${last}`.trim(), pts: 0, team };
       }
-      att = { role: "p", pid, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}) };
+      att = { role: "p", pid, ...(m.embed ? { tv: false } : m.wantTv ? { tv: true } : {}), ...(m.ov ? { ov: true } : {}) };
     }
     ws.serializeAttachment(att);
     this.last.delete(ws);
@@ -596,6 +601,7 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
+    if (m.t === "mysnd") { (g.snd ||= {})[pid] = !!m.on; return true; } // le joueur active ou coupe le son sur son téléphone
     if (m.t === "chal") return this.calcStart(pid); // défi de calcul lancé par n'importe quel joueur, à un moment calme
     if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "mini" && (g.mini?.chal || g.turn?.pid) === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
     if (m.t === "jk" && g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid) return this.jokerPick(pid, m); // solo / équipes : le joueur choisit lui-même son joker
@@ -782,6 +788,11 @@ export class Room extends DurableObject {
     d.who = null; d.mode = null; d.hint = null; d.removed = []; d.at = Date.now(); // le suivant repart de zéro
     d.step = this.presents().every((id) => d.tried.includes(id) || (d.locked || []).includes(id)) ? "done" : "buzz";
     return true;
+  }
+  meneur() { // qui choisit la musique : la télé ou le téléphone de l'animateur ; s'ils sont muets, le premier joueur dont le son marche
+    let d = "";
+    for (const w of this.ctx.getWebSockets()) { let a; try { a = w.deserializeAttachment(); } catch {} if (a?.role !== "tv") continue; if (a.dist) { if (a.ok && a.lp && (!d || a.lp < d)) d = a.lp; } else if ((!a.ro || a.spk) && a.ok !== false) return ""; }
+    return d;
   }
   presents() { // joueurs vraiment là (téléphone connecté, ou faux joueur) : on n'attend pas la réponse d'un absent
     const g = this.g, on = new Set(this.ctx.getWebSockets().map((s) => { try { return s.deserializeAttachment()?.pid; } catch { return null; } })), l = Object.keys(g.players).filter((id) => g.players[id].bot || on.has(id));
@@ -1513,6 +1524,10 @@ export class Room extends DurableObject {
         g.music = !g.music; return true;
       case "askpic": // l'animateur demande une photo à tout le monde (une photo de plus autorisée à chaque demande)
         g.askP = (g.askP || 0) + 1; return true;
+      case "sondev": // l'animateur choisit quels téléphones font le son (« * » : le sien, partie sans télé)
+        if (m.id === "*") { g.mOff = !m.on; return true; }
+        if (!g.players[m.id]) return false;
+        (g.snd ||= {})[m.id] = !!m.on; return true;
       case "psnd": // avec télé : le son sort du téléphone de l'animateur, la télé se tait
         g.psnd = m.on ? (m.auto ? "auto" : true) : false; return true; // « auto » : aucune télé branchée, le téléphone prend le relais
       case "spkoff": // retour du son sur l'écran
@@ -1938,7 +1953,7 @@ export class Room extends DurableObject {
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
     const tp = g.turn && g.players[g.turn.pid];
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
-    base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
+    base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.mOff = !!g.noscreen && !!g.mOff; base.lead = this.meneur(); base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
     base.content = this.cont(); base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
@@ -2046,7 +2061,7 @@ export class Room extends DurableObject {
       const inDuel = g.duel?.opp === pid;
       return {
         ...base, jokerOthers: g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid ? Object.entries(g.players).filter(([id, q]) => id !== pid && !(g.mode === "teams" && q.team === g.players[pid].team)).map(([id, q]) => ({ id, name: q.name })) : null,
-        vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, mePid: pid, np: players.length, rk: g.mode === "solo" ? 1 + players.filter(([, q]) => q.pts > g.players[pid].pts).length : 0, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
+        son: g.snd?.[pid] ?? null, vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, mePid: pid, np: players.length, rk: g.mode === "solo" ? 1 + players.filter(([, q]) => q.pts > g.players[pid].pts).length : 0, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
@@ -2090,10 +2105,11 @@ export class Room extends DurableObject {
     const pics = { album, show: g.show || null, slide: !!g.slide };
     if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
+      const se = {}, ovs = new Set(); for (const w of this.ctx.getWebSockets()) { let a; try { a = w.deserializeAttachment(); } catch {} if (a?.dist && a.lp) se[a.lp] = Math.max(se[a.lp] || 0, a.ok ? 2 : 1); if (a?.ov) ovs.add(a.pid); } // son de chaque téléphone : 2 = joue, 1 = attend un appui
       return {
         ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
-        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {
