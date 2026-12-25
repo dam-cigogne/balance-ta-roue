@@ -11,20 +11,10 @@ const ODD_PAIRS = [["😀", "😃"], ["🍎", "🍏"], ["🐶", "🐕"], ["⚽",
 const TTT_L = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const DUEL_MS = { calc: 15000, quiz: 20000, vf: 10000 };
 const SOLO_K = ["vf", "quiz"]; // duels où chacun répond sur son écran, à son rythme
-function quizQs() { // 5 questions à 4 choix tirées au hasard dans toute la banque
-  const all = Object.values(BANK).flat(), out = [];
-  while (out.length < 5 && all.length) {
-    const [t, good, ...bad] = all.splice(rnd(all.length), 1)[0], o = [good, ...bad.slice(0, 3)];
-    for (let i = o.length - 1; i > 0; i--) { const j = rnd(i + 1); [o[i], o[j]] = [o[j], o[i]]; }
-    out.push({ t, o, v: o.indexOf(good) });
-  }
-  return out;
-}
-function vfQs() { // 5 phrases vrai ou faux
-  const all = VF.slice(), out = [];
-  while (out.length < 5 && all.length) { const [t, ok] = all.splice(rnd(all.length), 1)[0]; out.push({ t, o: ["Vrai", "Faux"], v: ok ? 0 : 1 }); }
-  return out;
-}
+const MEMK = ["usedQ", "usedG", "usedM", "usedD", "usedVF", "usedDI", "usedBAC", "usedPD"]; // tout ce qui a déjà été posé, gardé d'une partie à l'autre
+const NBQ = Object.values(BANK).reduce((n, a) => n + a.length, 0);
+const nuQ = (x) => (typeof x === "string" ? x.replace(/^(general|sport|cuisine|cine|musique|monde)(?=[^a-zà-ÿ])/, "") : x); // ancienne mémoire : le thème était collé devant la question
+const mel = (o) => { for (let i = o.length - 1; i > 0; i--) { const j = rnd(i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
 function calcQs(lvl = "moyen") { // 5 calculs de plus en plus durs, selon le niveau choisi
   const r = (a, b) => a + rnd(b - a + 1), q = (t, v) => ({ t, v });
   const L = {
@@ -223,7 +213,7 @@ export class Room extends DurableObject {
     };
     if (mem) { // les questions, gages, mimes et défis déjà vus aux parties précédentes ne reviennent pas
       this.g.mem = mem;
-      for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) this.g[k] = Array.isArray(seed?.[k]) ? seed[k].slice() : [];
+      for (const k of MEMK) this.g[k] = Array.isArray(seed?.[k]) ? seed[k].map(k === "usedQ" ? nuQ : (x) => x) : [];
     }
     await this.save();
     return { tvKey: this.g.tvKey, aKey: this.g.aKey };
@@ -233,17 +223,30 @@ export class Room extends DurableObject {
   async memGet() { return (await this.ctx.storage.get("memo")) || {}; }
   async memPut(o) {
     const out = {};
-    for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) out[k] = (Array.isArray(o?.[k]) ? o[k] : []).slice(-4000).map((x) => (typeof x === "number" ? x : String(x).slice(0, 400)));
+    for (const k of MEMK) out[k] = (Array.isArray(o?.[k]) ? o[k] : []).slice(-4000).map((x) => (typeof x === "number" ? x : String(x).slice(0, 400)));
     await this.ctx.storage.put("memo", out);
     await this.ctx.storage.setAlarm(Date.now() + 365 * 86400e3); // oubliée après un an sans partie
   }
   async memReset() { await this.ctx.storage.delete("memo"); }
+  tire(k, items, id = (x) => x) { // file d'attente : d'abord ce qui n'est jamais passé ; quand tout est passé, ce qui est passé il y a le plus longtemps
+    const g = this.g, u = (g[k] ||= []), vu = new Map(u.map((v, i) => [v, i])); let free = items.filter((x) => !vu.has(id(x)));
+    if (!free.length) free = [...items].sort((a, b) => vu.get(id(a)) - vu.get(id(b))).slice(0, Math.max(1, Math.ceil(items.length / 5)));
+    const x = free[rnd(free.length)], v = id(x); g[k] = u.filter((y) => y !== v); g[k].push(v); return x;
+  }
+  tireQ(cat = "") { // une question de quiz : jamais une déjà posée tant qu'il en reste, tous thèmes confondus
+    const g = this.g, ban = new Set(g.qban || []), l = []; if ((g.usedQ ||= []).length && !g.qnu) g.usedQ = g.usedQ.map(nuQ); g.qnu = true;
+    for (const [c, a] of Object.entries(BANK)) for (const r of a) if (!ban.has(r[0])) l.push([c, r]); for (const x of g.qmine || []) l.push([x.c, x.i]);
+    const dans = cat ? l.filter((x) => x[0] === cat) : l, p = dans.length ? dans : l; if (!p.length) return null;
+    const [c, item] = this.tire("usedQ", p, (x) => x[1][0]); return { cat: c, item };
+  }
+  quizQs() { return [...Array(5)].map(() => this.tireQ()).filter(Boolean).map(({ item: [t, good, ...bad] }) => { const o = mel([good, ...bad.slice(0, 3)]); return { t, o, v: o.indexOf(good) }; }); } // défi : 5 questions, même file d'attente que la roue
+  vfQs() { return [...Array(5)].map(() => VF[this.tire("usedVF", VF.map((_, i) => i))]).map(([t, ok]) => ({ t, o: ["Vrai", "Faux"], v: ok ? 0 : 1 })); }
   memPush() {
     const g = this.g; if (!g?.mem) return;
-    const sig = ["usedQ", "usedG", "usedM", "usedD", "usedVF"].map((k) => (g[k] || []).length).join(",");
+    const sig = MEMK.map((k) => (g[k] || []).length + ":" + ((g[k] || []).at(-1) ?? "")).join(",");
     if (sig === this._msig) return;
     this._msig = sig;
-    this.ctx.waitUntil(this.env.ROOMS.get(this.env.ROOMS.idFromName("mem-" + g.mem)).memPut({ usedQ: g.usedQ, usedG: g.usedG, usedM: g.usedM, usedD: g.usedD, usedVF: g.usedVF }).catch(() => {}));
+    this.ctx.waitUntil(this.env.ROOMS.get(this.env.ROOMS.idFromName("mem-" + g.mem)).memPut(Object.fromEntries(MEMK.map((k) => [k, g[k]]))).catch(() => {}));
   }
 
   async pairOpen() { // salle de jumelage : un écran attend qu'un animateur le relie à sa partie
@@ -488,7 +491,8 @@ export class Room extends DurableObject {
       return;
     }
     if (m.t === "vidno" && me.role === "p") { const p = this.g.players[me.pid]; if (p?.vid) { p.vid = false; p.vidx = true; await this.save(); this.broadcast(); } return; } // « pas maintenant »
-    const scr = me.role === "tv" && !me.ro && !me.spk; // l'écran reçoit les vidéos, il n'en envoie pas
+    const scr = me.role === "tv" && !me.ro && !me.spk;
+    if (m.t === "vdiag" && scr) { const d = JSON.stringify({ t: "vdiag", ms: Math.round(+m.ms || 0), ips: Math.round(+m.ips || 0), eco: !!m.eco }); for (const s of this.ctx.getWebSockets()) try { if (s.deserializeAttachment()?.role === "a") s.send(d); } catch {} return; } // l'écran dit à l'animateur s'il suit bien // l'écran reçoit les vidéos, il n'en envoie pas
     if ((m.t === "vid" || m.t === "rtc") && (me.role === "a" || me.role === "p" || scr)) { // vidéo entre maisons : le serveur met seulement les téléphones en relation
       const qui = (a) => (a.role === "a" ? "*" : a.role === "tv" ? "tv" : a.pid), id = qui(me);
       if (m.t === "vid") {
@@ -648,7 +652,13 @@ export class Room extends DurableObject {
       }
       if (m.t === "mdi" && d.type === "dicton" && d.step === "play" && !d.ans[pid]) {
         d.tries ||= {}; d.said ||= {}; const t = String(m.s || "").replace(/\s+/g, " ").trim().slice(0, 60); if (t) d.said[pid] = t; // on garde la dernière réponse de chacun : affichée à la télé à la fin
-        if (norm(t).replace(/ /g, "") === d.good) { d.ans[pid] = { ms: now - d.at }; d.tries[pid] = null; if (Object.keys(g.players).every((id) => d.ans[id])) this.dictonFinish(); }
+        // chaque mot juste est gardé, même s'il manque les autres ; petites fautes tolérées, « n'est » ou « est » acceptés
+        const fd = ((d.fnd ||= {})[pid] ||= d.hidden.map(() => false)), tk = norm(t).split(" ").filter(Boolean), pris = new Set();
+        d.hidden.forEach((h, i) => {
+          if (fd[i]) return; const w = norm(h).replace(/ /g, ""), n = norm(h).split(" ").length, near = (a) => lev(a, w) <= (w.length >= 9 ? 2 : w.length >= 5 ? 1 : 0);
+          for (let k = 0; k < tk.length && !fd[i]; k++) for (const l of new Set([1, n])) { const z = [...Array(l).keys()].map((x) => k + x); if (z[l - 1] < tk.length && z.every((x) => !pris.has(x)) && near(z.map((x) => tk[x]).join(""))) { fd[i] = true; z.forEach((x) => pris.add(x)); break; } }
+        });
+        if (norm(t).replace(/ /g, "") === d.good || fd.every(Boolean)) { fd.fill(true); d.ans[pid] = { ms: now - d.at }; d.tries[pid] = null; if (Object.keys(g.players).every((id) => d.ans[id])) this.dictonFinish(); }
         else d.tries[pid] = (d.tries[pid] || 0) + 1;
         return true;
       }
@@ -979,9 +989,7 @@ export class Room extends DurableObject {
 
   pickDefi() {
     const g = this.g; g.usedD ||= [];
-    let free = DEFIS.filter((x) => !g.usedD.includes(x));
-    if (!free.length) { g.usedD = []; free = DEFIS; }
-    const t = free[rnd(free.length)]; g.usedD.push(t); return t;
+    return this.tire("usedD", DEFIS);
   }
 
   adminDuel(k, a, b) { // l'animateur lance n'importe quel jeu entre deux joueurs au choix (sans toucher aux défis restants)
@@ -996,7 +1004,7 @@ export class Room extends DurableObject {
     if (this.g.stage !== "mini" || !d || !(d.chal || d.auto) || d.step !== "ready" || !(force || this.duels().includes(t))) return false;
     if (t === "fight") { d.type = "fight"; return true; }
     if (GAME_K.includes(t)) { d.type = "game"; d.kind = t; d.sc = {}; return true; }
-    d.type = "calc"; d.kind = t; d.qs = t === "quiz" ? quizQs() : t === "vf" ? vfQs() : calcQs(d.lvl || "moyen"); return true;
+    d.type = "calc"; d.kind = t; d.qs = (d.pris ||= {})[t] || (t === "quiz" ? this.quizQs() : t === "vf" ? this.vfQs() : calcQs(d.lvl || "moyen")); if (t === "quiz" || t === "vf") d.pris[t] = d.qs; return true;
   }
 
   calcVs(id) { // le joueur (ou l'animateur) choisit qui il provoque
@@ -1098,8 +1106,7 @@ export class Room extends DurableObject {
   }
   penduRound() { // pendu : un mot caché, chacun son tour une lettre ; une erreur = une partie du bonhomme (7 = pendu)
     const d = this.g.mini, g = this.g; g.usedPD ||= [];
-    let free = PENDU_WORDS.map((_, i) => i).filter((i) => !g.usedPD.includes(i)); if (!free.length) { g.usedPD = []; free = PENDU_WORDS.map((_, i) => i); }
-    const i = free[rnd(free.length)]; g.usedPD.push(i);
+    const i = this.tire("usedPD", PENDU_WORDS.map((_, i) => i));
     d.w = PENDU_WORDS[i]; d.g = []; d.err = 0; d.ph = "play"; d.tt = (d.rd || 0) % 2 === 0 ? d.a : d.b; d.last = null; d.until = Date.now() + 15000; this.ctx.storage.setAlarm(d.until); return true;
   }
   penduTap(pid, v) {
@@ -1416,10 +1423,7 @@ export class Room extends DurableObject {
           const ban = new Set(g.ban || []), mine = g.mine || [];
           g.usedG ||= [];
           const all = [...mine, ...RESERVE.filter((t) => !ban.has(t)).map((text) => ({ text, q: tune(text) }))];
-          let free = all.filter((x) => !g.usedG.includes(x.text));
-          if (!free.length) { g.usedG = []; free = all; }
-          const pick = free[rnd(free.length)] || { text: RESERVE[0] };
-          g.usedG.push(pick.text);
+          const pick = all.length ? this.tire("usedG", all, (x) => x.text) : { text: RESERVE[0] };
           g.spins++;
           g.cur = { kind: "gage", bank: true, text: pick.text, votes: {} };
           g.dj = typeof pick.q === "string" ? this.dj({ q: pick.q }) : null;
@@ -1568,6 +1572,7 @@ export class Room extends DurableObject {
       case "far": // la soirée se joue-t-elle avec des gens à distance ? Non : tout ce qui concerne la distance disparaît
         g.far = !!m.on; if (!g.far) { for (const p of Object.values(g.players)) { delete p.loin; delete p.vid; delete p.vidx; } g.snd = Object.fromEntries(Object.keys(g.snd || {}).map((id) => [id, false])); g.mOff = false; } return true;
       case "vtv": g.vtv = [0, 1, 2].includes(m.m) ? m.m : 0; return true; // vidéos sur l'écran : non, à côté du jeu, en grand
+      case "vmoi": g.vmoi = !!m.on; return true; // la caméra de l'animateur aussi sur l'écran
       case "vtvs": g.vtvs = !!m.on; return true; // les voix sortent aussi de l'écran
       case "vmus": g.vmus = Math.min(1, Math.max(0, +m.v || 0)); return true; // musique de l'écran pendant la vidéo
       case "vvol": if (!g.players[m.id]) return false; (g.vvol ||= {})[m.id] = Math.min(1, Math.max(0, +m.v || 0)); return true;
@@ -1584,7 +1589,7 @@ export class Room extends DurableObject {
       case "spkoff": // retour du son sur l'écran
         g.spkOff = true; return true;
       case "memreset": // l'animateur remet à zéro la mémoire des questions, gages, mimes et défis déjà posés
-        for (const k of ["usedQ", "usedG", "usedM", "usedD", "usedVF"]) g[k] = [];
+        for (const k of MEMK) g[k] = [];
         if (g.mem) { this._msig = ""; this.ctx.waitUntil(this.env.ROOMS.get(this.env.ROOMS.idFromName("mem-" + g.mem)).memReset().catch(() => {})); }
         return true;
       case "voicepick": // voix du présentateur choisie par l'animateur (nom exact d'une voix de l'appareil qui parle)
@@ -1613,18 +1618,7 @@ export class Room extends DurableObject {
         if (m.pid && g.players[m.pid] && !allowed(m.pid)) return false;
         const opp = m.pid && g.players[m.pid] ? m.pid : pool[rnd(pool.length || 1)];
         if (!opp) return false;
-        const qban = new Set(g.qban || []), bank = {}; // questions de l'appli moins celles masquées, plus celles de l'animateur
-        for (const [k, a] of Object.entries(BANK)) bank[k] = a.filter((r) => !qban.has(r[0]));
-        for (const x of g.qmine || []) (bank[x.c] ||= []).push(x.i);
-        for (const k of Object.keys(bank)) if (!bank[k].length) delete bank[k];
-        const cats = Object.keys(bank);
-        if (!cats.length) return false;
-        const cat = cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
-        let free = bank[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + bank[cat][i][0]));
-        if (!free.length) free = bank[cat].map((_, i) => i);
-        const i = free[rnd(free.length)];
-        g.usedQ.push(cat + bank[cat][i][0]);
-        const item = bank[cat][i];
+        const tq = this.tireQ(String(m.cat || "")); if (!tq) return false; const { cat, item } = tq;
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null;
@@ -1659,27 +1653,14 @@ export class Room extends DurableObject {
           const wantHard = hard.length > 0 && (!easy.length || rnd(100) < (g.dhard ?? 50));
           list = wantHard ? hard : easy.length ? easy : DRAWS; lv = wantHard ? "h" : "e";
         }
-        let free = list.filter((w) => !g.usedM.includes(w));
-        if (!free.length) { g.usedM = g.usedM.filter((w) => !list.includes(w)); free = list; }
-        const word = free[rnd(free.length)];
-        g.usedM.push(word);
+        const word = this.tire("usedM", list);
         g.cur = null; g.duel = null;
         g.mime = { pid: g.turn.pid, cat, word, draw, lv, sec: draw ? (g.dsec || 90) : 60, strokes: [], at: 0, end: 0, step: "ready", found: [], answers: [], pts: {} }; // le chrono d'1 minute ne part qu'au « prêt »
         g.stage = "mime"; return true;
       }
       case "quiz": { // question de culture G ouverte à tous : le plus rapide à buzzer répond
         if ((g.stage !== "idle" && g.stage !== "bonus") || !this.group() || Object.keys(g.players).length < 1) return false;
-        const qban = new Set(g.qban || []), bank = {};
-        for (const [k, a] of Object.entries(BANK)) bank[k] = a.filter((r) => !qban.has(r[0]));
-        for (const x of g.qmine || []) (bank[x.c] ||= []).push(x.i);
-        for (const k of Object.keys(bank)) if (!bank[k].length) delete bank[k];
-        const cats = Object.keys(bank);
-        if (!cats.length) return false;
-        const cat = cats.includes(m.cat) ? m.cat : cats[rnd(cats.length)];
-        let free = bank[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + bank[cat][i][0]));
-        if (!free.length) free = bank[cat].map((_, i) => i);
-        const item = bank[cat][free[rnd(free.length)]];
-        g.usedQ.push(cat + item[0]);
+        const tq = this.tireQ(String(m.cat || "")); if (!tq) return false; const { cat, item } = tq;
         const choices = item.slice(1);
         for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
         g.cur = null; g.duel = null;
@@ -1717,27 +1698,21 @@ export class Room extends DurableObject {
         const d = { type, step: "ready", at: 0, until: 0 };
         if (type === "vf") {
           g.usedVF ||= [];
-          let free = VF.map((_, i) => i).filter((i) => !g.usedVF.includes(i));
-          if (!free.length) { g.usedVF = []; free = VF.map((_, i) => i); }
-          const i = free[rnd(free.length)]; g.usedVF.push(i);
+          const i = this.tire("usedVF", VF.map((_, i) => i));
           d.item = VF[i]; d.ans = {};
         } else if (type === "dicton") {
           g.usedDI ||= [];
-          let free = DICTONS.map((_, i) => i).filter((i) => !g.usedDI.includes(i));
-          if (!free.length) { g.usedDI = []; free = DICTONS.map((_, i) => i); }
-          const i = free[rnd(free.length)]; g.usedDI.push(i);
-          const words = DICTONS[i].split(" "), all = words.map((w, k) => k).filter((k) => norm(words[k]).replace(/ /g, "").length >= 4);
-          const easy = all.filter((k) => norm(words[k]).replace(/ /g, "").length <= 8), cand = easy.length >= 1 ? easy : all; // mots courts de préférence (plus faciles à écrire)
+          const i = this.tire("usedDI", DICTONS.map((_, i) => i));
+          const words = DICTONS[i].split(" "), cut = (w) => { const m = w.match(/^([A-Za-zÀ-ÿ]{1,2}['’])(.+)$/); return m ? [m[1], m[2]] : ["", w]; }, len = (k) => norm(cut(words[k])[1]).replace(/ /g, "").length, all = words.map((w, k) => k).filter((k) => len(k) >= 4); // « l'argent » : on montre « l' », on cache « argent »
+          const easy = all.filter((k) => len(k) <= 8), cand = easy.length >= 1 ? easy : all; // mots courts de préférence (plus faciles à écrire)
           const r3 = rnd(20), nb = Math.min(cand.length, r3 < 11 ? 1 : r3 < 19 ? 2 : 3), hid = []; // surtout 1 mot (55 %), parfois 2 (40 %), rarement 3 (5 %)
           while (hid.length < nb) { const k = cand[rnd(cand.length)]; if (!hid.includes(k)) hid.push(k); }
           hid.sort((x, y) => x - y);
-          d.full = DICTONS[i]; d.show = words.map((w, k) => (hid.includes(k) ? "_".repeat(Math.max(3, w.replace(/[^A-Za-zÀ-ÿœ]/g, "").length)) : w)).join(" ");
-          d.hidden = hid.map((k) => words[k].replace(/[,.;!?]/g, "")); d.good = norm(d.hidden.join(" ")).replace(/ /g, ""); d.ans = {};
+          d.full = DICTONS[i]; d.hid = hid; d.show = words.map((w, k) => { if (!hid.includes(k)) return w; const [p, r] = cut(w); return p + r.replace(/[A-Za-zÀ-ÿœŒ]+/g, (x) => "_".repeat(Math.max(3, x.length))); }).join(" ");
+          d.hidden = hid.map((k) => cut(words[k])[1].replace(/[,.;!?]/g, "")); d.good = norm(d.hidden.join(" ")).replace(/ /g, ""); d.ans = {};
         } else if (type === "bac") {
           g.usedBAC ||= [];
-          let free = BAC_CATS.map((_, i) => i).filter((i) => !g.usedBAC.includes(i));
-          if (!free.length) { g.usedBAC = []; free = BAC_CATS.map((_, i) => i); }
-          const i = free[rnd(free.length)]; g.usedBAC.push(i);
+          const i = this.tire("usedBAC", BAC_CATS.map((_, i) => i));
           d.cat = BAC_CATS[i]; d.letter = BAC_LETTERS[rnd(BAC_LETTERS.length)]; d.ans = {}; d.used = {}; d.tries = {}; d.bad = {};
         } else if (type === "chaise") d.out = [];
         else if (type === "calc") { // duel de calcul : on provoque un adversaire (par défaut, le mieux classé)
@@ -1745,24 +1720,13 @@ export class Room extends DurableObject {
           Object.assign(d, { a: tid, b: lead[rnd(lead.length)], opts: others, lvl: "moyen", qs: calcQs("moyen"), cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 });
         }
         else if (type === "pred") {
-          const qban = new Set(g.qban || []), bank = {};
-          for (const [k, a] of Object.entries(BANK)) bank[k] = a.filter((r) => !qban.has(r[0]));
-          for (const k of Object.keys(bank)) if (!bank[k].length) delete bank[k];
-          const cats = Object.keys(bank);
-          if (!cats.length) return false;
-          const cat = cats[rnd(cats.length)];
-          let free = bank[cat].map((_, i) => i).filter((i) => !g.usedQ.includes(cat + bank[cat][i][0]));
-          if (!free.length) free = bank[cat].map((_, i) => i);
-          const item = bank[cat][free[rnd(free.length)]];
-          g.usedQ.push(cat + item[0]);
+          const tq = this.tireQ(); if (!tq) return false; const { cat, item } = tq;
           const choices = item.slice(1);
           for (let i = choices.length - 1; i > 0; i--) { const j = rnd(i + 1); [choices[i], choices[j]] = [choices[j], choices[i]]; }
           d.item = item; d.choices = choices; d.bets = {}; d.cat = cat;
         } else {
           g.usedD ||= [];
-          let free = DEFIS.filter((x) => !g.usedD.includes(x));
-          if (!free.length) { g.usedD = []; free = DEFIS; }
-          d.text = free[rnd(free.length)]; g.usedD.push(d.text);
+          d.text = this.tire("usedD", DEFIS);
           d.a = tid; d.b = others[rnd(others.length)]; d.win = null;
         }
         g.cur = null; g.duel = null; g.mime = null; g.quiz = null;
@@ -2006,7 +1970,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.mOff = !!g.noscreen && !!g.mOff; base.lead = this.meneur(); base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
-    base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; if (g.far) { base.vtv = g.vtv || 0; base.vtvs = !!g.vtvs; base.vscr = this.vscr(); base.vmus = g.vmus ?? 0.55; base.vvol = g.vvol || {}; } base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; if (g.far) { base.vtv = g.vtv || 0; base.vtvs = !!g.vtvs; base.vmoi = !!g.vmoi; base.vscr = this.vscr(); base.vmus = g.vmus ?? 0.55; base.vvol = g.vvol || {}; } base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memQ = [(g.usedQ || []).length, NBQ + (g.qmine || []).length]; base.memN = g.mem ? MEMK.reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
@@ -2036,8 +2000,9 @@ export class Room extends DurableObject {
       } else if (d.type === "dicton") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.show, nb: d.hidden.length, answered: Object.keys(d.ans).length, total: n, full: fin ? d.full : null,
           res: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), ok: !!d.ans[id], pts: d.res?.[id] || 0, ms: d.ans[id]?.ms || 0 })).filter((r) => r.ok) : null,
-          says: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), a: d.said?.[id] || "", ok: !!d.ans[id] })).filter((r) => r.a) : null });
-        if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meTries = d.tries?.[pid] || 0; }
+          says: fin ? Object.keys(g.players).map((id) => ({ name: nm(id), a: d.said?.[id] || "", ok: !!d.ans[id], nf: (d.fnd?.[id] || []).filter(Boolean).length })).filter((r) => r.a) : null });
+        if (role === "p") { mini.meOk = !!d.ans[pid]; mini.meTries = d.tries?.[pid] || 0; const f = d.fnd?.[pid] || []; mini.meF = d.hidden.filter((_, i) => f[i]); mini.meA = d.said?.[pid] || "";
+          if (d.step === "play" && mini.meF.length && d.hid) { let i = -1; mini.meTxt = d.show.split(" ").map((w, k) => (d.hid.includes(k) && f[++i] ? d.full.split(" ")[k] : w)).join(" "); } } // ses bons mots se posent dans sa phrase
       } else if (d.type === "vf") {
         Object.assign(mini, { text: d.step === "ready" ? "" : d.item[0], truth: fin ? d.item[1] : null, answered: Object.keys(d.ans).length, total: n,
           res: fin ? Object.entries(d.ans).map(([id, a]) => ({ name: nm(id), a: a.a, pts: d.res?.[id] || 0 })) : null });

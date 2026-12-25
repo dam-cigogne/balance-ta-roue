@@ -18,7 +18,7 @@
   /* volume de chaque voix : le lecteur normal, ou un amplificateur si l'iPhone refuse le réglage ou au-dessus de 100 % */
   function regle(id) {
     const p = P.get(id), v = box?.querySelector(`[data-v="${id}"] video`); if (!p || !v || id === "tv") return;
-    const n = env.ecran ? (S?.vtvs ? S.vvol?.[id] ?? 1 : 0) : voixEcran() ? 0 : voix[nom(p.n)] ?? 1;
+    const n = env.ecran ? (S?.vtvs && id !== "*" ? S.vvol?.[id] ?? 1 : 0) : voixEcran() ? 0 : voix[nom(p.n)] ?? 1;
     if (!p.g && n > 0 && n !== 1) { let ok = false; if (n < 1) { v.volume = n; ok = Math.abs(v.volume - n) < 0.02; } if (!ok) { const a = ctx(), t = p.flux.getAudioTracks()[0]; if (a?.state === "running" && t) try { p.src = a.createMediaStreamSource(new MediaStream([t])); p.g = a.createGain(); p.src.connect(p.g).connect(a.destination); p.piste = t; } catch { p.g = null; } } }
     if (p.g && p.piste !== p.flux.getAudioTracks()[0]) { try { p.src.disconnect(); p.piste = p.flux.getAudioTracks()[0]; p.src = ac.createMediaStreamSource(new MediaStream([p.piste])); p.src.connect(p.g); } catch {} }
     if (p.g && ac.state === "running") { v.muted = true; p.g.gain.value = n; } else { v.muted = n === 0; try { v.volume = Math.min(1, n || 1); } catch {} if (v.paused) v.play().catch(() => { if (env.ecran) { v.muted = true; v.play().catch(() => {}); } }); }
@@ -35,15 +35,26 @@
   }
   function fin(dit = true) {
     if (dit && on) env.send({ t: "vid", on: false }); on = false; grand = false; for (const id of [...P.keys()]) ferme(id);
-    flux?.getTracks().forEach((t) => t.stop()); flux = null; try { wl?.release(); } catch {} wl = null; if (!env.ecran) { session("auto"); sonJeu(false); } peint(); env.rendu?.();
+    document.getElementById("viscoupe")?.remove(); mal = 0; flux?.getTracks().forEach((t) => t.stop()); flux = null; try { wl?.release(); } catch {} wl = null; if (!env.ecran) { session("auto"); sonJeu(false); } peint(); env.rendu?.();
   }
   const veille = async () => { try { wl = await navigator.wakeLock?.request("screen"); } catch {} };
   const ferme = (id) => { const p = P.get(id); if (!p) return; P.delete(id); clearTimeout(p.t); clearTimeout(p.garde); try { p.src?.disconnect(); p.g?.disconnect(); } catch {} try { p.pc.close(); } catch {} };
 
+  const qualite = (q, id, eco) => { const e = q.encodings[0]; e.maxBitrate = eco ? 220000 : id === "tv" ? 480000 : 380000; e.scaleResolutionDownBy = eco ? 2 : 1.35; e.maxFramerate = eco ? 15 : 20; q.degradationPreference = "maintain-framerate"; };
+  async function mesure() { // écran : retard et fluidité ; s'il ne suit pas, il demande une image plus légère
+    if (!on || !env.ecran || !P.size) return; let ms = 0, ips = 99, dur = false;
+    for (const [id, p] of P) { const r = await p.pc.getStats().catch(() => null); if (!r) continue; r.forEach((x) => { if (x.type !== "inbound-rtp" || x.kind !== "video") return; const a = p.st; p.st = { d: x.jitterBufferDelay || 0, n: x.jitterBufferEmittedCount || 0, f: x.framesDecoded || 0, k: x.framesDropped || 0, t: Date.now() }; if (!a) return;
+      const dn = p.st.n - a.n, w = dn > 0 ? ((p.st.d - a.d) / dn) * 1000 : 0, i = ((p.st.f - a.f - (p.st.k - a.k)) / (p.st.t - a.t)) * 1000; ms = Math.max(ms, w); ips = Math.min(ips, i);
+      const mal = w > 350 || (dn > 5 && i < 9); p.mal = mal ? (p.mal || 0) + 1 : 0; if (p.mal >= 2 && !p.eco) { p.eco = true; dire(id, p.s, { eco: 1 }); } if (p.eco) dur = true; }); }
+    if (ips < 99) env.send({ t: "vdiag", ms, ips, eco: dur });
+  }
+  setInterval(mesure, 5000);
   function ouvre(id, s, n) {
     ferme(id); const pc = new RTCPeerConnection({ iceServers: ice || [] }), p = { pc, s, n, flux: new MediaStream(), file: [], chef: id === "tv" || (!env.ecran && env.moi() + sid < id + s), vu: Date.now() }; P.set(id, p);
-    for (const t of flux.getTracks()) { const e = pc.addTrack(t, flux); if (t.kind === "video") try { const q = e.getParameters(); q.encodings ||= [{}]; if (!q.encodings.length) q.encodings = [{}]; q.encodings[0].maxBitrate = id === "tv" ? 800000 : 380000; if (id !== "tv") q.encodings[0].scaleResolutionDownBy = 1.35; e.setParameters(q).catch(() => {}); } catch {} }
-    pc.ontrack = (e) => { if (!p.flux.getTracks().includes(e.track)) { p.flux.getTracks().filter((t) => t.kind === e.track.kind).forEach((t) => p.flux.removeTrack(t)); p.flux.addTrack(e.track); } peint(); };
+    for (const t of flux.getTracks()) { const e = pc.addTrack(t, new MediaStream([t])); // son et image séparés : la voix n'attend plus l'image
+      if (t.kind === "video") try { const q = e.getParameters(); q.encodings ||= [{}]; if (!q.encodings.length) q.encodings = [{}]; qualite(q, id, 0); e.setParameters(q).catch(() => {}); } catch {} else try { const q = e.getParameters(); if (q.encodings?.length) { q.encodings[0].priority = q.encodings[0].networkPriority = "high"; e.setParameters(q).catch(() => {}); } } catch {} }
+    pc.ontrack = (e) => { try { e.receiver.jitterBufferTarget = 0; } catch {} try { e.receiver.playoutDelayHint = 0; } catch {} // le moins d'attente possible
+      if (!p.flux.getTracks().includes(e.track)) { p.flux.getTracks().filter((t) => t.kind === e.track.kind).forEach((t) => p.flux.removeTrack(t)); p.flux.addTrack(e.track); } peint(); };
     pc.onicecandidate = (e) => { if (e.candidate) dire(id, s, { c: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => { // coupure réseau : on relance la liaison toute seule
       clearTimeout(p.t); if (P.get(id) !== p) return; const e = pc.connectionState; if (e === "connected") p.ok = true;
@@ -58,9 +69,10 @@
   async function recoit(m) { // message d'un autre téléphone
     if (!on || !flux || (m.s && m.s !== sid)) return; let p = P.get(m.from);
     if (!p || p.s !== m.m) p = ouvre(m.from, m.m, (S?.vids || []).find((v) => v.id === m.from)?.n || "");
-    const { sdp, c, re } = m.d || {};
+    const { sdp, c, re, eco } = m.d || {};
     try {
       if (re) return offre(m.from, true);
+      if (eco) { for (const e of p.pc.getSenders()) if (e.track?.kind === "video") { const q = e.getParameters(); if (q.encodings?.length) { qualite(q, m.from, 1); await e.setParameters(q).catch(() => {}); } } return; }
       if (sdp) { if (sdp.type === "offer" && p.pc.signalingState !== "stable") { if (p.chef) return; await p.pc.setLocalDescription({ type: "rollback" }); }
         await p.pc.setRemoteDescription(sdp); for (const x of p.file.splice(0)) await p.pc.addIceCandidate(x).catch(() => {});
         if (sdp.type === "offer") { await p.pc.setLocalDescription(await p.pc.createAnswer()); dire(m.from, p.s, { sdp: p.pc.localDescription }); } }
@@ -68,17 +80,24 @@
     } catch {}
   }
   function accorde() { // qui est en vidéo maintenant ?
-    if (!on || !flux) return; const moi = env.moi(), L = (S?.vids || []).filter((v) => v.id !== moi && !(env.ecran && v.id === "*")).slice(0, MAX - 1); // l'écran montre les autres maisons, pas la nôtre
+    if (!on || !flux) return; const moi = env.moi(), L = (S?.vids || []).filter((v) => v.id !== moi && !(env.ecran && v.id === "*" && !S.vmoi)).slice(0, env.ecran ? MAX : MAX - 1); // l'écran montre les autres maisons, et la nôtre si l'animateur le demande
     if (env.ecran) { if (!S?.vscr && Date.now() - (accorde.dit || 0) > 2500) { accorde.dit = Date.now(); env.send({ t: "vid", on: true, s: sid }); } }
-    else if (moi !== "*" && S?.vtv && S.vscr) L.push(S.vscr);
+    else if ((moi !== "*" || S?.vmoi) && S?.vtv && S.vscr) L.push(S.vscr);
     if (!env.ecran && !(S?.vids || []).some((v) => v.id === moi && v.s === sid) && Date.now() - (accorde.dit || 0) > 2500) { accorde.dit = Date.now(); env.send({ t: "vid", on: true, s: sid, n: localStorage.getItem("btr-first") || "" }); } // la liaison avec le jeu vient de se rétablir
     for (const v of L) { const p = P.get(v.id); if (!p || p.s !== v.s) ouvre(v.id, v.s, v.n); else { p.vu = Date.now(); p.n = v.n; } }
     for (const [id, p] of [...P]) if (!L.some((v) => v.id === id) && Date.now() - p.vu > 9000) { ferme(id); peint(); }
   }
-  async function refait() { // après l'appareil photo ou un appel, l'iPhone coupe la caméra : on la rallume
-    if (!on || !flux || refait.en || env.ecran) return; const t = flux.getTracks(); if (t.every((x) => x.readyState === "live" && !x.muted)) return;
-    refait.en = true; try { const f = await capte(), old = flux; flux = f; f.getAudioTracks().forEach((x) => (x.enabled = mic)); f.getVideoTracks().forEach((x) => (x.enabled = cam));
-      for (const p of P.values()) for (const e of p.pc.getSenders()) { const n = f.getTracks().find((x) => x.kind === (e.track?.kind || "")); if (n) await e.replaceTrack(n).catch(() => {}); } old.getTracks().forEach((x) => x.stop()); peint(); } catch {} refait.en = false;
+  let mal = 0, tu = 0; // caméra ou micro coupé par le téléphone : jamais de nouvelle demande tout seul (l'iPhone rouvre sa fenêtre à chaque fois), on attend ou on propose un bouton
+  function surveille() {
+    if (!on || !flux || env.ecran || refait.en || document.hidden) return; const ko = flux.getTracks().some((x) => x.readyState !== "live" || x.muted); let e = document.getElementById("viscoupe");
+    if (!ko) { mal = 0; e?.remove(); return; } mal ||= Date.now(); if (Date.now() - mal < 5000 || Date.now() < tu || e) return;
+    e = Object.assign(document.createElement("div"), { id: "viscoupe" }); e.innerHTML = `<button>📷 Ta caméra ou ton micro est coupé · Rallumer</button><button aria-label="Fermer">✖</button>`; document.body.append(e);
+    const [a, b] = e.querySelectorAll("button"); a.onclick = () => { e.remove(); mal = 0; refait(); }; b.onclick = () => { e.remove(); tu = Date.now() + 120000; };
+  }
+  async function refait() { // seulement quand la personne touche le bouton
+    if (!on || !flux || refait.en || env.ecran) return; flux.getTracks().forEach((x) => x.stop());
+    refait.en = true; try { const f = await capte(); if (!on) { f.getTracks().forEach((x) => x.stop()); refait.en = false; return; } flux = f; f.getAudioTracks().forEach((x) => (x.enabled = mic)); f.getVideoTracks().forEach((x) => (x.enabled = cam));
+      for (const p of P.values()) for (const e of p.pc.getSenders()) { const n = f.getTracks().find((x) => x.kind === (e.track?.kind || "")); if (n) await e.replaceTrack(n).catch(() => {}); } peint(); } catch {} refait.en = false;
   }
 
   /* ---- affichage : petites vignettes qu'on déplace, et grande vue ---- */
@@ -126,9 +145,9 @@
       peint();
     };
   }
-  addEventListener("resize", place); document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { veille(); setTimeout(refait, 900); box?.querySelectorAll("video").forEach((v) => v.play().catch(() => {})); } });
+  addEventListener("resize", place); document.addEventListener("visibilitychange", () => { if (!document.hidden && on) { veille(); setTimeout(surveille, 900); box?.querySelectorAll("video").forEach((v) => v.play().catch(() => {})); } });
   addEventListener("pagehide", () => { if (on) env.send({ t: "vid", on: false }); });
-  setInterval(() => { if (!on) return; accorde(); if (env.ecran) return peint(); refait(); sonJeu(true); for (const id of P.keys()) regle(id); }, 3000);
+  setInterval(() => { if (!on) return; accorde(); if (env.ecran) return peint(); surveille(); sonJeu(true); for (const id of P.keys()) regle(id); }, 3000);
 
   window.Visio = { get reglages() { return { vmus, voix, v: [...P].map(([id, p]) => [nom(p.n), !!p.g, p.g?.gain.value]) }; },
     init(e) { env = e; }, get on() { return on; }, demarre, fin, rx: recoit,
