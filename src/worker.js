@@ -154,7 +154,7 @@ export default {
       return json({ error: "réessayez" }, 500);
     }
     if (url.pathname === "/vr") return Response.redirect(url.origin + "/vr.html", 302);
-    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/nom" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
+    if (url.pathname === "/api/vrclaim" || url.pathname === "/api/photo" || url.pathname === "/api/album" || url.pathname === "/api/face" || url.pathname === "/api/nom" || url.pathname === "/api/ice" || url.pathname === "/api/grim" || url.pathname === "/api/bg" || url.pathname === "/api/catalog") {
       const code = (url.searchParams.get("r") || "").toUpperCase();
       if (!/^[A-Z0-9]{5}$/.test(code)) return json({ error: "bad" }, 400);
       return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
@@ -304,6 +304,7 @@ export class Room extends DurableObject {
     if (url.pathname === "/api/vrclaim") return this.vrClaim(url);
     if (url.pathname === "/api/face") return this.face(req, url);
     if (url.pathname === "/api/nom") return this.nom(req, url);
+    if (url.pathname === "/api/ice") return this.ice(url);
     if (url.pathname === "/api/grim") return this.grimPhoto(req, url);
     if (url.pathname === "/api/bg") return this.bgFile(req, url);
     if (url.pathname === "/api/album") return this.album(req, url);
@@ -484,6 +485,18 @@ export class Room extends DurableObject {
     if (m.t === "sync") { // resynchronisation : l'appareil redemande l'état complet (il avait pris du retard ou raté un message)
       this.last.delete(ws);
       if (me.role && !(me.role === "p" && !g.players[me.pid])) try { const v = JSON.stringify(this.view(me.role, me.pid, me.tv)); this.last.set(ws, v); ws.send(v); } catch {}
+      return;
+    }
+    if (m.t === "vidno" && me.role === "p") { const p = this.g.players[me.pid]; if (p?.vid) { p.vid = false; p.vidx = true; await this.save(); this.broadcast(); } return; } // « pas maintenant »
+    if ((m.t === "vid" || m.t === "rtc") && (me.role === "a" || me.role === "p")) { // vidéo entre maisons : le serveur met seulement les téléphones en relation
+      const id = me.role === "a" ? "*" : me.pid;
+      if (m.t === "vid") {
+        const ok = !!m.on && this.vidOk(id) && (this.vids().some((v) => v.id === id) || this.vids().length < 4);
+        for (const s of this.ctx.getWebSockets()) try { const a = s.deserializeAttachment(); if (s !== ws && a?.vid && (a.role === "a" ? "*" : a.pid) === id) s.serializeAttachment({ ...a, vid: "" }); } catch {} // un seul téléphone par personne
+        ws.serializeAttachment({ ...me, vid: ok ? clean(m.s, 12) : "", vn: clean(m.n, 20) }); this.broadcast(); return;
+      }
+      if (!me.vid || me.vid !== m.m) return;
+      for (const s of this.ctx.getWebSockets()) try { const a = s.deserializeAttachment(); if (a?.vid && a.vid === m.s && (a.role === "a" ? "*" : a.pid) === m.to) s.send(JSON.stringify({ t: "rtc", from: id, m: me.vid, s: a.vid, d: m.d })); } catch {}
       return;
     }
     if (me.role === "p" && m.t === "react") { // applaudissements des invités, envoyés seulement à la télé
@@ -727,6 +740,15 @@ export class Room extends DurableObject {
   }
 
   duels() { const c = this.cont(), l = []; for (const [k, f] of Object.entries(DUEL_KEYS)) if (c[f] !== false) l.push(k); if (c.df === true && !this.g.minis) l.push("fight"); return l.length ? l : ["calc"]; }
+  vidOk(id) { const g = this.g; return !!g.far && (id === "*" || (!!g.players[id]?.loin && g.players[id].vid === true)); } // l'animateur, et les joueurs à distance qu'il a invités
+  vids() { const g = this.g, l = []; for (const w of this.ctx.getWebSockets()) { let a; try { a = w.deserializeAttachment(); } catch {} if (!a?.vid) continue; const id = a.role === "a" ? "*" : a.pid; if (!this.vidOk(id) || l.some((v) => v.id === id)) continue; l.push({ id, s: a.vid, n: id === "*" ? a.vn || "Animateur" : g.players[id].name }); } return l; }
+  async ice(url) { // adresses de mise en relation ; avec une clé Cloudflare TURN, un relais aide les réseaux qui bloquent
+    const g = this.g, k = url.searchParams.get("key"), t = url.searchParams.get("t"), base = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+    if (!g || !((k && k === g.aKey) || (t && Object.values(g.players).some((p) => p.token === t)))) return json({ error: "refusé" }, 403);
+    const { TURN_KEY_ID: id, TURN_KEY_API_TOKEN: tok } = this.env || {};
+    if (id && tok && g.far) try { const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, { method: "POST", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: JSON.stringify({ ttl: 21600 }) }); if (r.ok) { const d = await r.json(); if (Array.isArray(d.iceServers)) return json({ ice: d.iceServers, relais: true }); } } catch {}
+    return json({ ice: base, relais: false });
+  }
   aDistance() { const g = this.g; return Object.values(g.players).some((p) => p.loin && !p.bot); } // seulement les joueurs marqués « à distance » (par le lien, ou par l'animateur qui touche leur photo)
   contV() { // programme réellement joué : pas de chaise musicale à distance (avec le décalage de la visio, le plus rapide n'est pas le bon)
     const c = this.cont(); if (c.chaise === false || !this.aDistance()) return c;
@@ -1542,10 +1564,15 @@ export class Room extends DurableObject {
         if (!g.players[m.id]) return false;
         (g.snd ||= {})[m.id] = !!m.on; return true;
       case "far": // la soirée se joue-t-elle avec des gens à distance ? Non : tout ce qui concerne la distance disparaît
-        g.far = !!m.on; if (!g.far) { for (const p of Object.values(g.players)) delete p.loin; g.snd = Object.fromEntries(Object.keys(g.snd || {}).map((id) => [id, false])); g.mOff = false; } return true;
+        g.far = !!m.on; if (!g.far) { for (const p of Object.values(g.players)) { delete p.loin; delete p.vid; delete p.vidx; } g.snd = Object.fromEntries(Object.keys(g.snd || {}).map((id) => [id, false])); g.mOff = false; } return true;
+      case "vidok": { // l'animateur invite un joueur à distance en vidéo (ou le rappelle), ou coupe sa vidéo ; lui + 3 maisons
+        const p = g.players[m.id]; if (!p?.loin) return false;
+        if (m.on && p.vid !== true && Object.values(g.players).filter((x) => x.loin && x.vid === true).length >= 3) return false;
+        p.vid = !!m.on; p.vidx = false; if (m.on) p.vidn = (p.vidn || 0) + 1; return true;
+      }
       case "loin": // l'animateur touche la photo d'un joueur : à distance (son téléphone fait le son) ou dans la pièce (il se tait)
         if (!g.players[m.id] || g.players[m.id].bot) return false;
-        g.players[m.id].loin = !!m.on; (g.snd ||= {})[m.id] = !!m.on; return true;
+        if (!m.on) g.players[m.id].vid = false; g.players[m.id].loin = !!m.on; (g.snd ||= {})[m.id] = !!m.on; return true;
       case "psnd": // avec télé : le son sort du téléphone de l'animateur, la télé se tait
         g.psnd = m.on ? (m.auto ? "auto" : true) : false; return true; // « auto » : aucune télé branchée, le téléphone prend le relais
       case "spkoff": // retour du son sur l'écran
@@ -1973,7 +2000,7 @@ export class Room extends DurableObject {
     base.turn = tp ? { pid: g.turn.pid, face: tp.face || 0, name: tp.name, team: g.turn.team, teamName: tm && g.turn.team != null ? `${tm[g.turn.team].ico} ${tm[g.turn.team].name}` : null } : null;
     base.teams = tm; base.bankOnly = !!g.bankOnly; base.minis = !!g.minis; base.duelKinds = g.minis ? this.duels() : null; base.mode = g.mode; base.noscreen = !!g.noscreen; base.psnd = !g.noscreen && !!g.psnd; base.mOff = !!g.noscreen && !!g.mOff; base.lead = this.meneur(); base.dist = this.ctx.getWebSockets().filter((w) => { try { return !!w.deserializeAttachment()?.dist; } catch { return false; } }).length; // joueurs à distance qui écoutent
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
-    base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
+    base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memN = g.mem ? ["usedQ", "usedG", "usedM", "usedD", "usedVF"].reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => `${p.name} (${p.pts})`).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
@@ -2080,7 +2107,7 @@ export class Room extends DurableObject {
       const inDuel = g.duel?.opp === pid;
       return {
         ...base, jokerOthers: g.stage === "bonus" && g.bankOnly && g.turn?.pid === pid ? Object.entries(g.players).filter(([id, q]) => id !== pid && !(g.mode === "teams" && q.team === g.players[pid].team)).map(([id, q]) => ({ id, name: q.name })) : null,
-        son: g.snd?.[pid] ?? null, vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, mePid: pid, np: players.length, rk: g.mode === "solo" ? 1 + players.filter(([, q]) => q.pts > g.players[pid].pts).length : 0, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
+        vidOk: this.vidOk(pid), vidn: g.players[pid].vidn || 0, son: g.snd?.[pid] ?? null, vpin: vrPin(pid), dfl: g.players[pid].dfl ?? 2, canChal: !g.minis && g.stage === "idle" && this.group() && !g.rulesOpen && !g.pause && (g.players[pid].dfl ?? 2) > 0 && Object.keys(g.players).some((id) => id !== pid && !(g.mode === "teams" && g.players[id].team === g.players[pid].team)), me: g.players[pid].name, mePid: pid, np: players.length, rk: g.mode === "solo" ? 1 + players.filter(([, q]) => q.pts > g.players[pid].pts).length : 0, pts: g.players[pid].pts, myTurn: g.turn?.pid === pid, myFace: g.players[pid].face || 0, noscreen: !!g.noscreen, bankOnly: !!g.bankOnly,
         // mini-écran pour les parties sans télé : la carte du moment, jamais l'auteur avant la révélation
         live: g.noscreen && g.cur && g.stage !== "lobby" && !(base.hold > 0) ? {
           kind: g.cur.kind, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null,
@@ -2128,7 +2155,7 @@ export class Room extends DurableObject {
       return {
         ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
-        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, loin: !!p.loin, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+        players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, loin: !!p.loin, vid: !!p.loin && p.vid === true, vidx: !!p.vidx, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
     }
     return {
