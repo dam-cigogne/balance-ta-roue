@@ -35,6 +35,11 @@ const botFace = (name) => { // visage dessiné des faux joueurs, pour voir l'éc
   const f = /^(Léa|Inès|Zoé|Jade|Sarah|Manon|Chloé|Camille|Emma|Clara|Alice|Laura|Lola|Marie|Sonia) /.test(name), sk = p(["#f7d3b0", "#eab98f", "#cf9666", "#9a6440", "#f3c6a0"], 3), hr = p(["#2a1a12", "#5b3420", "#a9672c", "#d9a94a", "#8c2f1b", "#171717"], 7), bg = p(["#f2a65a", "#5ab0f2", "#7fd18b", "#f27f7f", "#ffd166", "#6ee0d5"], 11), sh = p(["#12407a", "#0d5a55", "#7a3b12", "#14502a", "#a3261c", "#16213f"], 5), gl = (h >>> 13) % 4 === 0, bd = !f && (h >>> 9) % 3 === 0;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 400 400"><rect width="400" height="400" fill="${bg}"/>${f ? `<path d="M92 190C80 60 320 60 308 190L322 335H78Z" fill="${hr}"/>` : ""}<ellipse cx="200" cy="420" rx="160" ry="112" fill="${sh}"/><rect x="172" y="262" width="56" height="66" rx="24" fill="${sk}"/><ellipse cx="200" cy="200" rx="84" ry="98" fill="${sk}"/>${bd ? `<path d="M118 215C122 325 278 325 282 215C262 252 138 252 118 215Z" fill="${hr}"/>` : ""}<path d="${f ? "M114 192C112 82 288 82 286 192C262 150 222 140 190 138C162 146 128 160 114 192Z" : "M114 178C104 84 296 84 286 178C270 142 250 132 200 134C150 132 130 142 114 178Z"}" fill="${hr}"/><circle cx="168" cy="200" r="10" fill="#1b1b1b"/><circle cx="232" cy="200" r="10" fill="#1b1b1b"/>${gl ? `<g fill="none" stroke="#1b1b1b" stroke-width="6"><circle cx="168" cy="200" r="27"/><circle cx="232" cy="200" r="27"/><path d="M195 200h10"/></g>` : ""}<path d="M164 240Q200 ${(h >>> 4) % 2 ? 292 : 272} 236 240Z" fill="#fff" stroke="#8c3a2a" stroke-width="5" stroke-linejoin="round"/></svg>`;
 };
+const botPhoto = (name, id) => { // photo de soirée dessinée, pour essayer sans vraies photos
+  let h = 3; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const N = ["Tom", "Zoé", "Hugo", "Emma", "Louis", "Clara", "Enzo", "Sarah"], C = ["#F0482E", "#1C74E0", "#0F9E93", "#FFC42E", "#3FA535", "#FF8A1F"];
+  const f = (n, x, y, s) => `<svg x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 400 400">${botFace(n).replace(/^<svg[^>]*>/, "").replace(/<rect[^>]*\/>/, "").replace(/<\/svg>$/, "")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="${["#0D2A6B", "#5b2f14", "#0b4a45", "#3b4a14"][h % 4]}"/>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<path d="M${90 + i * 170} ${170 + ((h >>> i) % 5) * 18}V800" stroke="#ffffff55" stroke-width="3"/><ellipse cx="${90 + i * 170}" cy="${120 + ((h >>> i) % 5) * 18}" rx="52" ry="64" fill="${C[(h + i) % 6]}"/>`).join("")}${f(name, 120, 230, 570)}${f(N[h % 8] + " (test)", 560, 270, 530)}<text x="600" y="770" text-anchor="middle" font-family="sans-serif" font-size="34" fill="#fff">Photo fictive</text></svg>`;
+};
 const RESERVE = Object.values(globalThis.GAGES).flat();
 const tune = (t) => globalThis.TUNES.find(([k]) => t.includes(k))?.[1];
 
@@ -297,6 +302,7 @@ export class Room extends DurableObject {
   }
 
   async save() {
+    this.sansFete();
     // gardée 90 jours après la dernière activité
     if (!this.g.kept || Date.now() - this.g.kept > 86400e3) {
       this.g.kept = Date.now();
@@ -439,6 +445,7 @@ export class Room extends DurableObject {
       return json({ ok: true });
     }
     const pid = url.searchParams.get("p") || "";
+    if (pid === "fete") { const b = await this.ctx.storage.get("photo"); return b ? new Response(b, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } }) : json({ error: "absente" }, 404); }
     if (g.players[pid]?.bot) return new Response(botFace(g.players[pid].name), { headers: { "content-type": "image/svg+xml", "cache-control": "private, max-age=86400" } });
     const bytes = g.players[pid]?.face ? await this.ctx.storage.get("fc:" + pid) : null;
     if (!bytes) return json({ error: "absente" }, 404);
@@ -470,7 +477,8 @@ export class Room extends DurableObject {
     }
     const id = url.searchParams.get("id");
     // un invité ne peut charger que la photo que l'animateur est en train de montrer (parties sans télé)
-    const tk = url.searchParams.get("t"), seeing = !boss && g.noscreen && (g.slide || g.show === id) && !!tk && Object.values(g.players).some((p) => p.token === tk);
+    const tk = url.searchParams.get("t"), seeing = !boss && g.noscreen && (g.slide || g.show === id || (g.stage === "photo" && !!g.cur?.photos?.includes(id))) && !!tk && Object.values(g.players).some((p) => p.token === tk);
+    if ((boss || seeing) && g.album?.[id]?.fake) return new Response(botPhoto(g.players[g.album[id].by]?.name || "Léa (test)", id), { headers: { "content-type": "image/svg+xml", "cache-control": "private, max-age=86400" } });
     const bytes = (boss || seeing) && g.album?.[id] ? await this.ctx.storage.get("al:" + id) : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
@@ -547,7 +555,8 @@ export class Room extends DurableObject {
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
     else if (me.role === "x" && m.t === "devine") changed = this.devine(m.pid);
-    else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
+    else if (me.role === "x" && g.stage === "mini" && g.players.fete) changed = ["mg", "mcalc", "mb", "mfend"].includes(m.t) && this.guest(ws, "fete", m);
+    else if (me.role === "x") changed = ["spin", "stop", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = (this.group() && me.pid === g.turn?.pid && ["spin", "stop"].includes(m.t) && this.command(m)) || this.guest(ws, me.pid, m);
     if (g.stage !== stage && g.stage !== "photo") { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
     if (changed) { await this.save(); this.broadcast(); this.botTick(); }
@@ -627,6 +636,7 @@ export class Room extends DurableObject {
       g.cur.votes[pid] = !!m.ok;
       return true;
     }
+    if (m.t === "tgo") return g.tir?.pid === pid && this.defiGo();
     if (m.t === "mysnd") { (g.snd ||= {})[pid] = !!m.on; return true; } // le joueur active ou coupe le son sur son téléphone
     if (m.t === "chal") return this.calcStart(pid); // défi de calcul lancé par n'importe quel joueur, à un moment calme
     if (m.t === "go" && ((g.stage === "mime" && g.mime?.pid === pid) || (g.stage === "quiz" && g.turn?.pid === pid) || (g.stage === "mini" && (g.mini?.chal || g.turn?.pid) === pid) || (g.stage === "duel" && (g.duel?.opp === pid || g.duel?.a === pid)))) return this.command({ t: "go" }); // « prêt, c'est parti » : le joueur dont c'est le tour
@@ -734,7 +744,7 @@ export class Room extends DurableObject {
 
   add(n) { // points du tour en cours
     const g = this.g;
-    if (!this.group()) { g.score += n; return; }
+    if (!this.group()) { g.score = Math.max(0, g.score + n); return; }
     if (!g.turn) return;
     const p = g.players[g.turn.pid];
     if (g.mode === "teams") g.ts[g.turn.team] = Math.max(0, g.ts[g.turn.team] + n);
@@ -778,6 +788,15 @@ export class Room extends DurableObject {
     if (g.mode === "teams") g.ts[p.team] += n; else p.pts += n;
   }
 
+  nomsPhotos() { const g = this.g; return (g.cur?.photos || []).filter((id) => g.album?.[id]).map((id) => ({ id, name: g.album[id].by ? g.players[g.album[id].by]?.name || "" : "" })); }
+  troisPhotos() { // dévoile jusqu'à 3 photos jamais montrées, de préférence d'invités différents
+    const g = this.g, l = Object.keys(g.album || {}).filter((id) => !g.album[id].seen); if (!l.length) return false;
+    for (let i = l.length - 1; i > 0; i--) { const j = rnd(i + 1); [l[i], l[j]] = [l[j], l[i]]; }
+    const vu = new Set(), un = l.filter((id) => { const b = g.album[id].by || id; if (vu.has(b)) return false; vu.add(b); return true; });
+    const photos = [...un, ...l.filter((id) => !un.includes(id))].slice(0, g.phN || 3);
+    for (const id of photos) g.album[id].seen = true;
+    g.phAt = g.spins; g.cur = { kind: "photo", photos, votes: {} }; g.show = null; g.slide = false; g.stage = "photo"; return true;
+  }
   devine(pid) { // la personne fêtée touche la photo de celui qui, d'après elle, a écrit le souvenir : le verdict est automatique
     const g = this.g, e = g.cur && g.entries[g.cur.id];
     if (g.stage !== "guess" || !e || !g.players[pid] || Date.now() < (g.holdUntil || 0) - 200) return false;
@@ -813,6 +832,7 @@ export class Room extends DurableObject {
   ptsTo(pid, n) { // points d'un joueur (et de son équipe), jamais sous zéro
     const g = this.g, p = g.players[pid];
     if (!p) return;
+    if (pid === "fete") { g.score = Math.max(0, g.score + n); return; }
     if (g.mode === "teams") g.ts[p.team] = Math.max(0, g.ts[p.team] + n); else p.pts = Math.max(0, p.pts + n);
   }
 
@@ -1419,12 +1439,10 @@ export class Room extends DurableObject {
         }
         // case PHOTO : une photo de l'album pas encore montrée, dévoilée toute seule sur la télé
         const unseen = Object.keys(g.album || {}).filter((id) => !g.album[id].seen);
-        if (!g.bankOnly && unseen.length && g.spins > 0 && rnd(7) === 0) {
-          g.spins++;
-          g.cur = { kind: "photo", photo: unseen[rnd(unseen.length)], votes: {} };
-          g.stage = "photo";
-          return true;
+        if (!g.bankOnly && unseen.length && g.spins > 0 && (rnd(5) === 0 || g.spins - (g.phAt || 0) >= 5)) { // de temps en temps, et au plus tard tous les 5 tours
+          g.spins++; return this.troisPhotos();
         }
+        if (!g.bankOnly && g.spins > 0 && this.defiOk() && (rnd(6) === 0 || g.spins - (g.dfAt || 0) >= 6)) { g.spins++; return this.tirage(); } // case DÉFI
         if (g.minis && g.turn) { // partie Mini-jeux : la roue tombe toujours sur un jeu de défi pour le joueur du moment
           g.stage = "idle";
           if (this.minisDuel()) { g.spins++; return true; }
@@ -1483,9 +1501,10 @@ export class Room extends DurableObject {
         g.stage = "vote"; return true;
       }
       case "bonus":
-        if (g.stage !== "bonus" || !["gift", "all"].includes(m.pick)) return false;
-        if (m.pick === "gift") this.add(2);
-        g.cur.result = { bonus: m.pick }; g.stage = "reveal"; return true;
+        if (g.stage !== "bonus" || !["gift", "all", "malus"].includes(m.pick)) return false;
+        const nb = Math.max(1, Math.min(10, (m.n | 0) || 2));
+        if (m.pick !== "all") this.add(m.pick === "gift" ? nb : -nb);
+        g.cur.result = { bonus: m.pick, n: nb, text: clean(m.text, 120) }; g.stage = "reveal"; return true;
       case "bots": { // partie test : de faux joueurs qui votent, buzzent et répondent tout seuls
         if (g.stage !== "lobby") return false;
         const NAMES = ["Léa", "Tom", "Inès", "Hugo", "Zoé", "Maxime", "Jade", "Noah", "Sarah", "Lucas", "Manon", "Enzo", "Chloé", "Nathan", "Camille", "Louis", "Emma", "Théo", "Clara", "Adrien", "Alice", "Yanis", "Laura", "Mathis", "Lola", "Kevin", "Marie", "Antoine", "Sonia", "Paul"];
@@ -1501,6 +1520,7 @@ export class Room extends DurableObject {
           if (!g.bankOnly) {
             g.entries[rid().slice(0, 8)] = { by: id, kind: "anec", text: SOUV[(NAMES.indexOf(name) * 7) % SOUV.length], used: false };
             g.entries[rid().slice(0, 8)] = { by: id, kind: "gage", text: RESERVE[rnd(RESERVE.length)], used: false };
+            (g.album ||= {})[rid().slice(0, 8)] = { by: id, fake: true };
           }
         }
         return true;
@@ -1509,6 +1529,7 @@ export class Room extends DurableObject {
         if (g.stage !== "lobby") return false;
         for (const [id, p] of Object.entries(g.players)) if (p.bot) {
           delete g.players[id];
+          for (const [k, a] of Object.entries(g.album || {})) if (a.by === id) delete g.album[k];
           for (const [eid, e] of Object.entries(g.entries)) if (e.by === id) delete g.entries[eid];
         }
         return true;
@@ -1534,6 +1555,14 @@ export class Room extends DurableObject {
         g.cur.result = { bank: true, ok }; g.stage = "reveal"; // un gage ne se devine pas : son auteur est affiché dès le départ
         return true;
       }
+      case "tirage": return ["idle", "bonus"].includes(g.stage) && !g.rulesOpen && this.defiOk() && ((g.holdUntil = 0), this.tirage());
+      case "tirer": return Date.now() >= (g.holdUntil || 0) - 200 && !(g.tir?.step === "sorti" && !this.tirVu()) && this.tirer();
+      case "tgo": return this.defiGo();
+      case "photos3": // l'animateur choisit le moment : 3 photos, sans changer le tour
+        if (g.stage !== "idle" || g.rulesOpen) return false;
+        if ([1, 3, 5].includes(m.n)) g.phN = m.n;
+        if (!this.troisPhotos()) return false;
+        g.holdUntil = 0; g.cur.libre = true; return true;
       case "plus": { // l'animateur rallonge (ou raccourcit) la partie ; avec une excuse, une alerte s'affiche sur l'écran
         const n = Math.round(Number(m.n)); if (!n || Math.abs(n) > 200 || g.stage === "lobby") return false;
         const t = Math.max(this.best() + 1, Math.min(2000, g.target + n)); if (t === g.target) return false;
@@ -1642,7 +1671,7 @@ export class Room extends DurableObject {
         g.testN = (g.testN || 0) + 1; return true;
       case "next":
         if (g.stage !== "reveal" && g.stage !== "photo" && g.stage !== "grimace" && !(g.stage === "duel" && g.duel.step === "done") && !(g.stage === "mime" && g.mime?.step === "done") && !(g.stage === "mini" && g.mini?.step === "done") && !(g.stage === "quiz" && g.quiz?.step === "done")) return false;
-        const wasChal = g.stage === "mini" && !!g.mini?.chal;
+        const wasChal = (g.stage === "mini" && !!g.mini?.chal) || (g.stage === "photo" && !!g.cur?.libre);
         g.cur = null; g.duel = null; g.mime = null; g.quiz = null; g.mini = null; g.dj = null; g.grim = null;
         g.stage = (g.free ? !left().length : this.best() >= g.target) ? "end" : "idle";
         if (g.stage === "idle" && !wasChal) this.nextTurn(); // après un défi, c'est toujours au même joueur de tourner la roue
@@ -1819,6 +1848,7 @@ export class Room extends DurableObject {
         if (g.stage !== "mime" || !g.mime || g.mime.step === "done") return false;
         g.mime.step = "done"; return true;
       case "cancel":
+        if (g.stage === "tirage") { g.cur = null; g.tir = null; g.stage = "idle"; return true; }
         if (g.stage === "mime") { g.mime = null; g.stage = "idle"; return true; }
         if (g.stage === "mini") { const c = g.mini?.chal; if (c && !g.mini.adm && g.mini.step === "ready" && g.players[c]) g.players[c].dfl = (g.players[c].dfl ?? 2) + 1; g.mini = null; g.stage = "idle"; return true; } // un défi annulé avant le départ est rendu
         if (g.stage === "quiz") { g.quiz = null; g.stage = "idle"; return true; }
@@ -1854,6 +1884,7 @@ export class Room extends DurableObject {
       g.botSpin = true;
       later(2500 + rnd(2500), () => { g.botSpin = false; return g.stage === "spinning" && this.command({ t: "stop" }); });
     }
+    if (g.stage === "tirage" && this.tirVu() && g.players[g.tir.pid]?.bot && !g.tir.bot) { const t = g.tir; t.bot = true; later(3500, () => g.tir === t && this.defiGo()); }
     const mn = g.stage === "mini" ? g.mini : null;
     if (mn && !mn.botBusy) { // mini-jeux : les faux joueurs participent
       const bots = Object.keys(g.players).filter((id) => g.players[id].bot);
@@ -2007,7 +2038,7 @@ export class Room extends DurableObject {
   view0(role, pid) {
     const g = this.g;
     const all = Object.values(g.entries);
-    const players = Object.entries(g.players);
+    const players = Object.entries(g.players).filter(([id]) => id !== "fete");
     const base = { t: "state", role, mode: g.mode, name: g.name, stage: g.stage, style: g.style, music: g.music, photo: g.photo || 0, dj: g.dj || null, skip: g.skip || 0, ds: g.dsec || 90, dh: g.dhard ?? 50, vol: g.vol ?? 1, sv: g.sv || { m: 1, v: 1, s: 1 }, voice: !g.mute,
       pause: g.pause ? { left: Math.max(0, g.pause.end - Date.now()), total: g.pause.total } : null };
     const tm = g.mode === "teams" ? TEAMS.slice(0, g.nt) : null;
@@ -2017,6 +2048,8 @@ export class Room extends DurableObject {
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
     base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; if (g.far) { base.vtv = g.vtv || 0; base.vtvs = !!g.vtvs; base.vmoi = !!g.vmoi; base.vscr = this.vscr(); base.vmus = g.vmus ?? 0.55; base.vvol = g.vvol || {}; } base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memQ = [(g.usedQ || []).length, NBQ + (g.qmine || []).length]; base.memN = g.mem ? MEMK.reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => p.name).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
+    base.phN = g.phN || 3; base.xl = !g.bankOnly && this.xLa();
+    if (g.stage === "tirage" && g.tir) { const t = g.tir, vu = this.tirVu(), w = g.players[t.pid]; base.tir = { step: t.step, vu, me: role === "p" && vu && t.pid === pid, win: w && (vu || role === "tv") ? { name: w.name, pid: t.pid, face: w.face || 0 } : null, n: (g.tires || []).length, faces: role === "tv" ? players.slice(0, 22).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : null }; }
     base.al = g.al || null; base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
@@ -2140,7 +2173,7 @@ export class Room extends DurableObject {
         team: tm ? { i: g.players[pid].team, ...tm[g.players[pid].team], score: g.ts[g.players[pid].team] } : null,
         pic: Object.values(g.album || {}).some((a) => a.by === pid), pics: Object.values(g.album || {}).filter((a) => a.by === pid).length,
         anec: mine.filter((e) => e.kind === "anec").length, gage: mine.filter((e) => e.kind === "gage").length,
-        voted: g.cur?.votes[pid] ?? null,
+        voted: g.cur?.votes[pid] ?? null, phs: g.noscreen && g.stage === "photo" ? this.nomsPhotos() : null,
         text: g.stage === "vote" ? g.cur.text || g.entries[g.cur.id].text : null,
         duel: inDuel || g.duel?.a === pid ? { ...duel, side: g.duel.a === pid ? "x" : "opp", jk: g.players[pid].jk ?? 2 } : null,
         quiz,
@@ -2150,7 +2183,7 @@ export class Room extends DurableObject {
     }
     // le nom de l'auteur ne part jamais avant la révélation
     const cur = g.cur && {
-      id: g.cur.id || null, photo: g.cur.photo || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null, by: g.cur.kind === "gage" && g.cur.id && ["vote", "reveal"].includes(g.stage) ? ((e) => e && g.players[e.by] ? { name: g.players[e.by].name, pid: e.by, face: g.players[e.by].face || 0 } : null)(g.entries[g.cur.id]) : null,
+      id: g.cur.id || null, photo: g.cur.photo || null, photos: g.cur.photos ? this.nomsPhotos() : null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null, by: g.cur.kind === "gage" && g.cur.id && ["vote", "reveal"].includes(g.stage) ? ((e) => e && g.players[e.by] ? { name: g.players[e.by].name, pid: e.by, face: g.players[e.by].face || 0 } : null)(g.entries[g.cur.id]) : null,
       result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length, ov: Object.values(g.cur.votes).filter(Boolean).length, nv: Math.max(Object.keys(g.cur.votes).length, this.presents().filter((id) => id !== g.turn?.pid).length),
     };
     const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
@@ -2169,7 +2202,7 @@ export class Room extends DurableObject {
     // la liste des photos ne part que vers l'animateur et la télé
     const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "", seen: !!a.seen }));
     const pics = { album, show: g.show || null, showF: /^f:/.test(g.show || "") && g.players[g.show.slice(2)] ? { id: g.show, name: g.players[g.show.slice(2)].name, face: g.players[g.show.slice(2)].face } : null, slide: !!g.slide };
-    if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, face: p.face || 0, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+    if (role === "x") return { ...shared, ...(g.stage === "mini" && g.players.fete ? { mini: this.view("p", "fete").mini, mePid: "fete" } : {}), players: players.map(([id, p]) => ({ id, name: p.name, face: p.face || 0, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
       const se = {}, ovs = new Set(); for (const w of this.ctx.getWebSockets()) { let a; try { a = w.deserializeAttachment(); } catch {} if (a?.dist && a.lp) se[a.lp] = Math.max(se[a.lp] || 0, a.ok ? 2 : 1); if (a?.ov) ovs.add(a.pid); } // son de chaque téléphone : 2 = joue, 1 = attend un appui
       return {
@@ -2185,8 +2218,31 @@ export class Room extends DurableObject {
     };
   }
 
+  // DÉFI (anniversaire / EVG) : un invité tiré au sort affronte la personne fêtée, qui joue sur son propre écran.
+  // Le temps du jeu, elle devient un joueur nommé « fete » ; ses points vont au score de la partie.
+  sansFete() { const g = this.g; if (g?.players?.fete && g.stage !== "mini") delete g.players.fete; }
+  xLa() { return this.ctx.getWebSockets().some((w) => { try { return w.deserializeAttachment()?.role === "x"; } catch { return false; } }); }
+  defiOk() { return !this.g.bankOnly && this.xLa() && this.presents().length > 0; }
+  tirage() { const g = this.g; g.dfAt = g.spins; g.cur = { kind: "defi", votes: {} }; g.tir = { step: "boite" }; g.stage = "tirage"; return true; }
+  tirer() { // jamais deux fois la même personne tant que tout le monde n'est pas passé
+    const g = this.g, la = this.presents(), seul = la.length > 1 ? la.filter((id) => id !== g.tir?.pid) : la; if (g.stage !== "tirage" || !seul.length) return false;
+    let l = seul.filter((id) => !(g.tires || []).includes(id)); if (!l.length) { g.tires = []; l = seul; }
+    const pid = l[rnd(l.length)]; (g.tires ||= []).push(pid); const t = (g.tir = { step: "sorti", pid, at: Date.now() });
+    setTimeout(() => { if (this.g?.tir === t && g.stage === "tirage") { this.broadcast(); this.botTick(); } }, 4400); // le temps que la boîte s'ouvre à l'écran
+    return true;
+  }
+  tirVu() { const t = this.g.tir; return t?.step === "sorti" && Date.now() - t.at > 4200; }
+  defiGo() {
+    const g = this.g, a = g.tir?.pid; if (g.stage !== "tirage" || !this.tirVu() || !g.players[a]) return false;
+    g.players.fete = { token: null, name: g.name, pts: g.score, team: 0, face: g.photo || 0 };
+    g.holdUntil = 0; g.cur = null; g.duel = g.mime = g.quiz = null;
+    g.mini = { type: "calc", kind: "calc", step: "ready", at: 0, until: 0, chal: a, adm: true, a, b: "fete", opts: ["fete"], lvl: "moyen", qs: calcQs("moyen"), text: this.pickDefi(), win: null, cur: 0, sc: {}, wrong: {}, prev: null, qat: 0 };
+    g.stage = "mini"; const k = this.duels(); return this.calcType(g.players[a].bot ? k[rnd(k.length)] : k[0]);
+  }
+
   broadcast() {
     if (!this.g) return;
+    this.sansFete();
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (!a?.role || (a.role === "p" && !this.g.players[a.pid])) continue;

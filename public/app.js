@@ -27,12 +27,16 @@ const GROUP = (s) => s.mode === "teams" || s.mode === "solo";
 const ACCR = { // petites phrases au-dessus du prénom de la personne fêtée : une différente à chaque tour de roue
   anniv: ["La star de la soirée", "Un an de plus, et alors ?", "On balance tout sur", "Les bougies attendront", "Même pas peur ?", "Ce soir, pas de pitié pour", "Les dossiers sont ouverts sur", "Tout le monde a parlé sur"],
   evg: ["Bientôt la corde au cou", "Dernières heures de liberté", "Avant de dire oui", "Les dossiers sont ouverts sur", "Il est encore temps de fuir", "Pas de pitié pour", "On balance tout sur", "Le mariage, c'est bientôt"] };
-const EXCUSES = (s) => { const x = GROUP(s) ? null : esc(s.name); return [...(x ? [`Fausse manip ${de(x)} : les points sont recomptés`, `${x} a été vue en train de tricher`.replace("vue", "vu(e)"), "La bouteille avait une fuite", `Un invité a déposé une réclamation contre ${x}`] : ["Un joueur a déposé une réclamation"]), "Trop facile ! Le public en redemande", "Le jury a recompté : il en manque", "Contrôle surprise : points dopés", "Le règlement, page 47, est formel"]; };
+const EXCUSES = (s) => { const x = GROUP(s) ? null : s.name; return [...(x ? [`Fausse manip ${de(x)} : les points sont recomptés`, `On a vu ${x} tricher`, "La bouteille avait une fuite", `Un invité a déposé une réclamation contre ${x}`] : ["Un joueur a déposé une réclamation"]), "Trop facile ! Le public en redemande", "Le jury a recompté : il en manque", "Contrôle surprise : points dopés", "Le règlement, page 47, est formel"]; };
 const barres = (c) => { // votes du gage en direct
   const y = c.ov || 0, n = (c.votes || 0) - y, t = Math.max(1, y + n), l = (k, nom, v) => `<div class="vb ${k}${v * 2 > t ? " tete" : ""}"><b>${nom}</b><span><i style="width:${Math.round((100 * v) / t)}%"></i></span><strong>${v}</strong></div>`;
   return `<div class="vbs">${l("oui", "OK", y)}${l("non", "Pas OK", n)}</div>`;
 };
-const accroche = (s) => { const l = ACCR[s.mode] || ACCR.anniv; return l[(s.spins || 0) % l.length]; };
+const accroche = (s) => { const l = ACCR[s.mode] || ACCR.anniv, a = l[(s.spins || 0) % l.length]; return / (sur|pour)$/.test(a) ? `${a} ${esc(s.name)}` : a; };
+const fete = (s) => s.mode === "evg" ? `EVG ${de(s.name).startsWith("d'") ? "d'" : "de"}` : "Joyeux anniversaire";
+const G_TOUS = (n) => [`Tous les invités chantent une chanson pour ${n}`, "Tout le monde fait la chenille jusqu'à la fin du morceau", `Chacun dit une qualité ${de(n)}, sans répéter celle d'un autre`, "Une ola, trois fois de suite, sans se tromper", "Tout le monde danse un slow pendant trente secondes", `Tous ensemble : une photo de groupe avec la pire grimace`, "Le dernier assis par terre offre le prochain verre", `Tout le monde imite ${n} en même temps`, "Silence complet pendant une minute : le premier qui rit fait un gage", "Tous debout : on lève son verre et chacun crie son prénom"];
+const MALUS = (n) => [`${n} a souri trop fort`, `${n} respire un peu trop bruyamment`, "La roue n'a pas aimé ce regard", "Taxe de séjour sur les points", `${n} a oublié de dire merci à la roue`, "Contrôle fiscal du jury", "Le chat du voisin a déposé plainte", "Points périmés, date dépassée hier"];
+const auHasard = (l, pas) => { const x = l.filter((q) => q !== pas); return x[Math.floor(Math.random() * x.length)]; };
 const turnName = (s) => s.turn?.name || s.name;
 const titleOf = (s) => (GROUP(s) ? s.name : (s.mode === "evg" ? "EVG " : "Anniversaire ") + de(s.name));
 /* tableau des scores : équipes (barres colorées) ou classement solo */
@@ -171,7 +175,7 @@ function comboMode(s) {
   const gr = s.stage === "grimace" && !hold;
   document.body.dataset.cm = gr ? "grim" : dr ? (s.mime.me ? "drawme" : "drawguess") : wheel ? "wheel" : "duel";
   const bar = document.getElementById("cbar"); if (!bar) return;
-  const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
+  const names = { quiz: "❓ Quiz", gage: "🎯 Gage", vote: "🗳️ Vote", mime: "🎭 Mime", grimace: "🤪 Grimace", guess: "🔎 Devinette", reveal: "🎬 Résultat", photo: "📸 Photo", tirage: "🎁 Tirage au sort", bonus: "🎁 Bonus", duel: "⚔️ Duel" };
   const title = s.stage === "mini" && d ? miniT(d).replace(/^\S+\s/, "") : (names[s.stage] || "");
   const x = d?.gx, who = x && x.tt ? (x.meTurn ? "🎯 À TOI !" : `⏳ ${esc(x.tt)} joue`) : d?.a && d?.b && s.stage === "mini" ? `${esc(d.a.split(" ")[0])} contre ${esc(d.b.split(" ")[0])}` : esc(turnName(s));
   bar.innerHTML = wheel || dr ? "" : `<b>${title}</b><span><i>${who}</i>${d && d.left != null && s.stage === "mini" ? `<em id="mit"></em>` : ""}</span>`;
@@ -194,18 +198,11 @@ function bottle(s) {
   else if (gScore !== s.score) { gFrom = gScore; gScore = s.score; gAt = Date.now(); }
   const age = (Date.now() - gAt) / 1000, fresh = age < 3, d = fresh ? s.score - gFrom : 0;
   const win = s.score >= s.target, left = s.target - s.score;
-  const shape = "M8 22Q8 8 24 8H214C246 8 254 27 286 29H352V51H286C254 53 246 72 214 72H24Q8 72 8 58Z";
-  const bubbles = Array.from({ length: 16 }, (_, i) => `<circle class="bub" cx="${18 + ((i * 53) % 330)}" cy="${i % 2 ? 48 : 58}" r="${1.5 + (i % 3)}" style="animation-delay:-${(i * 0.37) % 2}s"/>`).join("");
-  const spray = win ? Array.from({ length: 14 }, (_, i) => `<circle class="spray" cx="362" cy="40" r="${2 + (i % 3) * 1.5}" style="--x:${18 + (i % 5) * 9}px;--y:${((i * 29) % 70) - 35}px;animation-delay:${(i * 0.11).toFixed(2)}s"/>`).join("") : "";
-  return `<div class="bottle ${win ? "win" : ""}" style="--from:${pct(fresh ? gFrom : s.score)};--to:${pct(s.score)};--late:-${fresh ? age.toFixed(2) : 9}s">
-    <svg viewBox="3 0 378 80" aria-hidden="true"><defs><clipPath id="glass"><path d="${shape}"/></clipPath>
-      <linearGradient id="champ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#b97d10"/></linearGradient></defs>
-      <path d="${shape}" fill="#06281c"/>
-      <g clip-path="url(#glass)"><g class="liquid"><rect x="8" y="0" width="346" height="80" fill="url(#champ)"/>${bubbles}</g></g>
-      <path d="${shape}" fill="none" stroke="#ffe28a" stroke-width="3"/>
-      <path d="M24 17H208" stroke="#fff" stroke-opacity=".45" stroke-width="5" stroke-linecap="round"/>
-      <rect x="330" y="26" width="22" height="28" fill="#f2c14e"/>
-      <g class="cork"><path d="M352 30H368Q378 30 378 40T368 50H352Z" fill="#c8945a" stroke="#6b4423" stroke-width="2"/></g>${spray}
+  const x = pct(s.score) * 10; // dix flûtes : chacune vaut un dixième de l'objectif
+  return `<div class="bottle flutes ${win ? "win" : ""}" style="--late:-${fresh ? age.toFixed(2) : 9}s">
+    <svg viewBox="0 0 600 108" aria-hidden="true"><defs><clipPath id="glass"><path d="M9 5C8 42 13 66 24 72C35 66 40 42 39 5Z"/></clipPath>
+      <linearGradient id="champ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".25" stop-color="#F9D56E"/><stop offset="1" stop-color="#D38F1C"/></linearGradient></defs>
+      ${Array.from({ length: 10 }, (_, i) => { const f = Math.max(0, Math.min(1, x - i)); return `<g transform="translate(${i * 61.3} 0)" class="fl ${f >= 1 ? "pleine" : f > 0 ? "encours" : ""}"><path d="M9 5C8 42 13 66 24 72C35 66 40 42 39 5Z" fill="#ffffff1c"/><g clip-path="url(#glass)"><rect class="vin" x="4" y="11" width="40" height="62" fill="url(#champ)" style="transform:scaleY(${f.toFixed(3)});transition-delay:${(i * 0.06).toFixed(2)}s"/>${f > 0.25 ? `<g class="bulles"><circle cx="19" cy="64" r="1.3"/><circle cx="26" cy="60" r="1"/><circle cx="23" cy="68" r="1.6"/></g>` : ""}</g><path d="M9 5C8 42 13 66 24 72C35 66 40 42 39 5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".9"/><ellipse cx="24" cy="5" rx="15" ry="2.2" fill="none" stroke="#fff" stroke-width="1.2" opacity=".7"/><path d="M15 13C15 34 17 50 21 60" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".45"/><path d="M24 72V99" stroke="#fff" stroke-width="2.2" opacity=".85"/><ellipse cx="24" cy="101" rx="13" ry="3" fill="#ffffff40" stroke="#fff" stroke-width="1.4"/></g>`; }).join("")}
     </svg>${d ? `<b class="delta ${d < 0 ? "neg" : ""}">${d > 0 ? "+" + d : "−" + -d}</b>` : ""}
     <span class="cheer">${win ? "🥂 SANTÉ !" : left <= 5 ? `Plus que ${left} !` : ""}</span></div>`;
 }
@@ -397,9 +394,13 @@ async function sendAlbum(code, auth, file) {
   finally { URL.revokeObjectURL(url); }
 }
 /* sélecteur gardé hors de l'écran : un rafraîchissement ne l'annule pas pendant le choix */
-function picker(multiple, done) {
+function picker(multiple, done, reste) { // reste() : combien de photos sont encore permises
   const i = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", multiple, id: "albfile", hidden: true });
-  i.onchange = async () => { for (const f of [...i.files]) if (!(await done(f))) break; i.value = ""; };
+  i.onchange = async () => {
+    const all = [...i.files], l = all.slice(0, reste ? Math.max(0, reste()) : all.length), msg = (t) => { let e = document.getElementById("envoi"); if (!t) return e?.remove(); if (!e) { e = Object.assign(document.createElement("div"), { id: "envoi" }); document.body.append(e); } e.textContent = t; };
+    let ok = 0; for (const f of l) { msg(`Envoi de la photo ${ok + 1} sur ${l.length}…`); if (!(await done(f))) break; ok++; }
+    i.value = ""; if (ok) { msg(`✅ ${ok} photo${ok > 1 ? "s" : ""} envoyée${ok > 1 ? "s" : ""}${all.length > l.length ? ` (${l.length} au maximum)` : ""}`); setTimeout(() => msg(""), 3500); } else msg("");
+  };
   document.body.append(i);
   return i;
 }
@@ -556,7 +557,7 @@ function guest(code) {
   if (embed) document.body.classList.add("embed");
   const who = { first: store.get("btr-first") || "", last: store.get("btr-last") || "" };
   let kind = "anec", draft = "", flash = "", asked = false, joined = !!store.get("btr-in-" + code);
-  const pick = picker(false, (f) => sendAlbum(code, "t=" + encodeURIComponent(token), f));
+  const pick = picker(true, (f) => sendAlbum(code, "t=" + encodeURIComponent(token), f), () => (S?.picMax || 3) - (S?.pics || 0));
   const selfie = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
   const gallery = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", hidden: true });
   selfie.setAttribute("capture", "user");
@@ -585,7 +586,8 @@ function guest(code) {
     else if (s.stage === "bonus" && s.myTurn && s.jokerOthers) body = jokerCard(s);
     else if (s.stage === "vote" && s.myTurn) body = `<div class="card"><h2>🎯 À toi de faire le gage !</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><p class="sub">Les autres votent.</p></div>`;
     else if (s.stage === "vote") body = `<div class="card"><h2>${esc(turnName(s))} fait le gage</h2>${s.gt ? `<div class="mimetimer sm" id="gt"></div>` : ""}<p class="sub">${esc(s.text)}</p><div class="row votes${s.voted == null ? "" : " fait"}"><button class="${s.voted === true ? "on" : ""}" data-v="1">👍 OK</button><button class="hot ${s.voted === false ? "on" : ""}" data-v="0">👎 Pas OK</button></div><p class="sub votefait">${s.voted == null ? "Touche ton vote" : `Ton vote : <b>${s.voted ? "OK" : "Pas OK"}</b>. Tu peux encore changer.`}</p></div>`;
-    else if (s.stage === "photo") body = `<div class="card"><h2>📸 Photo mystère !</h2><p class="sub">Regarde l'écran 👀</p></div>`;
+    else if (s.stage === "tirage") body = s.tir?.me ? `<div class="card"><h2>⚡ C'est toi !</h2><p class="sub">La boîte t'a choisi pour défier ${esc(s.name)}. Choisis le jeu : +2 au gagnant, −2 au perdant.</p><button class="big" id="tgo">Choisir le jeu</button></div>` : `<div class="card"><h2>⚡ Défi !</h2><p class="sub">${s.tir?.vu && s.tir.win ? `${esc(s.tir.win.name)} va défier ${esc(s.name)}.` : `Qui va défier ${esc(s.name)} ? La boîte choisit…`}</p></div>`;
+    else if (s.stage === "photo") body = `<div class="card"><h2>📸 Photos mystère !</h2>${s.phs?.length ? `<div class="trio mini">${s.phs.map((p, i) => `<figure style="--i:${i}"><img src="/api/album?r=${code}&id=${p.id}&t=${encodeURIComponent(store.get("btr-token") || "")}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div>` : `<p class="sub">Regarde l'écran 👀</p>`}</div>`;
     else if (s.stage === "end") body = `<div class="ct">${av(s.me, s.mePid, s.myFace, "xl")}<h2>${s.rk === 1 || (s.team && s.team.score > 0 && s.team.score === s.score) ? "Victoire !" : "Partie terminée"}</h2><p class="sub">${s.team ? `L'équipe ${esc(s.team.name)} finit avec ${s.team.score} point${s.team.score > 1 ? "s" : ""}.` : s.rk ? `Tu finis ${s.rk === 1 ? "1er" : s.rk + "e"} sur ${s.np}` : "Regarde l'écran !"}</p></div>`;
     else if (s.anec && s.gage) body = `<div class="card done"><div class="bigico">🎉</div><h2>Tu as tout balancé !</h2><p class="sub">Ton souvenir et ton gage sont dans la roue.<br>Garde ton téléphone sur toi : c'est votre vote qui décide si un gage est réussi !</p></div>`;
     else {
@@ -601,7 +603,7 @@ function guest(code) {
         <button id="add">Glisser dans la roue</button><div class="toast">${flash}</div></div>`;
     }
     if (s.noscreen && s.stage === "lobby") body = body + `<p class="sub" style="margin:6px 12px">💡 Sans télé, ton téléphone fait la télé : la roue en haut, ton jeu en bas.</p>`;
-    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += GROUP(s) ? (s.stage === "lobby" || s.stage === "idle") && !(s.myTurn && s.stage === "idle") && !s.rulesOpen ? `<button class="alt picbtn" id="sendpic" ${s.pics >= s.picMax ? "disabled" : ""}>📷 ${s.pics ? `Photos envoyées : ${s.pics} sur ${s.picMax}` : "Envoyer une photo de la soirée"}</button>` : "" : `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Une photo insolite ou drôle de ${esc(s.name)} ! Elle sera dévoilée par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? "➕ Ajouter une photo" : "Envoyer ma photo"}</button></div>`;
+    if (s.stage !== "end" && s.stage !== "grimace" && !s.duel && !s.mime && !s.quiz) body += GROUP(s) ? (s.stage === "lobby" || s.stage === "idle") && !(s.myTurn && s.stage === "idle") && !s.rulesOpen ? `<button class="alt picbtn" id="sendpic" ${s.pics >= s.picMax ? "disabled" : ""}>📷 ${s.pics ? `Photos envoyées : ${s.pics} sur ${s.picMax}` : "Envoyer une photo de la soirée"}</button>` : "" : `<div class="card piccard"><h2>📸 ${s.pics >= 3 ? "3 photos envoyées ✅" : s.pics ? `${s.pics} photo${s.pics > 1 ? "s" : ""} envoyée${s.pics > 1 ? "s" : ""} ✅ (3 max)` : GROUP(s) ? "Une photo de la soirée ?" : `Une photo avec ${esc(s.name)} ?`}</h2><p class="sub">${GROUP(s) ? "Elle pourra passer en grand pendant la soirée." : `Des photos insolites ou drôles de ${esc(s.name)} : 3 au maximum. Elles seront dévoilées par surprise pendant la soirée.`}</p><button class="alt" id="sendpic" ${s.pics >= 3 ? "disabled" : ""}>${s.pics ? `➕ Ajouter (encore ${3 - s.pics})` : "Choisir mes 3 photos d'un coup"}</button></div>`;
     let top = "";
     const live = s.noscreen && s.stage !== "lobby" && s.stage !== "end" ? `<div class="card live"><h2>📺 En direct</h2>${s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""}</p>` : ""}${s.live ? `<p class="quote">${s.live.kind === "gage" ? "🎯" : s.live.kind === "anec" ? "💬" : "🃏"} ${esc(s.live.text || "Joker !")}</p>${s.live.result ? `<p class="sub">${s.live.result.ok === false ? "❌ Raté" : "✅ Réussi"}${s.live.author ? " · c'était " + esc(s.live.author) : ""}</p>` : s.stage === "guess" ? `<p class="sub">Qui a écrit ça ? 🤔</p>` : ""}` : s.stage === "spinning" ? `<p class="sub">🎡 La roue tourne…</p>` : ""}${s.board ? boardHtml(s) : ""}</div>` : "";
     const faceCard = !GROUP(s) ? (s.stage === "lobby" || (s.stage === "idle" && !s.myFace) ? `<div class="card selfc"><h2>${s.myFace ? "Ton selfie est prêt ✅" : "🤳 Ton selfie pour le grand écran"}</h2>${s.myFace ? "" : `<p class="sub">Il s'affiche en grand si ${esc(s.name)} te démasque.</p>`}<div class="row"><button class="alt" id="selfie">${s.myFace ? "Le refaire" : "📷 Selfie"}</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "") : GROUP(s) && s.myFace && s.stage === "lobby" ? `<div class="row facerow"><button class="alt" id="selfie">Refaire mon selfie</button><button class="alt" id="gal">Galerie</button></div>` : GROUP(s) && !s.myFace && s.stage !== "end" && !s.duel && !s.mime && !s.quiz ? `<div class="card facecard"><h2>🤳 ${s.myFace ? "Ta photo est dans la roue ✅" : "Ta photo pour la roue"}</h2><p class="sub">Elle apparaît au centre de la roue quand c'est ton tour.</p><div class="row"><button class="alt" id="selfie">📷 Selfie</button><button class="alt" id="gal">🖼️ Galerie</button></div></div>` : "";
@@ -643,6 +645,7 @@ function guest(code) {
     on("#sendpic", () => pick.click());
     on("#nommic", () => micNom(prenom(S.me), `/api/nom?r=${code}&t=${encodeURIComponent(token)}`));
     on("#leave", () => { send({ t: "leave" }); store.set("btr-in-" + code, ""); store.set("btr-first", ""); store.set("btr-last", ""); setTimeout(() => location.reload(), 400); });
+    on("#tgo", () => send({ t: "tgo" }));
     on("#selfie", () => selfie.click());
     on("#gal", () => gallery.click());
     on("#seetv", () => {
@@ -1283,7 +1286,7 @@ function bindDuel() {
     else {
       src.style.visibility = "hidden";
       const b = old || Object.assign(document.createElement("button"), { id: "tapfs", className: "reflex go tapb" });
-      const lab = src.textContent, d = S?.mini, moiA = d && S.name === d.a, k = d?.kind === "arm" ? "arm" : "tap", key = k + d?.a + d?.b;
+      const lab = src.textContent, d = S?.mini, moiA = d && (S.mePid ? S.mePid === d.aPid : S.name === d.a), k = d?.kind === "arm" ? "arm" : "tap", key = k + d?.a + d?.b;
       if (b.dataset.k !== key) { // qui prend l'avantage, visible pendant qu'on tape (indispensable sans télé)
         b.dataset.k = key;
         b.innerHTML = `<span class="thud"><span class="tnm"><i>${esc(d?.a || "")}</i><i>${esc(d?.b || "")}</i></span>${k === "arm" ? `<span class="ttab"><u>🏁</u><u>🏁</u><em>🤜🤛</em></span>` : ""}<span class="tbar"><s></s></span><strong></strong></span><span class="tlab"></span><b class="tnum"></b>`;
@@ -1378,7 +1381,7 @@ function remote(code, role, key) {
     try { speechSynthesis.getVoices(); speechSynthesis.addEventListener?.("voiceschanged", () => { if (S) window.__render?.(); }); } catch {}
   }
   let askN = null, picId = null, albBack = false, photos = false, linkOpen = false, catView = false, catData = null, catTab = "g", catQ = "", catItems = [], catImp = false, catMsg = "", pairMsg = "";
-  let synced = false, xSel = null;
+  let synced = false, xSel = null, jkv = ""; const exc = {}; // phrases choisies par l'animateur : elles restent, même si l'écran se met à jour
   const syncReserve = () => send({ t: "reserve", ban: saved("btr-hidden"), qban: saved("btr-qhidden"), qmine: saved("btr-qmine"), mine: saved("btr-mine").slice(-60).map((text) => ({ text, q: tuneFor(text) })) });
   const pick = role === "a" ? picker(true, (f) => sendAlbum(code, "key=" + key, f)) : null;
   let filter = "", choosing = false, stoppedAt = 0, cat = "", bank = false, tab = "Scène", mine = "", mineTune = "", dj = false, search = "", found = null;
@@ -1396,7 +1399,7 @@ function remote(code, role, key) {
       if (s.stage === "lobby") return ["Commencer le jeu", "start"];
       if (s.rulesOpen && s.stage === "idle") return ["Commencer la partie", "rulesclose"];
       return s.pause ? ["▶ Reprendre", "resume"] : s.stage === "idle" ? ["Tourner la roue", "spin"] : s.stage === "spinning" ? ["STOP", "stop"]
-        : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"]
+        : s.stage === "vote" ? ["Résultat du vote", "closeVote"] : s.stage === "reveal" || s.stage === "photo" ? ["Suite ▶", "next"] : s.stage === "tirage" ? (s.tir?.step === "boite" ? ["Tirer au sort", "tirer"] : s.tir?.vu ? ["Choisir le jeu", "tgo"] : null)
         : s.stage === "quiz" ? (done(s.quiz) ? ["Suite ▶", "next"] : s.quiz.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mime" ? (done(s.mime) ? ["Suite ▶", "next"] : s.mime.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "mini" ? (done(s.mini) ? ["Suite ▶", "next"] : s.mini.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"])
         : s.stage === "grimace" ? ["Suite ▶", "next"]
         : s.stage === "duel" ? (done(s.duel) ? ["Suite ▶", "next"] : s.duel.step === "ready" ? ["▶ C'est parti", "go"] : ["⏹ Annuler", "cancel"]) : s.stage === "guess" || s.stage === "bonus" ? ["🎤 À toi de choisir", "back"] : null;
@@ -1487,6 +1490,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       <input id="song" maxlength="80" placeholder="Chercher un titre ou un artiste" value="${esc(search)}"><button id="find">🔍 Chercher</button>
       ${found ? `<div class="names">${found.map((t, i) => `<button class="alt" data-f="${i}">▶ ${esc(t.title)} · ${esc(t.artist)}</button>`).join("") || `<p class="sub">Rien trouvé</p>`}</div>` : ""}
       <div class="row"><button class="alt" data-vol="-1">🔉 Moins fort</button><button class="alt" data-vol="1">🔊 Plus fort</button></div><button class="alt" id="closedj">Retour au jeu</button></div>`;
+    const excuseBox = (k, l) => { const e = (exc[k] ||= { t: auHasard(l), own: "" }), v = e.own.trim() || e.t; return `<div class="excs">${l.map((q, i) => `<button class="alt ${q === v ? "on" : ""}" data-exc="${k}|${i}">${esc(q)}</button>`).join("")}</div><input data-own="${k}" maxlength="110" placeholder="Ou écris ta propre phrase" value="${esc(e.own)}"><p class="apercu">Sur l'écran : <b data-ap-ex="${k}">${esc(v)}</b></p>`; };
     let b = "";
     const lobbyQr = `<div class="card"><h2>${s.count} ${GROUP(s) ? "joueur" : "invité"}${s.count > 1 ? "s" : ""} inscrit${s.count > 1 ? "s" : ""}${GROUP(s) ? "" : ` · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</h2>${(s.players || []).length ? `<div class="afaces">${s.players.slice(0, 24).map((q) => `<div>${av(q.name, q.id, q.face)}<span>${esc(q.name.split(" ")[0])}</span></div>`).join("")}</div>` : ""}<div class="qr mid">${qr(`${location.origin}/?r=${code}`)}</div><div class="code">${code}</div><p class="sub">Chaque joueur scanne ce QR, ou tape le code sur le site.</p><button class="alt" id="shareg">Envoyer le lien aux joueurs</button><button class="alt" id="seeg">Voir le lien</button><div id="linkbox" ${linkOpen ? "" : "hidden"}><p class="sub" style="word-break:break-all;user-select:all">${location.origin}/?r=${code}</p><div class="row"><button class="alt" id="openg">Ouvrir la page invité</button><button class="alt" id="copyg">Copier</button></div></div></div>`;
     const xIn = () => `<p class="sub">Prends un iPad, une tablette ou un autre téléphone et scanne ce QR code. ${esc(s.name)} y lance et arrête la roue, puis touche la photo de celui qui a écrit le souvenir.</p><div class="qr mid">${qr(xLink())}</div><button class="alt" id="xshare">Envoyer le lien à cet appareil</button>`;
@@ -1497,7 +1501,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     if (s.stage === "end") b = info(s.winners?.length > 1 ? `Égalité : ${s.winners.slice(0, 4).map((q) => esc(q.name)).join(", ")}${s.winners.length > 4 ? "…" : ""}` : s.winner ? `${esc(s.winner.name)} gagne !` : s.score >= s.target ? "🏆 Victoire !" : "Partie terminée") + (boss && s.left ? `<button id="extra">▶ Continuer : ${s.left} surprise(s) d'invités à voir</button>` : "") + `<button onclick="location.href='/'">Accueil</button>`;
     else if (s.stage === "lobby") b = boss ? "" : info("Prépare-toi…", "L'animateur va lancer le jeu.");
     else if (s.stage === "idle") b = choosing ? chooser() : bank && boss ? bankView()
-      : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + `<button class="hot" id="chal">⚡ Défi buzzer</button>` + (boss ? adminDuelCard() : "") + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
+      : (s.turn ? `<p class="sub">🎯 Au tour de <b>${esc(s.turn.name)}</b>${s.turn.teamName ? " · " + s.turn.teamName : ""} (il peut aussi lancer depuis son téléphone)</p>` : "") + (boss ? `<button class="big" id="spin" >🎡 Tourner la roue</button><p class="sub">${s.left ? `${s.left} surprise(s) d'invités restante(s)` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>` : `<button class="big" id="spin" >🎡 Tourner la roue</button>`) + (boss ? `<button class="hot" id="chal">⚡ Défi buzzer</button>` : "") + (boss ? adminDuelCard() : "") + (boss ? `<button class="alt" id="bank">📚 Réserve de gages (en secours)</button><button class="alt" id="end">Terminer la partie</button>` : "");
     else if (s.stage === "spinning") b = `<button class="buzz" id="stop">STOP</button>`;
     else if (s.hold > 0) b = info("🎡 La roue s'arrête… 👀");
     else if (s.stage === "duel" && boss && s.duel.step === "ready") b = info("⚡ Duel contre " + esc(s.duel.oppName), "Les deux joueurs se préparent.") + `<button class="hot" id="go">▶ C'est parti (ouvre les buzzers)</button><button class="alt" id="cancel">Annuler le défi</button>`;
@@ -1506,16 +1510,18 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       : duelPhone(s.duel, "x", s.duel.oppName) + (s.duel.step === "done" ? `<button id="next">Suite</button>` : "");
     else if (s.stage === "quiz" && s.quiz.step === "ready") b = info(quizTitle(s.quiz, turnName(s)), `${esc(turnName(s))} lance la question quand il est prêt.`) + `<button class="hot" id="go">▶ C'est parti</button><button class="alt" id="cancel">Annuler la question</button>`;
     else if (s.stage === "quiz") b = info(quizTitle(s.quiz, turnName(s)), esc(s.quiz.q)) + (s.quiz.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler la question</button>`);
+    else if (s.stage === "mini" && !boss) b = miniPhone(s.mini, s, false); // la personne fêtée joue le défi sur son écran
     else if (s.stage === "mini") b = miniPhone(s.mini, s, true) + (s.mini.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le mini-jeu</button>`);
     else if (s.stage === "mime") b = mimePhone(s.mime, true) + (s.mime.step === "done" ? `<button id="next">Suite</button>` : `<button class="alt" id="cancel">Annuler le défi</button>`);
     else if (wait) b = info("La roue s'arrête… 👀");
     else if (s.stage === "grimace") b = info("🤪 Grimace", esc(s.grim?.name || "") + (s.grim?.step === "done" ? " a fait sa grimace (+1 point)" : " fait sa grimace sur son téléphone…")) + `<button id="next">Suite</button>`;
-    else if (s.stage === "photo") b = info("📸 Photo mystère !", "Regarde l'écran 👀") + (boss && c?.photo ? `<img class="phcard" src="${picUrl(code, key, c.photo)}" alt="">` : "") + (boss ? `<button id="next">Suite</button>` : "");
-    else if (s.stage === "bonus") b = !boss ? info("🃏 JOKER !", "L'animateur choisit la suite.") : choosing ? chooser() : bank ? bankView() : `<div class="card"><h2>🃏 JOKER : à toi de choisir</h2><button data-b="gift">🎁 Cadeau : +2 points</button><button data-b="all">🙌 Gage collectif</button><button class="hot" id="chal">⚡ Duel buzzer</button><button class="alt" id="bank">✍️ Carte blanche / banque de gages</button></div>`;
+    else if (s.stage === "tirage") b = !boss ? info("⚡ Défi !", s.tir?.vu && s.tir.win ? `${esc(s.tir.win.name)} te défie ! Il choisit le jeu, prépare-toi.` : "La boîte choisit ton adversaire…") : info("⚡ Défi surprise", s.tir?.step === "boite" ? `Quand tout le monde est prêt, tire au sort qui défie ${esc(s.name)}.` : s.tir?.vu && s.tir.win ? `${esc(s.tir.win.name)} choisit le jeu sur son téléphone. S'il n'est pas là, tire quelqu'un d'autre.` : "La boîte s'ouvre…") + (s.tir?.vu ? `<button class="alt" id="retirer">Tirer quelqu'un d'autre</button>` : "") + `<button class="alt" id="cancel">Annuler le défi</button>`;
+    else if (s.stage === "photo") b = info("📸 Photos mystère !", boss ? "Elles se dévoilent une par une. Touche une photo pour la mettre seule en grand." : "Regarde l'écran 👀") + (boss && c?.photos ? `<div class="thumbs">${c.photos.map((p) => `<figure class="${s.show === p.id ? "on" : ""}"><img src="${picUrl(code, key, p.id)}" data-pf="${p.id}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div>` : "") + (boss && c?.photo ? `<img class="phcard" src="${picUrl(code, key, c.photo)}" alt="">` : "") + (boss ? `<button id="next">Suite</button>` : "");
+    else if (s.stage === "bonus") b = !boss ? info("🃏 JOKER !", "L'animateur choisit la suite.") : choosing ? chooser() : bank ? bankView() : `${jkv === "gift" ? `<div class="card"><h2>🎁 Cadeau pour ${esc(s.name)}</h2><p class="sub">Combien de points ? Ils s'affichent en grand.</p><div class="row"><button data-jgo="gift|1">+1</button><button data-jgo="gift|2">+2</button><button data-jgo="gift|5">+5</button></div><button class="alt" data-jo2="">Retour</button></div>` : jkv === "malus" ? `<div class="card"><h2>😈 Joker piégé</h2><p class="sub">Choisis l'excuse bidon, puis les points à retirer.</p>${excuseBox("malus", MALUS(s.name))}<div class="row moins"><button data-jgo="malus|1">−1</button><button data-jgo="malus|2">−2</button><button data-jgo="malus|5">−5</button></div><button class="alt" data-jo2="">Retour</button></div>` : jkv === "all" ? `<div class="card"><h2>🙌 Gage collectif</h2><p class="sub">Choisis ce que tout le monde doit faire.</p>${excuseBox("all", G_TOUS(s.name))}<button data-jgo="all|0">Envoyer sur l'écran</button><button class="alt" data-jo2="">Retour</button></div>` : `<div class="card"><h2>🃏 JOKER : à toi de choisir</h2><p class="sub">Rien ne part à l'écran avant que tu aies validé.</p><button data-jo2="gift">🎁 Cadeau : points en plus</button><button class="hot" data-jo2="malus">😈 Piégé : points en moins</button><button data-jo2="all">🙌 Gage collectif</button>${s.xl ? `<button class="alt" id="tirbtn">⚡ Défi surprise : tirage au sort</button>` : ""}<button class="alt" id="bank">✍️ Choisir ou écrire un gage</button></div>`}`;
     else if (!boss) b = info(s.stage === "vote" ? (c?.by ? `🎯 Le gage ${de(esc(prenom(c.by.name)))}` : "🎯 À toi de faire le gage !") : s.stage === "guess" ? "Qui a écrit ça ? Dis-le à voix haute !" : "Regarde l'écran 👀", esc(c?.text));
     else if (s.stage === "vote") b = info("🎯 Gage de " + esc(s.author), esc(c.text)) + barres(c) + gtCard() + `<p class="sub">${c.votes} vote${c.votes > 1 ? "s" : ""} sur ${c.nv}</p><button id="close">Gage fini : résultat du vote</button><button class="alt" id="joker" ${s.joker ? "" : "disabled"}>🃏 ${s.joker ? "Joker (une seule fois)" : "Joker déjà utilisé"}</button>`;
     else if (s.stage === "guess") b = `<div class="card"><p class="sub">${esc(c.text)}</p><p class="sub">🤫 Écrit par</p><h2>${esc(s.author)}</h2><p class="sub">Quel nom a donné ${esc(turnName(s))} ?${s.xLive ? " Son écran peut aussi répondre tout seul." : ""}</p><div class="row"><button data-j="1">✅ Bon</button><button class="hot" data-j="0">❌ Faux</button></div></div>`;
-    else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? "🎁 +2 points" : "🙌 Gage collectif") + `<button id="next">Suite</button>`;
+    else if (c.result.bank || c.result.bonus) b = info(c.result.bank ? (c.result.ok ? "✅ Gage réussi" : "❌ Gage raté") : c.result.bonus === "gift" ? `🎁 +${c.result.n || 2} points` : c.result.bonus === "malus" ? `😈 −${c.result.n} points` : "🙌 Gage collectif", esc(c.result.text || "")) + `<button id="next">Suite</button>`;
     else b = info(c.result.ok ? "✅ Bonne réponse" : "❌ Mauvaise réponse", c.result.ok ? "" : "Le nom reste secret.") + `<button id="next">Suite</button>`;
     const picBig = () => { // photo en plein écran sur le téléphone de l'animateur
       let v = document.getElementById("picbig"); const l = S.album || [], i = l.findIndex((p) => p.id === picId), p = l[i];
@@ -1529,7 +1535,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
       const on = S.show === p.id;
       patch(v, `<div class="pbt"><b>${esc(p.name || "Toi")}</b><span>${i + 1} / ${l.length}</span><button class="alt" data-pb="x">Fermer</button></div><div class="pbi"><img src="${picUrl(code, key, p.id)}" alt=""></div><div class="pbb">${l.length > 1 ? `<button class="alt" data-pb="-1" aria-label="Photo précédente">‹</button>` : ""}<button class="${on ? "hot" : ""}" data-pb="show">${on ? "Ne plus montrer" : S.noscreen ? "Montrer à tous" : "Afficher sur la télé"}</button>${l.length > 1 ? `<button class="alt" data-pb="1" aria-label="Photo suivante">›</button>` : ""}</div>`);
     };
-    const selfs = (s.players || []).filter((p) => p.face), nPh = (s.album || []).length + selfs.length;
+    const selfs = (s.players || []).filter((p) => p.face), nPh = (s.album || []).length + selfs.length, nvPh = (s.album || []).filter((p) => !p.seen).length;
     const albView = () => `${selfs.length ? `<div class="card"><h2>🤳 Les invités (${selfs.length})</h2><p class="sub">Touche une photo : elle s'affiche en grand ${s.noscreen ? "sur tous les téléphones" : "sur la télé"}. Touche encore pour l'enlever.</p><div class="thumbs">${selfs.map((p) => `<figure class="${s.show === "f:" + p.id ? "on" : ""}"><img src="/api/face?r=${code}&p=${p.id}&v=${p.face}" data-pf="f:${p.id}" loading="lazy" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div></div>` : ""}<div class="card"><h2>📸 Photos de la soirée (${s.album.length})</h2><button id="addpics">➕ Ajouter des photos</button>
       <p class="sub">Touche une photo pour la voir en grand, puis la montrer ${s.noscreen ? "sur tous les téléphones" : "sur la télé"}. ✓ = déjà montrée.</p>
       <div class="thumbs">${s.album.map((p) => `<figure class="${s.show === p.id ? "on" : ""} ${p.seen ? "seen" : ""}"><img src="${picUrl(code, key, p.id)}" data-p="${p.id}" loading="lazy" alt=""><figcaption>${p.seen ? "✓ " : ""}${esc(p.name || "Toi")}</figcaption><button class="del" data-pdel="${p.id}">✕</button></figure>`).join("")}</div>
@@ -1577,8 +1583,8 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     const askB = boss ? `<button class="askb" id="askb">${askN && s.askP >= askN[0] ? `Demande envoyée · ${Math.max(0, s.album.length - askN[1])} photo${s.album.length - askN[1] > 1 ? "s" : ""} reçue${s.album.length - askN[1] > 1 ? "s" : ""}` : "📸 Demander une photo à tout le monde"}</button>` : "";
     const extra = askB + `<div class="row">${shots}${s.bankOnly && s.stage !== "lobby" && s.stage !== "end" ? `<button class="alt" id="rankbtn">${s.rankAll ? "Fermer le classement" : "Classement"}</button>` : ""}</div>`;
     const pauseCard = s.mode === "anniv" && s.stage === "idle" && !s.pause ? `<div class="card"><h2>Faire une pause</h2><div class="pills">${[10, 20, 30, 45].map((n) => `<button class="alt" data-min="${n}">${n} min</button>`).join("")}</div></div>` : "";
-    const quick = boss && idleG ? `<div class="agrid"><button class="k0" id="face2">Face à face</button><button class="k1" id="chal">Défi buzzer</button>${GROUP(s) ? `<button class="k2" id="mimego">Mime</button>` : ""}<button class="k4" id="bank">Gages</button>${s.bankOnly ? `<button class="k3" id="rankbtn">${s.rankAll ? "Fermer" : "Classement"}</button>` : ""}<button class="k5" id="openalb">Photos · ${nPh}</button></div>${askB}${face2 ? adminDuelCard() : ""}${GROUP(s) ? "" : `<p class="sub">${s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>`}${pauseCard}` : "";
-    const reste = s.target - s.score, plusCard = boss && s.stage !== "lobby" ? `<div class="card pluscard"><h2>${s.stage === "end" ? "Déjà fini ? Rallonge la partie !" : "Trop facile ? Rallonge la partie"}</h2><p class="sub">${s.score} points sur ${s.target}${reste > 0 ? `, encore ${reste}` : ""}. Une alerte s'affiche sur ${s.noscreen ? "tous les téléphones" : "l'écran"} avec ton excuse.</p><select id="pwhy"><option value="">Excuse au hasard</option>${EXCUSES(s).map((e) => `<option>${e}</option>`).join("")}</select><input id="pmine" maxlength="100" placeholder="Ou écris ta propre excuse"><div class="row"><button data-plus="10">+10</button><button data-plus="20">+20</button><button data-plus="50">+50</button></div>${s.stage !== "end" && reste > 10 ? `<button class="alt" data-plus="-10">−10, sans alerte</button>` : ""}</div>` : "";
+    const quick = boss && idleG ? `<div class="agrid"><button class="k0" id="face2">Face à face</button>${GROUP(s) ? `<button class="k1" id="chal">Défi buzzer</button>` : `<button class="k1" id="tirbtn">Défi surprise</button>`}${GROUP(s) ? `<button class="k2" id="mimego">Mime</button>` : ""}<button class="k4" id="bank">Gages</button>${s.bankOnly ? `<button class="k3" id="rankbtn">${s.rankAll ? "Fermer" : "Classement"}</button>` : ""}<button class="k5" id="openalb">Photos · ${nPh}</button></div>${nvPh ? `<div class="card phcarte"><h2>📸 Photos mystère</h2><p class="sub">${nvPh} en réserve. Combien d'affilée ? La case PHOTO de la roue garde ton dernier choix (${s.phN || 3}).</p><div class="row">${[1, 3, 5].map((n) => `<button class="k5b" data-phn="${n}" ${n > 1 && nvPh < 2 ? "disabled" : ""}>${n}</button>`).join("")}</div></div>` : ""}${askB}${face2 ? adminDuelCard() : ""}${GROUP(s) ? "" : `<p class="sub">${s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Toutes les idées des invités sont passées : la réserve prend le relais"}</p>`}${pauseCard}` : "";
+    const reste = s.target - s.score, plusCard = boss && s.stage !== "lobby" ? `<div class="card pluscard"><h2>${s.stage === "end" ? "Déjà fini ? Rallonge la partie !" : "Trop facile ? Rallonge la partie"}</h2><p class="sub">${s.score} points sur ${s.target}${reste > 0 ? `, encore ${reste}` : ""}. Choisis l'excuse, puis les points.</p>${excuseBox("plus", EXCUSES(s))}<div class="row"><button data-plus="10">+10</button><button data-plus="20">+20</button><button data-plus="50">+50</button></div>${s.stage !== "end" && reste > 10 ? `<button class="alt" data-plus="-10">−10, sans alerte</button>` : ""}</div>` : "";
     const T = (id, h) => `<section class="atab" data-at="${id}" ${atab === id ? "" : "hidden"}>${h}</section>`, lob = s.stage === "lobby";
     if (!boss) { // téléphone de la personne fêtée
       if (s.stage !== "guess") xSel = null;
@@ -1590,7 +1596,7 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
         return;
       }
       const pic = s.photo ? `<span class="av xl"><img src="/api/photo?r=${code}&v=${s.photo}" alt=""></span>` : av(s.name, 0, 0, "xl");
-      patch(app, sobre(`<div class="phone play fetee"><div class="who">${pic.replace(" xl", "")}<b>${esc(s.name)}</b><em>${s.score} / ${s.target}</em></div>${scoreCard(s)}${["idle", "lobby", "end"].includes(s.stage) && !s.pause ? `<div class="ct">${pic}<h2>${s.stage === "idle" ? accroche(s) + (/ (sur|pour)$/.test(accroche(s)) ? " toi" : "") : s.stage === "end" ? (s.score >= s.target ? "Victoire !" : "Partie terminée") : "Prépare-toi…"}</h2>${s.stage === "lobby" ? `<p class="sub">L'animateur va lancer le jeu.</p>` : ""}</div>${s.stage === "lobby" ? "" : b.replace("🎡 ", "").replace("⚡ ", "")}` : b}</div>`));
+      patch(app, sobre(`<div class="phone play fetee"><div class="who">${pic.replace(" xl", "")}<b>${esc(s.name)}</b><em>${s.score} / ${s.target}</em></div>${s.stage === "mini" ? "" : scoreCard(s)}${["idle", "lobby", "end"].includes(s.stage) && !s.pause ? `<div class="ct">${pic}<h2>${s.stage === "idle" ? accroche(s) : s.stage === "end" ? (s.score >= s.target ? "Victoire !" : "Partie terminée") : "Prépare-toi…"}</h2>${s.stage === "lobby" ? `<p class="sub">L'animateur va lancer le jeu.</p>` : ""}</div>${s.stage === "lobby" ? "" : b.replace("🎡 ", "").replace("⚡ ", "")}` : b}</div>`));
       enter(app.firstElementChild, `${s.stage}|${s.hold > 0}`);
     }
     else {
@@ -1656,7 +1662,12 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("[data-min]", (el) => confirm(`Pause de ${el.dataset.min} minutes ?`) && send({ t: "pause", min: +el.dataset.min }));
     on("#more", () => send({ t: "more" }));
     on("#resume", () => send({ t: "resume" }));
-    on("[data-plus]", (e) => { const n = +e.dataset.plus, L = EXCUSES(S), t = document.createElement("textarea"); t.innerHTML = L[Math.floor(Math.random() * L.length)]; send({ t: "plus", n, why: document.querySelector("#pmine")?.value.trim() || document.querySelector("#pwhy")?.value || t.value }); const p = document.querySelector("#pmine"); if (p) p.value = ""; });
+    const excL = (k) => (k === "plus" ? EXCUSES(S) : k === "malus" ? MALUS(S.name) : G_TOUS(S.name)), excV = (k) => exc[k]?.own.trim() || exc[k]?.t || excL(k)[0], excFini = (k) => { exc[k] = { t: auHasard(excL(k), exc[k]?.t), own: "" }; };
+    on("[data-exc]", (e) => { const [k, i] = e.dataset.exc.split("|"); exc[k] = { t: excL(k)[+i], own: "" }; const o = document.querySelector(`[data-own="${k}"]`); if (o) o.value = ""; render(); });
+    app.querySelectorAll("[data-own]").forEach((e) => (e.oninput = () => { const k = e.dataset.own; (exc[k] ||= { t: excL(k)[0], own: "" }).own = e.value; const b = document.querySelector(`[data-ap-ex="${k}"]`); if (b) b.textContent = excV(k); }));
+    on("[data-plus]", (e) => { const n = +e.dataset.plus; send({ t: "plus", n, why: excV("plus") }); if (n > 0) excFini("plus"); });
+    on("[data-jo2]", (e) => { jkv = e.dataset.jo2; render(); });
+    on("[data-jgo]", (e) => { const [pick, n] = e.dataset.jgo.split("|"); send({ t: "bonus", pick, n: +n || 0, text: pick === "gift" ? "" : excV(pick) }); if (pick !== "gift") excFini(pick); jkv = ""; });
     on("#xreset", () => send({ t: "xreset" })); on("#xshare", async () => { const url = xLink(); try { if (navigator.share) await navigator.share({ title: "Balance ta Roue", url }); else { await navigator.clipboard.writeText(url); const e = document.querySelector("#xshare"); if (e) e.textContent = "Lien copié"; } } catch {} });
     on("#bots", () => send({ t: "bots", n: 3 })); on("#bots30", () => send({ t: "bots", n: 30 }));
     on("#unbots", () => send({ t: "unbots" }));
@@ -1758,6 +1769,9 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("[data-ct]", (b) => { catTab = b.dataset.ct; render(); });
     { const cq = document.getElementById("catq"); if (cq) { cq.oninput = () => { catQ = cq.value; const pos = cq.selectionStart; render(); const n = document.getElementById("catq"); n.focus(); n.setSelectionRange(pos, pos); }; } }
     on("#askb", () => { askN = [(S.askP || 0) + 1, S.album.length]; send({ t: "askpic" }); setTimeout(() => { askN = null; render(); }, 60000); });
+    on("#tirbtn", (e) => { if (S.xl) return send({ t: "tirage" }); if (e.dataset.w) { atab = "joueurs"; return render(); } e.dataset.w = "1"; e.innerHTML = `Connecte d'abord l'écran ${de(esc(S.name))}`; });
+    on("#retirer", () => send({ t: "tirer" }));
+    on("[data-phn]", (e) => send({ t: "photos3", n: +e.dataset.phn }));
     on("[data-pf]", (e) => send({ t: "show", id: S.show === e.dataset.pf ? null : e.dataset.pf }));
     on("#openalb", () => { photos = true; dj = false; render(); scrollTo(0, 0); });
     on("#closealb", () => { photos = false; if (albBack) { albBack = false; window.__openPlay(); } render(); });
@@ -1892,7 +1906,8 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     if (m.t === "react") return void floatE(m.e);
     if (m.t !== "state") return;
     if (role === "a") visio(m, () => "*", () => true, () => `/api/ice?r=${code}&key=${key}`, () => render());
-    if (S?.stage === "spinning" && ["vote", "guess", "bonus"].includes(m.stage)) { stoppedAt = Date.now(); setTimeout(render, 6600); }
+    if (m.stage !== "bonus") jkv = "";
+    if (S?.stage === "spinning" && ["vote", "guess", "bonus", "tirage"].includes(m.stage)) { stoppedAt = Date.now(); setTimeout(render, 6600); }
     if (S && S.stage !== m.stage) { filter = ""; choosing = false; bank = false; }
     S = m; render();
     if (role === "a" && !synced) { synced = true; syncReserve(); }
@@ -1924,12 +1939,23 @@ const music = {
     this.wa = true; this.bad = 0;
     if (!this.out) { this.out = audio.createGain(); this.out.gain.value = this.vol; this.out.connect(audio.destination); }
     const src = audio.createBufferSource(), g = audio.createGain(), now = audio.currentTime, had = !!this.deck; src.buffer = b;
-    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(1, now + (had ? 1.2 : 0.4)); src.connect(g).connect(this.out);
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(this.special ? this.niveau(b) : 1, now + (had ? 1.2 : 0.4)); src.connect(g).connect(this.out);
     this.stopDeck(1.2); src.start(now); const d = (this.deck = { src, g, at: now, len: b.duration });
     this.now = t; this.onnow?.();
     const watch = () => { if (this.deck !== d) return; const left = d.len - (audio.currentTime - d.at); if (left < 1.5) this.next(); else d.end = setTimeout(watch, Math.min(4000, Math.max(200, (left - 1.4) * 1000))); }; watch(); // horloge du son : si le téléphone met le son en pause, on ne saute pas de morceau
     const nx = this.tracks[this.i % this.tracks.length]; if (nx) this.buf(nx.url).catch(() => {});
     this.title(t);
+  },
+  // effets rapides et titres demandés : beaucoup sont enregistrés bien moins fort que la musique d'ambiance, on les remonte au même niveau
+  niveau(b) {
+    const d = b.getChannelData(0), L = Math.floor(b.sampleRate * 0.4), r = [];
+    for (let i = 0; i + L <= d.length; i += L) { let s = 0, n = 0; for (let j = i; j < i + L; j += 6) { s += d[j] * d[j]; n++; } r.push(Math.sqrt(s / n)); }
+    r.sort((x, y) => y - x); const k = r.slice(0, Math.max(1, Math.ceil(r.length * 0.6))), m = k.reduce((x, y) => x + y, 0) / k.length || 0.2;
+    return Math.max(0.9, Math.min(2.5, 0.27 / m));
+  },
+  async egalise(el, url) { // lecteur simple : on mesure l'extrait pendant qu'il démarre, puis on ajuste
+    el._n = 1.4; if (!audio) return;
+    try { const n = this.niveau(await this.buf(url)); if (el.src === url) { el._n = n; if (el === this.el && !this.fading) this.level(this.vol); } } catch {}
   },
   title(t) { const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; },
   get pos() { return this.useWA ? (this.deck ? audio.currentTime - this.deck.at : -1) : this.el.paused ? -1 : this.el.currentTime; }, // où en est le morceau (-1 : rien ne joue)
@@ -1992,14 +2018,14 @@ const music = {
     if (this.single) { const e = this.els[0]; this.cur = 0; this.els[1].pause(); e.src = t.url; e.volume = this.vol; e.play().catch(() => {}); const n = document.querySelector(".track"); if (n) n.textContent = `♪ ${t.title} · ${t.artist}`; return; }
     const old = this.el; this.cur = 1 - this.cur; const nw = this.el;
     const id = (this.fadeId = (this.fadeId || 0) + 1), f0 = old._f ?? 1; // un nouveau fondu annule le précédent (sinon deux fondus se battent sur le volume et le son saccade)
-    nw.src = t.url; nw._f = 0; nw.volume = 0; nw.play().catch(() => {});
+    nw.src = t.url; nw._f = 0; nw._n = 1; nw.volume = 0; if (this.special && !this.chaise) this.egalise(nw, nw.src); nw.play().catch(() => {});
     this.fading = true;
     const st = performance.now();
     const tick = () => {
       if (id !== this.fadeId) return;
       const k = Math.min(1, (performance.now() - st) / 2000);
-      nw._f = k; nw.volume = Math.min(1, this.vol * k);
-      old._f = f0 * (1 - k); old.volume = Math.min(1, this.vol * old._f);
+      nw._f = k; nw.volume = Math.min(1, this.vol * k * (nw._n ?? 1));
+      old._f = f0 * (1 - k); old.volume = Math.min(1, this.vol * old._f * (old._n ?? 1));
       if (k < 1) setTimeout(tick, 50); else { old.pause(); this.fading = false; }
     };
     tick();
@@ -2018,7 +2044,7 @@ const music = {
       if (s % 4 !== 3) beep(lead[s % 8], 0.12, "triangle", v / 2);
     }, 240);
   },
-  level(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, audio.currentTime, 0.12); this.els.forEach((e) => { e.volume = Math.min(1, v * (e._f ?? 1)); }); },
+  level(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(v, audio.currentTime, 0.12); this.els.forEach((e) => { e.volume = Math.min(1, v * (e._f ?? 1) * (e._n ?? 1)); }); },
 };
 
 function flash(text, emoji) {
@@ -2200,6 +2226,7 @@ function confetti() {
   })();
 }
 
+const DEFIC = [1, 9]; let defiOn = false; // cases DÉFI : seulement si la personne fêtée a son écran
 const N = 16, SEG = (Math.PI * 2) / N, JOKERS = [3, 11], PHOTOS = [7, 15];
 const JOK = (i) => !quizMode && JOKERS.includes(i); // solo / équipes : plus de case joker, les défis la remplacent
 let photoOn = false; // des photos à dévoiler : deux cases PHOTO sur la roue
@@ -2221,12 +2248,12 @@ const CELL_LABEL = { gage: "GAGE", quiz: "QUIZ", mime: "MIME", draw: "DESSIN", m
 const cellKind = (i) => (quizMode ? wheelKinds[i % wheelKinds.length] : i % 2 ? "gage" : noAnec ? "gage" : "anec");
 
 /* roue : le cadre, les ampoules et le disque sont dessinés une seule fois, puis réutilisés à chaque image */
-const CELL_COL = { gage: "#F0482E", quiz: "#1C74E0", mime: "#0F9E93", draw: "#FFC42E", mini: "#3FA535", grim: "#FF8A1F", photo: "#FF8A1F", joker: "#3FA535", anec: "#1C74E0" }, DUELC = ["#F0482E", "#1C74E0", "#0F9E93", "#FFC42E", "#3FA535", "#FF8A1F"], NAVY = "#0A1630";
-const ICO = { gage: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="C" stroke-width="2.6"/><circle cx="12" cy="12" r="4.2" fill="C"/>', quiz: '<path d="M7 8.6a5 5 0 1 1 7.6 4.3c-1.7 1-2.6 1.7-2.6 3.3" fill="none" stroke="C" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="21" r="2.1" fill="C"/>', mime: '<path d="M3 4.500c6 2.400 12 2.400 18 0 .6 8-2.600 15.500-9 17C5.600 20 2.400 12.500 3 4.500z" fill="C"/><path d="M6.600 10.200q2-1.800 3.800 0M13.600 10.200q2-1.800 3.800 0M8 15q4 3.400 8 0" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round"/>', draw: '<path d="M3 21l1.300-5.600L15.600 4.100a2 2 0 0 1 2.900 0l1.400 1.400a2 2 0 0 1 0 2.900L8.600 19.700z" fill="C"/>', mini: '<rect x="3" y="3" width="18" height="18" rx="4.500" fill="C"/><g fill="K"><circle cx="8" cy="8" r="1.800"/><circle cx="16" cy="16" r="1.800"/><circle cx="16" cy="8" r="1.800"/><circle cx="8" cy="16" r="1.800"/><circle cx="12" cy="12" r="1.800"/></g>', grim: '<circle cx="12" cy="12" r="10" fill="C"/><path d="M6.500 8l3.200 1.500-3.200 1.500M17.500 8l-3.200 1.500 3.200 1.500" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 14h10a5 5 0 0 1-10 0z" fill="K"/>', photo: '<path d="M8 5l1.500-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="12.300" r="4.200" fill="K"/>', joker: '<path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="C"/>', anec: '<path d="M3 4h18v12h-9l-5 5v-5H3z" fill="C"/>' };
+const CELL_COL = { gage: "#F0482E", quiz: "#1C74E0", mime: "#0F9E93", draw: "#FFC42E", mini: "#3FA535", defi: "#FFC42E", grim: "#FF8A1F", photo: "#FF8A1F", joker: "#3FA535", anec: "#1C74E0" }, DUELC = ["#F0482E", "#1C74E0", "#0F9E93", "#FFC42E", "#3FA535", "#FF8A1F"], NAVY = "#0A1630";
+const ICO = { defi: '<path d="M14 1.500 4 13.500h6.500L9 22.500 20 9.500h-7z" fill="C"/>', gage: '<circle cx="12" cy="12" r="9.2" fill="none" stroke="C" stroke-width="2.6"/><circle cx="12" cy="12" r="4.2" fill="C"/>', quiz: '<path d="M7 8.6a5 5 0 1 1 7.6 4.3c-1.7 1-2.6 1.7-2.6 3.3" fill="none" stroke="C" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="21" r="2.1" fill="C"/>', mime: '<path d="M3 4.500c6 2.400 12 2.400 18 0 .6 8-2.600 15.500-9 17C5.600 20 2.400 12.500 3 4.500z" fill="C"/><path d="M6.600 10.200q2-1.800 3.800 0M13.600 10.200q2-1.800 3.800 0M8 15q4 3.400 8 0" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round"/>', draw: '<path d="M3 21l1.300-5.600L15.600 4.100a2 2 0 0 1 2.900 0l1.400 1.400a2 2 0 0 1 0 2.900L8.600 19.700z" fill="C"/>', mini: '<rect x="3" y="3" width="18" height="18" rx="4.500" fill="C"/><g fill="K"><circle cx="8" cy="8" r="1.800"/><circle cx="16" cy="16" r="1.800"/><circle cx="16" cy="8" r="1.800"/><circle cx="8" cy="16" r="1.800"/><circle cx="12" cy="12" r="1.800"/></g>', grim: '<circle cx="12" cy="12" r="10" fill="C"/><path d="M6.500 8l3.200 1.500-3.200 1.500M17.500 8l-3.200 1.500 3.200 1.500" fill="none" stroke="K" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 14h10a5 5 0 0 1-10 0z" fill="K"/>', photo: '<path d="M8 5l1.500-2h5L16 5h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="C"/><circle cx="12" cy="12.300" r="4.200" fill="K"/>', joker: '<path d="M12 2l3 6.500 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z" fill="C"/>', anec: '<path d="M3 4h18v12h-9l-5 5v-5H3z" fill="C"/>' };
 const icoImg = {};
 const icoFor = (k, ink, bg) => { const key = k + ink + bg; if (!(key in icoImg)) { icoImg[key] = null; if (ICO[k]) { const im = new Image(); im.onload = () => { icoImg[key] = im; discKey = ""; }; im.src = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">${ICO[k].replace(/"C"/g, `"${ink}"`).replace(/"K"/g, `"${bg}"`)}</svg>`); } } return icoImg[key]; };
-const cellOf = (i) => (photoOn && PHOTOS.includes(i) ? (quizMode ? "grim" : "photo") : JOK(i) ? "joker" : cellKind(i));
-const CELL_TXT = { grim: "GRIMACE", photo: "PHOTO", joker: "JOKER" };
+const cellOf = (i) => (photoOn && PHOTOS.includes(i) ? (quizMode ? "grim" : "photo") : defiOn && !quizMode && DEFIC.includes(i) ? "defi" : JOK(i) ? "joker" : cellKind(i));
+const CELL_TXT = { grim: "GRIMACE", photo: "PHOTO", joker: "JOKER", defi: "DÉFI" };
 function drawCell(x, i, win) {
   const k = cellOf(i), col = win ? "#ffffff" : CELL_COL[k] || DUELC[i % 6], ink = win || col === "#FFC42E" || col === "#FF8A1F" ? NAVY : "#ffffff";
   const g = x.createRadialGradient(0, 0, 100, 0, 0, 428); g.addColorStop(0, col); g.addColorStop(0.75, col); g.addColorStop(1, win ? "#d5e2fb" : "#04102b"); // bord assombri
@@ -2267,7 +2294,7 @@ function buildRims() { // cadre doré + ampoules, en 2 versions (elles s'allumen
 function drawWheel(now) {
   const cv = document.getElementById("wheel");
   if (!cv || !cv.offsetParent) { wheelSig = ""; return; } // roue cachée : rien à dessiner
-  const key = [document.fonts.status, noAnec, quizMode, photoOn, wheelKinds].join("|");
+  const key = [document.fonts.status, noAnec, quizMode, photoOn, defiOn, wheelKinds].join("|");
   if (key !== discKey) { discKey = key; lamp ||= dot("#ffc53d"); disc = buildDisc(); rims ||= buildRims(); }
   const odd = Math.floor(now / (motion === "rest" ? 900 : 140)) % 2, hasFace = !!(face?.complete && face.naturalWidth);
   const moving = motion !== "rest" || Math.abs(pa) > 0.004 || Math.abs(pv) > 0.05;
@@ -2522,7 +2549,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (motion === "brake") {
       const k = Math.min(1, (now - t0) / 6000);
       angle = from + (to - from) * (1 - Math.pow(1 - k, 3));
-      if (k === 1) { motion = "rest"; settled = true; landed = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], mime: ["Mime !", ["🎭", "✨"]], draw: ["Dessin !", ["✏️", "🎨"]], mini: ["Mini-jeu !", ["🎲", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]], grimace: ["Grimace !", ["🤪", "😜"]] }[S.cur?.kind || (S.stage === "mime" ? (S.mime?.draw ? "draw" : "mime") : ["mini", "quiz", "duel", "grimace"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
+      if (k === 1) { motion = "rest"; settled = true; landed = true; if (S.stage === "photo" && S.cur?.photo && !S.show && !viewer) send({ t: "show", id: S.cur.photo }); jingle(true); announce(); panel(); if (afterLand) { const f = afterLand; afterLand = null; f(); } flash(...({ gage: ["Gage !", ["🎯", "😈"]], bonus: ["Joker !", ["🃏", "✨"]], photo: ["Photo !", ["📸", "✨"]], defi: ["Défi !", ["⚡", "🔥"]], mime: ["Mime !", ["🎭", "✨"]], draw: ["Dessin !", ["✏️", "🎨"]], mini: ["Mini-jeu !", ["🎲", "✨"]], quiz: ["Quiz !", ["🧠", "✨"]], duel: ["Duel !", ["⚡", "🧠"]], grimace: ["Grimace !", ["🤪", "😜"]] }[S.cur?.kind || (S.stage === "mime" ? (S.mime?.draw ? "draw" : "mime") : ["mini", "quiz", "duel", "grimace"].includes(S.stage) ? S.stage : "")] || ["Souvenir !", ["💬", "🤫"]])); }
     }
   };
   setInterval(() => { const now = performance.now(); if (motion === "brake" && now - prev > 700 && now - t0 > 6050) step(now); }, 500); // écran caché ou téléphone lent : l'annonce et la voix partent quand même
@@ -2565,6 +2592,24 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (!viewer) for (let i = 0; i < 6; i++) setTimeout(() => { try { beep(i % 2 ? 620 : 880, 0.32, "square", 0.3); } catch {} }, i * 330);
   };
   let seeK = null, suspK = "", suspT = 0;
+  let tirK = "";
+  const tirTv = (s) => { // les visages tournent autour de la boîte, y plongent, et un seul en ressort
+    const t = s.tir, l = t.faces || [], n = Math.max(1, l.length), w = t.win, out = t.step === "sorti" && w, k = t.step + (w?.pid || "") + t.n;
+    if (out && k !== tirK && !viewer) { drumroll(2.6); setTimeout(() => { if (S?.stage !== "tirage") return; fanfare(); confetti(); say(`Duel ! ${w.name} contre ${S.name}. Dites quand vous êtes prêts !`); }, 3100); }
+    tirK = k;
+    return `<div class="tir ${out ? "out" : ""}" style="--n:${n}"><span class="tag">⚡ Qui va défier ${esc(s.name)} ?</span><div class="tirz"><div class="ronde">${l.map((x, i) => `<div class="tf" style="--i:${i}"><div>${av(x.n, x.p, x.f)}</div></div>`).join("")}</div>
+      <svg class="boite" viewBox="0 0 200 200"><path d="M30 92h140v88a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10z" fill="#DB2F22"/><path d="M30 92h140v16H30z" fill="#A81E14"/><path d="M88 92h24v98H88z" fill="#F5BE3C"/><g class="couv"><rect x="20" y="62" width="160" height="34" rx="7" fill="#F0483A"/><path d="M88 62h24v34H88z" fill="#FFD877"/><path d="M100 60C70 18 36 30 48 48c8 12 34 12 52 12 18 0 44 0 52-12 12-18-22-30-52 12z" fill="#F5BE3C" stroke="#B97F12" stroke-width="3"/></g><text x="100" y="162" text-anchor="middle" font-size="62" font-family="Titre" fill="#0A1630">?</text></svg>
+      ${out ? `<div class="gagne">${av(w.name, w.pid, w.face, "vx")}<div class="bn"><p>C'est toi !</p><h1 class="${lenCls(w.name, 9, 15)}">${esc(w.name)}</h1></div></div>` : ""}</div></div>`;
+  };
+  let trioK = "", trioT = 0;
+  const trioTv = (c) => { // 3 photos, dévoilées l'une après l'autre
+    const k = c.photos.map((p) => p.id).join(), n = c.photos.length, D = 4500; // chaque photo passe en grand, puis toutes ensemble
+    if (k !== trioK) { trioK = k; trioT = Date.now() + 900; if (n > 1) setTimeout(() => { if (trioK === k && S?.stage === "photo") panel(); }, 930 + n * D); for (let i = 0; i < n; i++) setTimeout(() => { if (trioK === k && S?.stage === "photo") { panel(); if (!viewer) { whoosh(); if (i === n - 1) setTimeout(() => { fanfare(); confetti(); }, 500); } } }, 920 + i * D); }
+    const vu = Math.floor((Date.now() - trioT) / D), fin = vu >= n || n === 1 && vu >= 0;
+    if (vu < 0) return `<span class="tag">📸 Photo mystère</span><div class="trio n1"><figure class="cachee"><b>?</b></figure></div>`;
+    return `<span class="tag">📸 ${n > 1 && fin ? "Photos mystère" : `Photo mystère${n > 1 ? ` ${vu + 1} sur ${n}` : ""}`}</span><div class="trio n${fin ? n : 1}" data-k="${fin ? "fin" : vu}">${c.photos.filter((_, i) => fin || i === vu).map((p) => `<figure class="vue"><img src="${viewer ? (akey ? picUrl(code, akey, p.id) : `/api/album?r=${code}&id=${p.id}&t=${encodeURIComponent(store.get("btr-token") || "")}`) : picUrl(code, key, p.id)}" alt=""><figcaption>${esc(p.name)}</figcaption></figure>`).join("")}</div>`;
+  };
+  const ptsX = (s, n) => `<div class="ptsx ${n > 0 ? "plus" : "moins"}">${n > 0 ? "+" : "−"}${Math.abs(n)} point${Math.abs(n) > 1 ? "s" : ""} pour ${esc(s.name)}</div>`;
   const lenTxt = (t) => { const n = String(t || "").length; return n < 60 ? "t1" : n < 120 ? "t2" : n < 180 ? "t3" : "t4"; }; // plus le texte est court, plus il est gros
   const verdict = (ok) => `<svg class="vd ${ok ? "ok" : "ko"}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><path d="${ok ? "M27 52l16 17 31-36" : "M32 32l36 36M68 32L32 68"}"/></svg>`;
   const suspens = (c) => { const k = (c.id || c.text || "") + "|" + S.spins; if (k !== suspK) { suspK = k; suspT = Date.now() + 1600; setTimeout(() => S?.stage === "reveal" && panel(), 1650); } return suspT; };
@@ -2582,7 +2627,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       face = src ? Object.assign(new Image(), { src }) : null;
     }
     if (host === document.getElementById("app") || !document.body.classList.contains("combo")) decor(s);
-    patch(header, `<h1 class="sign">${esc(titleOf(s))}</h1><div class="scorebox">${GROUP(s) ? `<span class="goal">Premier à ${s.target} points</span>${s.stage === "lobby" ? "" : boardHtml(s, !viewer)}` : `<span class="goal">${s.score} / ${s.target} points${s.joker ? " · 1 joker" : ""}</span>${bottle(s)}`}</div>`);
+    patch(header, `<h1 class="sign">${GROUP(s) || s.stage === "lobby" ? esc(titleOf(s)) : "Objectif champagne"}</h1><div class="scorebox">${GROUP(s) ? `<span class="goal">Premier à ${s.target} points</span>${s.stage === "lobby" ? "" : boardHtml(s, !viewer)}` : `<span class="goal">${s.score} / ${s.target} points${s.joker ? " · 1 joker" : ""}</span>${bottle(s)}`}</div>`);
     if (!viewer) { fitBoard(); requestAnimationFrame(fitBoard); }
     let h = "";
     document.body.classList.toggle("lobbyon", s.stage === "lobby");
@@ -2606,21 +2651,22 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       <p>${s.bankOnly ? `<b>${s.count} joueur${s.count > 1 ? "s" : ""}</b> sur le plateau` : `<b>${s.count} invité${s.count > 1 ? "s" : ""}</b> · ${s.total} surprise${s.total > 1 ? "s" : ""}`}</p></div></div>${s.teams ? `<div class="chips">${s.board.map((t) => `<span style="border-color:${t.color}">${t.ico} ${t.name} · ${t.n}</span>`).join("")}</div>` : ""}${lobbyChips(s)}${GROUP(s) ? "" : `<p class="votetv">📱 Gardez votre téléphone : vos votes décident !</p>`}${s.aKey ? `<div class="amini"><p>🎤 Pas encore d'animateur ? Scanne ici avec le téléphone qui pilote :</p><div class="qr small">${qr(`${link}&a=${s.aKey}`)}</div><button class="alt" id="meboss">📱 C'est moi l'animateur</button></div>` : ""}<small class="tvver">v${APP_VERSION}</small>`;
     else if (s.stage === "spinning") h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>Appuie sur STOP !</h1></div>`;
     else if (!settled) h = `<div class="bn"><p>${esc(turnName(s))}</p><h1>La roue ralentit…</h1></div>`;
-    else if (s.stage === "idle") h = `<div class="bn"><p>${GROUP(s) && s.turn ? (s.turn.teamName ? `Au tour de l'équipe ${esc(s.turn.teamName.replace(/^\S+ /, ""))}` : "Au tour de") : accroche(s)}</p><h1 class="${lenCls(GROUP(s) && s.turn ? s.turn.name : s.name, 9, 14)}">${esc(GROUP(s) && s.turn ? s.turn.name : s.name)}</h1></div><p class="dec">${s.minis ? "La roue choisit le jeu !" : s.bankOnly ? `${progTxt(s.content).length < 26 ? progTxt(s.content) + " : la roue décide !" : "La roue décide !"}` : s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Place aux gages surprise de la maison !"}</p>${viewer || GROUP(s) ? "" : `<div class="joinrow"><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?<br><b>${code}</b></p></div>`}`;
+    else if (s.stage === "idle") h = `<div class="bn"><p>${GROUP(s) && s.turn ? (s.turn.teamName ? `Au tour de l'équipe ${esc(s.turn.teamName.replace(/^\S+ /, ""))}` : "Au tour de") : fete(s)}</p><h1 class="${lenCls(GROUP(s) && s.turn ? s.turn.name : s.name, 9, 14)}">${esc(GROUP(s) && s.turn ? s.turn.name : s.name)}</h1></div>${GROUP(s) ? "" : `<p class="accr">${accroche(s)}</p>`}<p class="dec">${s.minis ? "La roue choisit le jeu !" : s.bankOnly ? `${progTxt(s.content).length < 26 ? progTxt(s.content) + " : la roue décide !" : "La roue décide !"}` : s.left ? `${s.left} surprise${s.left > 1 ? "s" : ""} d'invités restante${s.left > 1 ? "s" : ""}` : "Place aux gages surprise de la maison !"}</p>${viewer || GROUP(s) ? "" : `<div class="joinrow"><div class="qr small">${qr(link)}</div><p>Encore des choses à balancer ?<br><b>${code}</b></p></div>`}`;
     else if (s.stage === "grimace" && s.grim) h = s.grim.step === "done"
       ? `<span class="tag">🤪 Quelle grimace !</span>${s.grim.hasPic ? `<img class="grimimg" src="/api/grim?r=${code}&p=${s.grim.pid}&v=${s.grim.v}" alt="">` : `<div class="bigico">😜</div>`}<h2>${esc(s.grim.name)} · +1 point</h2>`
       : `<span class="tag">🤪 Grimace !</span><h2>${esc(s.grim.name)}, fais la plus belle grimace de ta vie !</h2><p>Photo sur ton téléphone : 1 point dans tous les cas, et elle s'affiche en grand ici.</p>`;
-    else if (s.stage === "photo") h = `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
+    else if (s.stage === "tirage" && s.tir) h = tirTv(s);
+    else if (s.stage === "photo") h = c.photos ? trioTv(c) : `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>${s.bankOnly ? esc(turnName(s)) + " choisit…" : "L'animateur choisit…"}</h2>`;
-    else if (s.stage === "reveal" && !GROUP(s) && !c.result.bonus && Date.now() < suspens(c)) h = `<div class="susp">Alors…</div>`; // le verdict ne s'affiche qu'après le roulement de tambour
+    else if (s.stage === "reveal" && !GROUP(s) && c.result.bonus !== "all" && Date.now() < suspens(c)) h = `<div class="susp">Alors…</div>`; // le verdict ne s'affiche qu'après le roulement de tambour
     else if (s.stage === "vote" && c.by) h = `<div class="gby"><div class="gbf">${av(c.by.name, c.by.pid, c.by.face, "vx")}<b>${esc(c.by.name)}</b></div><div class="gbt"><span class="tag">🎯 Le gage ${de(esc(prenom(c.by.name)))}</span><div class="card"><div class="quote ${lenTxt(c.text)}">${esc(c.text)}</div></div>${s.gt ? `<div class="mimetimer" id="gt"></div>` : ""}${barres(c)}<p>À vos téléphones, la majorité décide ! ${c.votes} vote${c.votes > 1 ? "s" : ""} sur ${c.nv}</p></div></div>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span>${s.gt ? `<div class="mimetimer" id="gt"></div>` : ""}<div class="card"><div class="quote ${lenTxt(c.text)}">${esc(c.text)}</div></div>${barres(c)}<p>Votez sur vos téléphones : ${c.votes} vote${c.votes > 1 ? "s" : ""} sur ${c.nv}</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote ${lenTxt(c.text)}">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
-    else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="author">🎁 +2 points</div>` : `<div class="author">🙌 Gage collectif</div><div class="quote">Tous les invités : une chanson pour ${esc(turnName(s))} !</div>`;
-    else if (s.stage === "reveal" && c.result.bank) h = GROUP(s) ? `<div class="author">${c.result.ok ? "✅ Gage réussi !" : "❌ Gage raté"}</div>` : `<div class="verd">${verdict(c.result.ok)}<div class="bn"><h1>${c.result.ok ? "Gage réussi !" : "Gage raté !"}</h1></div></div>${c.gage ? barres({ ov: c.gage.yes, votes: c.gage.yes + c.gage.no }) : ""}`;
+    else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="verd">${verdict(true)}<div class="bn"><p>Joker !</p><h1>Cadeau !</h1>${ptsX(s, c.result.n || 2)}</div></div>` : c.result.bonus === "malus" ? `<div class="verd">${verdict(false)}<div class="bn malus"><p>Joker piégé !</p><h1 class="xs">${esc(c.result.text)}</h1>${ptsX(s, -c.result.n)}</div></div>` : `<span class="tag">🙌 Gage collectif : tout le monde !</span><div class="card"><div class="quote ${lenTxt(c.result.text)}">${esc(c.result.text || `Une chanson pour ${turnName(s)} !`)}</div></div>`;
+    else if (s.stage === "reveal" && c.result.bank) h = GROUP(s) ? `<div class="author">${c.result.ok ? "✅ Gage réussi !" : "❌ Gage raté"}</div>` : `<div class="verd">${verdict(c.result.ok)}<div class="bn"><h1>${c.result.ok ? "Gage réussi !" : "Gage raté !"}</h1>${ptsX(s, c.result.ok ? 2 : -1)}</div></div>${c.gage ? barres({ ov: c.gage.yes, votes: c.gage.yes + c.gage.no }) : ""}`;
     else if (s.stage === "reveal") h = c.result.ok
-      ? `<div class="verd"><div class="vface">${av(c.result.author, c.result.pid, c.result.face, "vx")}${verdict(true)}</div><div class="bn"><p>Bonne réponse !</p><h1 class="${lenCls(c.result.author, 9, 15)}">${esc(c.result.author)}</h1></div></div>`
-      : `<div class="verd">${verdict(false)}<div class="bn"><p>${c.result.said ? `Ce n'était pas ${esc(c.result.said)}` : "Le mystère reste entier"}</p><h1>Erreur !</h1></div></div>`;
+      ? `<div class="verd"><div class="vface">${av(c.result.author, c.result.pid, c.result.face, "vx")}${verdict(true)}</div><div class="bn"><p>Bonne réponse !</p><h1 class="${lenCls(c.result.author, 9, 15)}">${esc(c.result.author)}</h1>${ptsX(s, 3)}</div></div>`
+      : `<div class="verd">${verdict(false)}<div class="bn"><p>${c.result.said ? `Ce n'était pas ${esc(c.result.said)}` : "Le mystère reste entier"}</p><h1>Erreur !</h1>${ptsX(s, -1)}</div></div>`;
     else if (s.stage === "duel" && s.duel.step === "ready") h = `<span class="tag">⚡ ${esc(s.duel.aName)} contre ${esc(s.duel.oppName)}</span><h2>Prêts ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? d.aName : d.oppName);
@@ -2670,7 +2716,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       needFit = true;
     }
     { // plein écran dès qu'une épreuve commence ; la roue revient pour tourner
-      const T = app.querySelector(".tv"), go = !(s.hold > 0) && settled, full = go && (["quiz", "duel", "mini", "mime", "end"].includes(s.stage) || (s.stage === "grimace" && s.grim?.step === "done" && !!s.grim.hasPic) || (!GROUP(s) && ["guess", "reveal", "vote", "bonus"].includes(s.stage)));
+      const T = app.querySelector(".tv"), go = !(s.hold > 0) && settled, full = go && (["quiz", "duel", "mini", "mime", "end"].includes(s.stage) || (s.stage === "grimace" && s.grim?.step === "done" && !!s.grim.hasPic) || (!GROUP(s) && ["tirage", "guess", "reveal", "vote", "bonus"].includes(s.stage)) || (s.stage === "photo" && !!c?.photos));
       if (T && T.classList.contains("drawfull") !== full) { needFit = true; for (const ms of [80, 750]) setTimeout(() => fitSide(side), ms); } // on change de mise en page : on recalcule la taille une fois qu'elle est posée
       T?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); T?.classList.toggle("drawfull", full); T?.classList.toggle("dessin", s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play");
     }
@@ -2829,7 +2875,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (old?.stage === "spinning" && (m.cur || m.stage === "duel" || m.stage === "mime" || m.stage === "quiz" || m.stage === "grimace" || m.stage === "mini")) {
       const kind = m.stage === "mini" ? (m.minis && m.mini?.kind ? m.mini.kind : "mini") : m.cur?.kind || (m.stage === "mime" ? (m.mime?.draw ? "draw" : "mime") : "quiz");
       if (kind === "anec") noAnec = false;
-      const cells = [...Array(N).keys()].filter((n) => (kind === "bonus" ? JOK(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOK(n) && !(photoOn && PHOTOS.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
+      const cells = [...Array(N).keys()].filter((n) => (kind === "defi" ? DEFIC.includes(n) : kind === "bonus" ? JOK(n) : (kind === "photo" || kind === "grimace") ? PHOTOS.includes(n) : !JOK(n) && !(photoOn && PHOTOS.includes(n)) && !(defiOn && !quizMode && DEFIC.includes(n)) && (quizMode ? cellKind(n) === kind : n % 2 === (kind === "gage" ? 1 : 0))));
       const pool = cells.length ? cells : [...Array(N).keys()].filter((n) => !JOK(n)), i = pool[(m.land || Math.floor(Math.random() * 10000)) % pool.length];
       const target = -(i + 0.5) * SEG, // la flèche est à droite
          tau = Math.PI * 2;
@@ -2849,6 +2895,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       }
     }
     if (m.stage === "idle" || m.stage === "lobby") photoOn = m.bankOnly ? m.content?.grimace !== false : (m.album || []).some((p) => !p.seen);
+    if (m.stage === "idle" || m.stage === "lobby") defiOn = !!m.xl;
     if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && m.mini?.type === "game" && old.mini?.type === "game" && old.mini.ph !== m.mini.ph) { // réflexe / penalty : signaux sonores
       const b = m.mini; if ((b.kind === "ref" || b.kind === "tap") && b.ph === "go") son("top") || beep(900, 0.3, "square", 0.45);
@@ -2883,6 +2930,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj && !music.single) music.next(); /* iPhone : changer de morceau coupe le son, on laisse finir celui en cours */ flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
+      if (m.stage === "tirage" && old.stage !== "spinning") { flash("Défi !", ["⚡", "🔥"]); fanfare(); }
+      if (m.stage === "photo" && old.stage !== "spinning") { flash("Photos !", ["📸", "✨"]); say("Une photo mystère !"); }
       if (m.stage === "vote" && old.stage !== "spinning") { flash("Gage !", ["🎯", "😈"]); fanfare(); announce(); }
       if (m.stage === "idle" && m.turn && old.stage !== "lobby") say(`Au tour de ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`);
       if (old.stage === "end" && m.stage !== "end") hideWinners();
@@ -2893,12 +2942,12 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       if (m.stage === "mime") { const f = () => { fanfare(); say(m.mime.draw ? `Dessine, c'est gagné ! ${m.mime.mimer} va dessiner. Dis-nous quand tu es prêt !` : `Mime ! ${m.mime.mimer} va mimer. Dis-nous quand tu es prêt !`); }; if (old.stage === "spinning") afterLand = f; else { flash(m.mime.draw ? "Dessin !" : "Mime !", m.mime.draw ? ["✏️", "🎨"] : ["🎭", "✨"]); f(); } }
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Dites quand vous êtes prêts !`); }
       if (m.stage === "reveal") {
-        const r = m.cur.result, good = r.bonus ? true : r.ok;
+        const r = m.cur.result, good = r.bonus ? r.bonus !== "malus" : r.ok;
         flash("Alors… ?", ["🥁"]); drumroll(1.5);
         setTimeout(() => { // le suspense d'abord, le verdict ensuite
-          flash(r.bonus ? "Bonus !" : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
-          if (good) { fanfare(); applause(); confetti(); } else sadTrombone();
-          say(r.bonus === "gift" ? "Cadeau ! Deux points de plus !" : r.bonus ? "Gage collectif pour tous les invités !" : r.bank ? (good ? "Gage réussi, bravo !" : "Gage raté !") : good ? `Démasqué ! C'était ${r.author} !` : "Raté ! Le mystère reste entier.");
+          flash(r.bonus ? (good ? "Bonus !" : "Piégé !") : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
+          if (good) { jingle(true); setTimeout(fanfare, 350); applause(); confetti(); } else { sonBuzz(); setTimeout(sadTrombone, 550); }
+          if (r.bonus !== "malus" && !(r.bonus === "gift" && r.n !== 2)) say(r.bonus === "gift" ? "Cadeau ! Deux points de plus !" : r.bonus ? "Gage collectif pour tous les invités !" : r.bank ? (good ? "Gage réussi, bravo !" : "Gage raté !") : good ? `Démasqué ! C'était ${r.author} !` : "Raté ! Le mystère reste entier.");
         }, 1600);
         music.next();
       }
@@ -2912,6 +2961,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     }
     if (old && (m.askP || 0) > (old.askP || 0)) { flash("Une photo !", ["📸", "🤳"]); fanfare(); say("Tout le monde, une photo ! Prenez votre téléphone et envoyez celle que vous voulez."); }
     if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
+    if (old && m.stage === "vote" && old.stage === "vote" && (m.cur?.votes || 0) > (old.cur?.votes || 0)) son("tic1", { v: 0.6 }); // un vote de plus
     if (old && m.al && m.al.k !== (old.al?.k || 0)) alerteTv(m);
     if (old && m.show && m.show !== old.show) whoosh();
     if (!m.rulesOpen) document.querySelector(".rules")?.remove(); // l'animateur a lancé la partie : les règles disparaissent
@@ -3164,7 +3214,7 @@ function showRules(m) {
   if (c.draw && !teams) rows.push(`<div class="rrow"><b>✏️ Dessine, c'est gagné (${durTxt(m.ds || 90)})</b><span>Le dessinateur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le dessinateur gagne <b class="pos">+2</b> quand le 1er trouve, puis <b class="pos">+1</b> quand le 2e trouve</span></div>`);
   if (c.mime !== false && !teams) rows.push(`<div class="rrow"><b>🎭 Mime (1 min)</b><span>Le mimeur fait deviner un mot, les autres écrivent : 1er <b class="pos">+3</b> · 2e <b class="pos">+2</b> · puis <b class="pos">+1</b>. Le mimeur gagne <b class="pos">+1</b> si au moins une personne trouve</span></div>`);
   if (c.gage !== false) rows.push(`<div class="rrow"><b>🎯 Gage</b><span>Les autres votent : réussi <b class="pos">+2</b> · raté <b class="neg">−1</b></span></div>`);
-  if (m.mode !== "solo" && m.mode !== "teams") rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div>`);
+  if (m.mode !== "solo" && m.mode !== "teams") rows.push(`<div class="rrow"><b>🃏 Case joker</b><span>2 points offerts ou une chanson pour tous</span></div><div class="rrow"><b>⚡ Case défi</b><span>Un invité tiré au sort choisit un mini-jeu et affronte ${esc(m.name)} : gagné <b class="pos">+2</b>, perdu <b class="neg">−2</b></span></div>`);
   const d = document.createElement("div");
   d.className = "rules";
   d.innerHTML = `<div class="rbox"><h1>Les règles</h1><div class="rgrid">${rows.join("")}</div><p class="sub">L'animateur vous explique les règles, la partie démarre ensuite !</p></div>`;
