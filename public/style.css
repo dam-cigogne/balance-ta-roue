@@ -1297,3 +1297,15 @@ body.visecr{overflow:hidden}body.visecr #app{width:100vw;height:100vh;transform:
 .tv.drawfull.minifull .side .mimetimer.sm:not(.ring){font-size:clamp(2.2rem,7vh,5rem)}
 .tv.drawfull .side>p{font-size:clamp(1.3rem,3.6vh,2.6rem)}
 .tv.drawfull .side .pdr>.sub{margin-top:1.2em}
+
+/* 2.22 : équipes */
+.eqs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.eq{min-width:0;background:#06122fd9;border-top:5px solid var(--c);border-radius:14px;padding:8px 10px}.eq.on{background:#24509F}
+.eq p{display:flex;justify-content:space-between;align-items:center;margin:0 0 6px;color:#fff;font-size:1.05rem}.eq p strong{font-family:Titre;font-weight:400;font-size:1.5rem;line-height:1;color:var(--or)}
+.eq>div{display:flex;flex-direction:column;gap:5px}.eq span:not(.av){display:flex;align-items:center;gap:8px;min-width:0;font-size:.95rem;color:#DCE8FF;border-radius:10px;padding:2px 6px 2px 2px}.eq span.on:not(.av){background:var(--gold);color:#0A1630;font-weight:700}
+.eq .av{width:28px;height:28px;border-width:2px;flex:none;font-size:.8rem}.eq span>i{flex:1;min-width:0;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eq .av i{flex:none}.eq u{text-decoration:none;font-weight:800}
+.tv .board .tm b small.mb,.board .tm b small.mb{display:block;margin:.1em 0 0;font-size:.66em;opacity:.9;overflow:hidden;text-overflow:ellipsis}
+body.viewer .board .tm b small.mb{display:none!important}
+.volbar{background:#F0482E;color:#fff!important;font-weight:800;border-radius:12px;padding:.35em .8em;text-align:center}
+#winners .wmb{font-size:.72em;color:#fff;background:#06122fe0;padding:.35em 1em;margin-top:.4em}
+.eqnote{background:#24509F;color:#fff;border-radius:12px;padding:.45em .8em;margin:.3em 0;font-weight:700;text-align:center}
+.eqch{display:grid;gap:8px}.eqch div{background:#06122fd9;border:1px solid #3E7BE0;border-radius:12px;padding:.6em .8em;color:#fff;font-weight:700}
