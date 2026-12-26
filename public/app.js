@@ -1431,7 +1431,7 @@ function remote(code, role, key) {
     const contentCard = () => `<div class="card">${s.stage === "lobby" && s.bankOnly && !s.minis ? `<p class="sub">🎲 Le programme (gages, quiz, mimes…) se choisit au moment de « Commencer le jeu ».</p>` : `<h2>🎲 Au programme</h2><p class="sub">Touche pour activer ou couper (au moins un). La roue tire au hasard parmi ce qui est activé.</p>${s.noCh ? `<p class="sub">🪑 Chaise musicale retirée, parce que ${esc((s.players || []).filter((p) => p.loin).map((p) => p.name.split(" ")[0]).join(", ") || "quelqu'un")} joue à distance (à changer dans l'onglet Joueurs).</p>` : ""}${s.stage === "idle" ? `<button class="alt" id="mimego">🎭 Lancer un mime maintenant</button><button class="alt" id="rulesgo">📜 Afficher les règles sur la télé</button>` : ""}<div class="pills">${[["gage", "🎯 Gages"], ["quiz", "❓ Quiz"], ["mime", "🎭 Mime"], ["draw", "✏️ Dessin"], ["vf", "⚡ Vrai/Faux"], ["chaise", "🪑 Chaise musicale"], ["pred", "🔮 Pari"], ["dicton", "📜 Dicton"], ["bac", "🔤 Petit bac"], ["grimace", "🤪 Grimace"]].filter(() => !s.minis).map(([k, v]) => `<button class="alt ${(k === "draw" ? s.content?.draw === true : s.content?.[k] !== false) ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>`}${s.bankOnly ? `<h2>⚔️ Défis face à face</h2><p class="sub">Les épreuves que les joueurs peuvent choisir quand ils en lancent un (au moins une).</p><div class="pills">${[["dc", "🧮 Calcul", s.content?.dc !== false], ["dq", "❓ Quiz", s.content?.dq !== false], ["dv", "⚡ Vrai/Faux", s.content?.dv !== false], ["dp", "⚽ Penalty (tir / plongeon)", s.content?.dp !== false], ["dr", "⚡ Réflexe (premier à taper)", s.content?.dr !== false], ["dt", "👆 Tape-tape (10 s)", s.content?.dt !== false], ["ds", "✊ Pierre-feuille-ciseaux", s.content?.ds !== false], ["dh", "🔥 Patate chaude", s.content?.dh !== false], ["da", "💪 Bras de fer", s.content?.da !== false], ["d5", "⏱️ Stop au chrono", s.content?.d5 !== false], ["dm", "🎨 Simon", s.content?.dm !== false], ["do", "🔍 Trouve l'intrus", s.content?.do !== false], ["dx", "⭕ Morpion", s.content?.dx !== false], ["db", "🚢 Bataille navale", s.content?.db !== false], ["dj", "🪢 Pendu", s.content?.dj !== false], ["df", "🥊 Gage jugé par vote (blagues…)", s.content?.df === true]].map(([k, v, on]) => `<button class="alt ${on ? "on" : ""}" data-ct="${k}">${v}</button>`).join("")}</div>` : ""}</div>`;
 const visCard = () => { // l'animateur invite en vidéo, personne par personne
   if (!s.far) return ""; const P = (s.players || []).filter((p) => p.loin && !p.bot && !p.ov), en = (id) => (s.vids || []).some((v) => v.id === id), n = P.filter((p) => p.vid).length;
-  return `<div class="card"><h2>📹 Appel vidéo</h2><p class="sub">${P.length ? "Choisis qui inviter : la personne reçoit l'invitation et accepte. Ta caméra s'allume aussi. Une personne par maison, 3 au maximum." : "Personne n'est « À distance ». Envoie « Inviter à distance », ou touche la photo d'un joueur ci-dessous."}</p>${P.map((p) => { const v = en(p.id); return `<div class="sonrow ${v ? "on" : ""}"><div><b>${esc(p.name)}</b><small>${v ? "en vidéo" : !p.on ? "déconnecté" : p.vid ? "invitation envoyée" : p.vidx ? "n'a pas accepté" : "pas encore invité"}</small></div><button class="${v || p.vid ? "alt" : "hot"}" data-vok="${p.id}" data-on="${v ? 1 : 0}" ${!p.vid && n >= 3 ? "disabled" : ""}>${v ? "✖ Couper" : p.vid ? "🔔 Rappeler" : "📹 Inviter"}</button></div>`; }).join("")}${visBtn(s, P.length)}${s.noscreen ? "" : !s.tvLive ? `<p class="sub">📺 Connecte l'écran pour y afficher les vidéos.</p>` : `<h3 class="vish">📺 Vidéos sur l'écran</h3><div class="vis3">${[["Non", 0], ["À côté du jeu", 1], ["En grand", 2]].map(([n, v]) => `<button class="${(s.vtv || 0) === v ? "hot" : "alt"}" data-vtv="${v}">${n}</button>`).join("")}</div><p class="sub">${s.vtv === 2 ? "En grand entre les épreuves, à côté du jeu pendant une épreuve." : s.vtv ? "Le jeu se serre un peu, les vidéos sont à droite." : "L'image des autres peut s'afficher sur l'écran."}</p>${s.vtv ? `<p class="sub" id="vdiag">${vdiagTxt()}</p><button class="${s.vmoi ? "hot" : "alt"}" id="vmoi">${s.vmoi ? "📹 Ma caméra est sur l'écran · l'enlever" : "📹 Mettre aussi ma caméra sur l'écran"}</button><button class="alt" id="vtvs">${s.vtvs ? "🔊 Voix : sur l'écran · les remettre sur mon téléphone" : "📱 Voix : sur mon téléphone · les mettre sur l'écran"}</button>${s.vtvs ? `<p class="sub">Si les autres s'entendent en écho, remets les voix sur ton téléphone. C'est aussi là qu'elles ont le moins de retard.</p>` : ""}` : ""}`}</div>`;
+  return `<div class="card"><h2>📹 Appel vidéo</h2><p class="sub">${P.length ? "Choisis qui inviter : la personne reçoit l'invitation et accepte. Ta caméra s'allume aussi. Une personne par maison, 3 au maximum." : "Personne n'est « À distance ». Envoie « Inviter à distance », ou touche la photo d'un joueur ci-dessous."}</p>${P.map((p) => { const v = en(p.id); return `<div class="sonrow ${v ? "on" : ""}"><div><b>${esc(p.name)}</b><small>${v ? "en vidéo" : !p.on ? "déconnecté" : p.vid ? "invitation envoyée" : p.vidx ? "n'a pas accepté" : "pas encore invité"}</small></div><button class="${v || p.vid ? "alt" : "hot"}" data-vok="${p.id}" data-on="${v ? 1 : 0}" ${!p.vid && n >= 3 ? "disabled" : ""}>${v ? "✖ Couper" : p.vid ? "🔔 Rappeler" : "📹 Inviter"}</button></div>`; }).join("")}${visBtn(s, P.length)}${s.noscreen || !P.length ? "" : !s.tvLive ? `<p class="sub">📺 Connecte l'écran pour y afficher les vidéos.</p>` : `<h3 class="vish">📺 Vidéos sur l'écran</h3><div class="vis3">${[["Non", 0], ["À côté du jeu", 1], ["En grand", 2]].map(([n, v]) => `<button class="${(s.vtv || 0) === v ? "hot" : "alt"}" data-vtv="${v}">${n}</button>`).join("")}</div><p class="sub">${s.vtv === 2 ? "En grand entre les épreuves, à côté du jeu pendant une épreuve." : s.vtv ? "Le jeu se serre un peu, les vidéos sont à droite." : "L'image des autres peut s'afficher sur l'écran."}</p>${s.vtv ? `<p class="sub" id="vdiag">${vdiagTxt()}</p><button class="${s.vmoi ? "hot" : "alt"}" id="vmoi">${s.vmoi ? "📹 Ma caméra est sur l'écran · l'enlever" : "📹 Mettre aussi ma caméra sur l'écran"}</button><button class="alt" id="vtvs">${s.vtvs ? "🔊 Voix : sur l'écran · les remettre sur mon téléphone" : "📱 Voix : sur mon téléphone · les mettre sur l'écran"}</button>${s.vtvs ? `<p class="sub">Si les autres s'entendent en écho, remets les voix sur ton téléphone. C'est aussi là qu'elles ont le moins de retard.</p>` : ""}` : ""}`}</div>`;
 };
 const loinCard = () => { // pour chaque joueur : ici ou à distance (la photo), et son téléphone fait-il le son (le bouton)
   const P = (s.players || []).filter((p) => !p.bot && !p.ov), moi = (s.players || []).find((p) => p.ov), ici = sonIci(s) && !s.spkLive; if (!P.length || !s.far) return "";
@@ -2080,7 +2080,20 @@ function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
   o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
   o.connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
-const jingle = (ok) => (ok ? [523, 659, 784, 1047] : [330, 262, 196]).forEach((f, i) => setTimeout(() => beep(f, 0.3), i * 130));
+/* bruitages enregistrés (dossier son/) ; s'ils ne sont pas encore chargés, le bruitage fabriqué par le code prend le relais */
+const SONS = ["fanfare", "victoire", "applaudissements", "bonne", "rate", "buzzer", "clac1", "clac2", "clac3", "tic1", "tic2", "temps", "roulement", "photo", "trouve", "top"];
+let sonBuf = {}, sonCtx = null;
+const sonCharge = () => { if (!audio || sonCtx === audio) return; const c = (sonCtx = audio); sonBuf = {}; for (const n of SONS) fetch(`/son/${n}.mp3?v=${APP_VERSION}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, ko) => c.decodeAudioData(b, ok, ko))).then((b) => { if (sonCtx === c) sonBuf[n] = b; }).catch(() => {}); };
+const son = (n, { sec = 0, v = 1, r = 1 } = {}) => {
+  if (!audio) return false; sonCharge(); const b = sonBuf[n]; if (!b) return false;
+  const s = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime; s.buffer = b; s.playbackRate.value = r; g.gain.value = v;
+  if (sec && sec < b.duration) { g.gain.setValueAtTime(v, t + sec * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + sec); }
+  s.connect(g).connect(bus()); s.start(t); if (sec && sec < b.duration) s.stop(t + sec + 0.05); return true;
+};
+const sonTic = (l) => { if (son(l % 2 ? "tic1" : "tic2", { v: l <= 3 ? 1.5 : 1 })) return; beep(l % 2 ? 1100 : 820, 0.07, "square", l <= 3 ? 0.35 : 0.25); if (l <= 3) setTimeout(() => beep(1500, 0.05, "square", 0.3), 120); };
+const sonTemps = () => { if (son("temps")) return; beep(220, 0.9, "sawtooth", 0.4); beep(165, 0.9, "square", 0.25); };
+const sonBuzz = () => son("buzzer") || beep(160, 0.6, "sawtooth", 0.3);
+const jingle = (ok) => sonBuf.bonne ? ok && son("bonne") : (ok ? [523, 659, 784, 1047] : [330, 262, 196]).forEach((f, i) => setTimeout(() => beep(f, 0.3), i * 130));
 /* bruitages fabriqués sur place : souffle filtré (cliquet, tambour, applaudissements), cuivres */
 let hiss = null;
 function burst(at, d, freq, vol, q = 1) {
@@ -2094,10 +2107,11 @@ function burst(at, d, freq, vol, q = 1) {
 let lastClack = 0;
 const wheelClick = () => { // « clac » de la languette sur les picots, bien net et assez fort pour passer au-dessus de la musique
   const n = performance.now(); if (n - lastClack < 38) return; lastClack = n;
+  if (son("clac" + (1 + Math.floor(Math.random() * 3)), { v: 0.88 + Math.random() * 0.24, r: 0.97 + Math.random() * 0.06 })) return;
   burst(0, 0.018, 3400, 1.8, 4); burst(0, 0.05, 1300, 1.5, 8); burst(0, 0.09, 260, 1.2, 5); beep(1900, 0.02, "square", 0.09);
 };
-const drumroll = (sec) => { for (let t = 0; t < sec; t += 0.045) burst(t, 0.07, 190, 0.25 + (0.6 * t) / sec, 0.8); burst(sec, 0.5, 5000, 0.5, 0.7); };
-const applause = (sec = 2.8) => { for (let i = 0; i < sec * 70; i++) { const t = Math.random() * sec; burst(t, 0.03, 900 + Math.random() * 2000, 0.35 * (1 - (t / sec) * 0.7), 1.2); } };
+const drumroll = (sec) => { if (son("roulement")) return; for (let t = 0; t < sec; t += 0.045) burst(t, 0.07, 190, 0.25 + (0.6 * t) / sec, 0.8); burst(sec, 0.5, 5000, 0.5, 0.7); };
+const applause = (sec = 2.8) => { if (son("applaudissements", { sec: sec < 2.6 ? sec : 0 })) return; for (let i = 0; i < sec * 70; i++) { const t = Math.random() * sec; burst(t, 0.03, 900 + Math.random() * 2000, 0.35 * (1 - (t / sec) * 0.7), 1.2); } };
 function horn(at, from, to, d, vol = 0.16) {
   if (!audio) return;
   const o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain(), t = audio.currentTime + at;
@@ -2106,9 +2120,9 @@ function horn(at, from, to, d, vol = 0.16) {
   g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.001, t + d);
   o.connect(f).connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
-const sadTrombone = () => [[233, 220], [220, 207], [207, 196], [196, 150]].forEach(([a, b], i) => horn(i * 0.38, a, b, i === 3 ? 1.1 : 0.34, 0.22));
-const fanfare = () => [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48], [659, 0.68], [784, 0.82]].forEach(([f, t]) => { horn(t, f, f, t > 0.8 ? 0.9 : 0.2); horn(t, f / 2, f / 2, t > 0.8 ? 0.9 : 0.2); });
-const whoosh = () => { for (let i = 0; i < 8; i++) burst(i * 0.03, 0.12, 400 + i * 450, 0.18, 1.5); };
+const sadTrombone = () => son("rate") || [[233, 220], [220, 207], [207, 196], [196, 150]].forEach(([a, b], i) => horn(i * 0.38, a, b, i === 3 ? 1.1 : 0.34, 0.22));
+const fanfare = () => son("fanfare") || [[392, 0], [523, 0.16], [659, 0.32], [784, 0.48], [659, 0.68], [784, 0.82]].forEach(([f, t]) => { horn(t, f, f, t > 0.8 ? 0.9 : 0.2); horn(t, f / 2, f / 2, t > 0.8 ? 0.9 : 0.2); });
+const whoosh = () => { if (son("photo")) return; for (let i = 0; i < 8; i++) burst(i * 0.03, 0.12, 400 + i * 450, 0.18, 1.5); };
 
 // fin de partie solo / équipes : plateau doré, photo du ou des gagnants, feu d'artifice
 let winRaf = 0;
@@ -2274,7 +2288,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (started) return; started = true;
     document.querySelector(".soundbtn")?.remove();
     try { if (navigator.audioSession) navigator.audioSession.type = visMic ? "play-and-record" : "playback"; } catch {} // iPhone : le son sort même avec le bouton silencieux
-    audio = new AudioContext(); audio.resume?.().catch(() => {});
+    audio = new AudioContext(); audio.resume?.().catch(() => {}); sonCharge();
     if (music.single) { try { const e = music.els[0]; e.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; e.play().catch(() => {}); } catch {} // garde le lecteur simple utilisable en secours
       const wake = () => { if (audio.state !== "running" && !document.hidden && !window.__talk) audio.resume().catch(() => {}); }; // jamais pendant une phrase : relancer la musique couperait la voix
       setInterval(wake, 300); audio.onstatechange = () => setTimeout(wake, 30); for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, wake); document.addEventListener("visibilitychange", wake); window.__wake = wake;
@@ -2792,7 +2806,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (m.stage === "idle" || m.stage === "lobby") photoOn = m.bankOnly ? m.content?.grimace !== false : (m.album || []).some((p) => !p.seen);
     if (m.stage === "idle" || m.stage === "lobby") noAnec = !quizMode && m.stage === "idle" && m.anecLeft === 0; // jamais pendant la rotation
     if (old && m.mini?.type === "game" && old.mini?.type === "game" && old.mini.ph !== m.mini.ph) { // réflexe / penalty : signaux sonores
-      const b = m.mini; if ((b.kind === "ref" || b.kind === "tap") && b.ph === "go") beep(900, 0.3, "square", 0.45);
+      const b = m.mini; if ((b.kind === "ref" || b.kind === "tap") && b.ph === "go") son("top") || beep(900, 0.3, "square", 0.45);
       else if (b.ph === "res") { if (b.kind === "pen") { const l = b.last; setTimeout(() => { l?.goal ? (applause(), say("But !")) : say(l?.shot == null ? "Pas de tir !" : "Arrêté !"); }, l?.shot == null ? 300 : 2300); } else if (b.last?.w) say(`${b.last.w} !`); }
     }
     if (music.chaise && !(m.mini?.type === "chaise" && (m.mini.step === "music" || m.mini.step === "buzz"))) music.chaiseOff(); // jeu annulé ou terminé : on remet la playlist
@@ -2804,7 +2818,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         else if (b.type === "vf" && b.step === "play") sy(`Vrai ou faux ? ${b.text}`);
         else if (b.type === "vf" && b.step === "done") { b.truth ? applause() : sadTrombone(); sy(b.truth ? "C'était vrai !" : "C'était faux !"); }
         else if (b.type === "chaise" && b.step === "music") { sy("Attention, soyez prêts ! Trois, deux, un… c'est parti !"); music.chaiseOn(); }
-        else if (b.type === "chaise" && b.step === "buzz") { music.pause(); beep(880, 0.25, "square", 0.4); flash("STOP !", ["🛑"]); }
+        else if (b.type === "chaise" && b.step === "buzz") { music.pause(); son("buzzer") || beep(880, 0.25, "square", 0.4); flash("STOP !", ["🛑"]); }
         else if (b.type === "chaise" && b.step === "done") sy(b.win ? `${b.win} a buzzé le premier !` : "Personne n'a buzzé !");
         else if (b.type === "pred" && b.step === "bet") sy(`Parions ! ${tt} va-t-il trouver ? ${b.q}`);
         else if (b.type === "pred" && b.step === "done") { b.ok ? applause() : sadTrombone(); sy(b.ok ? `Bravo ${tt}, c'est la bonne réponse !` : `Raté ! C'était ${b.good}.`); }
@@ -2845,7 +2859,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       }
       if (m.stage === "end") {
         const won = m.score >= m.target;
-        music.next(); confetti(); flash("Bravo à tous !", ["🏆", "🎉", "🥂"]); fanfare(); applause(4);
+        music.next(); confetti(); flash("Bravo à tous !", ["🏆", "🎉", "🥂"]); if (!son("victoire")) { fanfare(); applause(4); }
         if (won) setTimeout(() => { burst(0, 0.12, 700, 1.4, 2); beep(130, 0.2, "sine", 0.5); }, 700); // le bouchon
         if (m.winner) showWinners(m, code);
         say(m.winner ? `${m.winner.name} gagne la partie !` : won ? `Victoire ! Bravo ${m.name} !` : "La partie est terminée. Bravo à tous !");
@@ -2864,7 +2878,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (old && (m.vtn || 0) !== (old.vtn || 0) && !viewer) setTimeout(() => say("Bonjour, je suis votre présentateur. On joue ?", true), 50);
     if (old && (m.testN || 0) !== (old.testN || 0) && !viewer && audio) { fanfare(); flash("🔊 Le son marche !", ["🎵", "🎉"]); }
     if (m.quiz && old?.quiz) {
-      if (m.quiz.step === "answer" && old.quiz.step !== "answer" && !m.quiz.solo) { beep(160, 0.6, "sawtooth", 0.3); say(`${m.quiz.who} a buzzé !`); }
+      if (m.quiz.step === "answer" && old.quiz.step !== "answer" && !m.quiz.solo) { sonBuzz(); say(`${m.quiz.who} a buzzé !`); }
       if (m.quiz.step === "buzz" && old.quiz.step === "answer") { sadTrombone(); say(`${old.quiz.who} s'est trompé !`); }
       if (m.quiz.step === "done" && old.quiz.step !== "done") { jingle(!!m.quiz.win); if (m.quiz.win) applause(2); else sadTrombone(); say(m.quiz.win ? `${m.quiz.win} remporte la question ! C'était ${m.quiz.good}.` : m.quiz.solo ? `Raté ! C'était ${m.quiz.good}.` : `Personne n'a trouvé. C'était ${m.quiz.good}.`); }
     }
@@ -2873,11 +2887,11 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (m.duel && old?.duel && m.duel.step === "buzz" && old.duel.step === "ready") { flash("C'est parti !", ["⚡", "🧠"]); fanfare(); say(`Question : ${m.duel.q || ""} Buzzez !`); }
     if (m.quiz && old?.quiz && (m.quiz.step === "buzz" || (m.quiz.solo && m.quiz.step === "answer")) && old.quiz.step === "ready") { flash("C'est parti !", ["❓", "🧠"]); fanfare(); say(`Question : ${m.quiz.q || ""}`); }
     if (m.mime && old?.mime) {
-      if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; beep(880, 0.15); beep(1175, 0.25); say(`${f.name} a trouvé !`); }
+      if (m.mime.found.length > old.mime.found.length && m.mime.step === "play") { const f = m.mime.found[m.mime.found.length - 1]; if (!son("trouve")) { beep(880, 0.15); beep(1175, 0.25); } say(`${f.name} a trouvé !`); }
       if (m.mime.step === "done" && old.mime.step !== "done") { jingle(m.mime.found.length > 0); if (m.mime.found.length) applause(2); else sadTrombone(); say(m.mime.found.length ? `C'était ${m.mime.word}. Bravo à ${m.mime.found.map((f) => f.name).join(", ")} !` : `Personne n'a trouvé. C'était ${m.mime.word}.`); }
     }
     if (m.duel && old?.duel) {
-      if (m.duel.step === "answer" && old.duel.step === "buzz") { beep(160, 0.6, "sawtooth", 0.3); say(`${m.duel.who === "x" ? m.duel.aName : m.duel.oppName} a buzzé !`); }
+      if (m.duel.step === "answer" && old.duel.step === "buzz") { sonBuzz(); say(`${m.duel.who === "x" ? m.duel.aName : m.duel.oppName} a buzzé !`); }
       if (m.duel.step === "done" && old.duel.step !== "done") { jingle(!!m.duel.win); if (m.duel.win) applause(2); else sadTrombone(); say(m.duel.win ? `${m.duel.win === "x" ? m.duel.aName : m.duel.oppName} remporte le duel !` : "Personne n'a trouvé !"); }
     }
     panel();
@@ -2981,8 +2995,8 @@ setInterval(() => {
     e.classList.toggle("hot", l <= 15);
     if (l !== lastTick && l <= 10 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) { // tic-tac des 10 dernières secondes, sur la télé seulement
       lastTick = l;
-      if (l > 0) { beep(l % 2 ? 1100 : 820, 0.07, "square", l <= 3 ? 0.35 : 0.25); if (l <= 3) setTimeout(() => beep(1500, 0.05, "square", 0.3), 120); }
-      else { beep(220, 0.9, "sawtooth", 0.4); beep(165, 0.9, "square", 0.25); }
+      if (l > 0) sonTic(l);
+      else sonTemps();
     }
   });
 }, 400);
@@ -3019,8 +3033,8 @@ setInterval(() => { // minuteur de gage : réglé par l'animateur
     e.classList.toggle("hot", l <= 10);
     if (l !== lastGT && l <= 10 && !document.body.classList.contains("viewer") && document.querySelector(".tv")) {
       lastGT = l;
-      if (l > 0) { beep(l % 2 ? 1100 : 820, 0.07, "square", l <= 3 ? 0.35 : 0.25); if (l <= 3) setTimeout(() => beep(1500, 0.05, "square", 0.3), 120); }
-      else { beep(220, 0.9, "sawtooth", 0.4); beep(165, 0.9, "square", 0.25); }
+      if (l > 0) sonTic(l);
+      else sonTemps();
     }
   });
 }, 400);

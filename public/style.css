@@ -1287,3 +1287,13 @@ body:not(.viewer) .tv~.exit{left:.5vw;right:auto;top:.6vh;bottom:auto;padding:0;
 #visecran.grand{width:auto;left:0;padding:3vh 2vw;background:#040b1ef2;z-index:90}#visecran.grand .vl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2vw}#visecran.grand .vt b{font-size:2.6vw}#visecran.grand[data-n="1"] .vl{padding:0 12vw}
 body.visecr{overflow:hidden}body.visecr #app{width:100vw;height:100vh;transform:scale(.79);transform-origin:left center}
 #viscoupe{position:fixed;z-index:170;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:6px}#viscoupe button{margin:0;padding:13px 10px;min-height:48px;font-size:.98rem;border-radius:14px;background:linear-gradient(#ffe08a,#f5be3c);color:#0a1330;box-shadow:0 4px 14px #0009}#viscoupe button:first-child{flex:1}#viscoupe button:last-child{flex:0 0 48px;width:48px}
+
+/* 2.21 : contrôle de lisibilité (boutons d'au moins 44 px, petits textes, contrastes, grand écran lu de loin) */
+.phone button.alt,.phone button.hot,.phone button.on,.host button.alt,.host button.hot,.host button.on{min-height:44px}
+.pdk{min-height:44px}
+.agrid .k0,.modes .k0,.modes .k0.on{background:#CB3A27}.agrid .k2,.modes .k2,.modes .k2.on{background:#0B7F76}.agrid .k5{background:#2F8335}
+.pdword{row-gap:.55em}.pdr>.sub{margin-top:1em}
+.tv.drawfull .side .mimetimer:not(.ring){font-size:clamp(3.4rem,11vh,8rem);line-height:1.1;margin:.12em 0}
+.tv.drawfull.minifull .side .mimetimer.sm:not(.ring){font-size:clamp(2.2rem,7vh,5rem)}
+.tv.drawfull .side>p{font-size:clamp(1.3rem,3.6vh,2.6rem)}
+.tv.drawfull .side .pdr>.sub{margin-top:1.2em}
