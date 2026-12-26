@@ -2140,14 +2140,14 @@ function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
   o.connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
 /* bruitages enregistrés (dossier son/) ; s'ils ne sont pas encore chargés, le bruitage fabriqué par le code prend le relais */
-const SONS = ["fanfare", "victoire", "applaudissements", "bonne", "rate", "buzzer", "clac1", "clac2", "clac3", "tic1", "tic2", "temps", "roulement", "photo", "trouve", "top"];
+const SONS = ["fanfare", "victoire", "applaudissements", "bonne", "rate", "buzzer", "clac1", "clac2", "clac3", "tic1", "tic2", "temps", "roulement", "photo", "trouve", "top", "boite"];
 let sonBuf = {}, sonCtx = null;
 const sonCharge = () => { if (!audio || sonCtx === audio) return; const c = (sonCtx = audio); sonBuf = {}; for (const n of SONS) fetch(`/son/${n}.mp3?v=${APP_VERSION}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, ko) => c.decodeAudioData(b, ok, ko))).then((b) => { if (sonCtx === c) sonBuf[n] = b; }).catch(() => {}); };
 const son = (n, { sec = 0, v = 1, r = 1 } = {}) => {
   if (!audio) return false; sonCharge(); const b = sonBuf[n]; if (!b) return false;
   const s = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime; s.buffer = b; s.playbackRate.value = r; g.gain.value = v;
   if (sec && sec < b.duration) { g.gain.setValueAtTime(v, t + sec * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + sec); }
-  s.connect(g).connect(bus()); s.start(t); if (sec && sec < b.duration) s.stop(t + sec + 0.05); return true;
+  s.connect(g).connect(bus()); s.start(t); son.src = s; if (sec && sec < b.duration) s.stop(t + sec + 0.05); return true;
 };
 const sonTic = (l) => { if (son(l % 2 ? "tic1" : "tic2", { v: l <= 3 ? 1.5 : 1 })) return; beep(l % 2 ? 1100 : 820, 0.07, "square", l <= 3 ? 0.35 : 0.25); if (l <= 3) setTimeout(() => beep(1500, 0.05, "square", 0.3), 120); };
 const sonTemps = () => { if (son("temps")) return; beep(220, 0.9, "sawtooth", 0.4); beep(165, 0.9, "square", 0.25); };
@@ -2538,7 +2538,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     try { music.els.forEach((e) => { e.muted = off(); }); } catch {}
     try { if (audio) bus().gain.setTargetAtTime(off() ? 0 : (S?.sv?.s ?? 1) * (speaking ? 0.2 : 1), audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) : curseur de l'animateur, et baissés pendant la voix
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(micro || !S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.vol ?? 1) * (visMic ? visVol : !viewer && !spk && S.vids?.length ? S.vmus ?? 0.55 : 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
+    music.level(micro || !S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.stage === "tirage" && tirT && tirE() < TO + 2000 ? 0.22 : 1) * (S.vol ?? 1) * (visMic ? visVol : !viewer && !spk && S.vids?.length ? S.vmus ?? 0.55 : 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
   };
   let settled = true, afterLand = null;
 
@@ -2592,14 +2592,47 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (!viewer) for (let i = 0; i < 6; i++) setTimeout(() => { try { beep(i % 2 ? 620 : 880, 0.32, "square", 0.3); } catch {} }, i * 330);
   };
   let seeK = null, suspK = "", suspT = 0;
-  let tirK = "";
-  const tirTv = (s) => { // les visages tournent autour de la boîte, y plongent, et un seul en ressort
-    const t = s.tir, l = t.faces || [], n = Math.max(1, l.length), w = t.win, out = t.step === "sorti" && w, k = t.step + (w?.pid || "") + t.n;
-    if (out && k !== tirK && !viewer) { drumroll(2.6); setTimeout(() => { if (S?.stage !== "tirage") return; fanfare(); confetti(); say(`Duel ! ${w.name} contre ${S.name}. Dites quand vous êtes prêts !`); }, 3100); }
-    tirK = k;
-    return `<div class="tir ${out ? "out" : ""}" style="--n:${n}"><span class="tag">⚡ Qui va défier ${esc(s.name)} ?</span><div class="tirz"><div class="ronde">${l.map((x, i) => `<div class="tf" style="--i:${i}"><div>${av(x.n, x.p, x.f)}</div></div>`).join("")}</div>
+  let tirK = "", tirT = 0, tirA = 0, tirL = 0, tirOn = false, tirSrc = null;
+  const TO = 10620; // tirage : la ronde accélère (0 à 5 s), plongeon (5 à 7,6 s), suspense (8 à 10,6 s), puis la boîte s'ouvre. Calé sur le bruitage « boite »
+  const tirE = () => (tirT ? performance.now() - tirT : 0);
+  const tirLance = (m, deja) => { // un nouveau nom vient d'être tiré
+    const w = m.tir.win; tirT = performance.now() - (deja ? 20000 : 0); if (deja) return;
+    const cle = tirT, la = () => tirT === cle && S?.stage === "tirage";
+    if (!son("boite")) drumroll(3); else tirSrc = son.src;
+    mix(); setTimeout(mix, TO + 2200);
+    setTimeout(() => { if (!la()) return; panel(); if (!viewer) { fanfare(); applause(3); confetti(); } }, TO);
+    setTimeout(() => { if (la()) say(`Duel ! ${w.name} contre ${S.name}. Dites quand vous êtes prêts !`); }, TO + 2400);
+  };
+  const tirBoucle = (now) => { // carrousel : les visages passent devant la boîte, puis derrière
+    const z = app.querySelector(".tirz"); if (!z || S?.stage !== "tirage") { tirOn = false; return; }
+    requestAnimationFrame(tirBoucle);
+    const dt = Math.min(0.05, (now - (tirL || now)) / 1000), out = S.tir?.step === "sorti", T = out ? tirE() / 1000 : 0, H = innerHeight, W = innerWidth; tirL = now;
+    tirA += dt * (0.55 + (out ? 6.2 * Math.min(1, T / 4.4) ** 2 : 0));
+    const F = z.querySelectorAll(".tf"), n = F.length, rx = Math.min(H * 0.72, W * 0.4), ry = Math.min(H * 0.2, W * 0.16);
+    F.forEach((e, i) => {
+      const a = tirA + (i * 2 * Math.PI) / n, k = out ? Math.max(0, Math.min(1, (T - 5.35 - i * (1.87 / n)) / 0.55)) : 0, q = 1 - k * k, p = Math.sin(a), s = (0.72 + 0.34 * p) * (1 - 0.9 * k);
+      e.style.transform = `translate3d(${(Math.cos(a) * rx * q).toFixed(1)}px,${(p * ry * q - H * 0.16 * Math.sin(k * Math.PI)).toFixed(1)}px,0) scale(${s.toFixed(3)})`;
+      e.style.opacity = k >= 1 ? 0 : 1; const zi = p > 0 ? 3 : 1; if (e._z !== zi || !e.style.zIndex) e.style.zIndex = e._z = zi;
+    });
+    const bo = z.querySelector(".boite"), co = z.querySelector(".couv"), nu = z.querySelector(".nuit"), su = z.querySelector(".sus");
+    let r = 0, ech = 1 + 0.02 * Math.sin(now / 320), dy = 0, op = 1;
+    if (out) {
+      if (T > 5.35 && T < 7.6) ech = 1 + 0.07 * Math.abs(Math.sin(T * 14));
+      for (const [d, f] of [[8.25, 5], [9.05, 8], [9.75, 12]]) if (T > d && T < d + 0.55) { const g = f * (1 - (T - d) / 0.55); r = Math.sin(T * 62) * g; ech = 1 + 0.012 * g; }
+      const ouv = Math.max(0, Math.min(1, (T - 10.5) / 0.22)); co.style.transform = `translate(0,${-46 * ouv}px) rotate(${58 * ouv}deg)`;
+      const tb = Math.max(0, Math.min(1, (T - 10.75) / 0.45)); dy = tb * tb * H * 0.7; op = 1 - tb;
+      nu.style.opacity = T < 5.3 ? 0 : T < 10.5 ? Math.min(0.8, (T - 5.3) / 3) : Math.max(0, 0.8 - (T - 10.5) * 4);
+      su.style.opacity = T > 8 && T < 10.5 ? 1 : 0;
+    } else { co.style.transform = ""; nu.style.opacity = su.style.opacity = 0; }
+    bo.style.transform = `translate3d(0,${dy.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg) scale(${ech.toFixed(3)})`; bo.style.opacity = op;
+  };
+  const tirTv = (s) => {
+    const t = s.tir, l = t.faces || [], w = t.win, fini = t.step === "sorti" && w && tirE() >= TO - 40;
+    if (!tirOn) { tirOn = true; tirL = 0; requestAnimationFrame(tirBoucle); }
+    return `<div class="tir"><span class="tag">⚡ Qui va défier ${esc(s.name)} ?</span><div class="tirz"><div class="ronde">${l.map((x) => `<div class="tf">${av(x.n, x.p, x.f)}</div>`).join("")}</div><div class="nuit"></div>
       <svg class="boite" viewBox="0 0 200 200"><path d="M30 92h140v88a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10z" fill="#DB2F22"/><path d="M30 92h140v16H30z" fill="#A81E14"/><path d="M88 92h24v98H88z" fill="#F5BE3C"/><g class="couv"><rect x="20" y="62" width="160" height="34" rx="7" fill="#F0483A"/><path d="M88 62h24v34H88z" fill="#FFD877"/><path d="M100 60C70 18 36 30 48 48c8 12 34 12 52 12 18 0 44 0 52-12 12-18-22-30-52 12z" fill="#F5BE3C" stroke="#B97F12" stroke-width="3"/></g><text x="100" y="162" text-anchor="middle" font-size="62" font-family="Titre" fill="#0A1630">?</text></svg>
-      ${out ? `<div class="gagne">${av(w.name, w.pid, w.face, "vx")}<div class="bn"><p>C'est toi !</p><h1 class="${lenCls(w.name, 9, 15)}">${esc(w.name)}</h1></div></div>` : ""}</div></div>`;
+      <div class="sus">Et c'est…</div>
+      ${fini ? `<div class="gagne">${av(w.name, w.pid, w.face, "vx")}<div class="bn"><p>C'est toi !</p><h1 class="${lenCls(w.name, 9, 15)}">${esc(w.name)}</h1></div></div>` : ""}</div></div>`;
   };
   let trioK = "", trioT = 0;
   const trioTv = (c) => { // 3 photos, dévoilées l'une après l'autre
@@ -2718,7 +2751,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     { // plein écran dès qu'une épreuve commence ; la roue revient pour tourner
       const T = app.querySelector(".tv"), go = !(s.hold > 0) && settled, full = go && (["quiz", "duel", "mini", "mime", "end"].includes(s.stage) || (s.stage === "grimace" && s.grim?.step === "done" && !!s.grim.hasPic) || (!GROUP(s) && ["tirage", "guess", "reveal", "vote", "bonus"].includes(s.stage)) || (s.stage === "photo" && !!c?.photos));
       if (T && T.classList.contains("drawfull") !== full) { needFit = true; for (const ms of [80, 750]) setTimeout(() => fitSide(side), ms); } // on change de mise en page : on recalcule la taille une fois qu'elle est posée
-      T?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); T?.classList.toggle("drawfull", full); T?.classList.toggle("dessin", s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play");
+      T?.classList.toggle("tirage", s.stage === "tirage"); T?.classList.toggle("minifull", s.stage === "mini" && s.mini?.step === "play"); T?.classList.toggle("drawfull", full); T?.classList.toggle("dessin", s.stage === "mime" && !!s.mime?.draw && s.mime.step === "play");
     }
     if (needFit) { fitSide(side); setTimeout(() => fitSide(side, true), 600); }
     const mb = side.querySelector("#meboss");
@@ -2962,6 +2995,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     if (old && (m.askP || 0) > (old.askP || 0)) { flash("Une photo !", ["📸", "🤳"]); fanfare(); say("Tout le monde, une photo ! Prenez votre téléphone et envoyez celle que vous voulez."); }
     if (old && m.pause && !old.pause) say(`C'est la pause ! On reprend dans ${Math.round(m.pause.total / 60000)} minutes.`);
     if (old && m.stage === "vote" && old.stage === "vote" && (m.cur?.votes || 0) > (old.cur?.votes || 0)) son("tic1", { v: 0.6 }); // un vote de plus
+    if (m.stage === "tirage" && m.tir?.step === "sorti" && m.tir.win) { const k = m.tir.win.pid + "|" + m.tir.n; if (k !== tirK) { tirK = k; tirLance(m, m.tir.vu); } }
+    else { tirK = ""; tirT = 0; if (tirSrc) { try { tirSrc.stop(); } catch {} tirSrc = null; } }
     if (old && m.al && m.al.k !== (old.al?.k || 0)) alerteTv(m);
     if (old && m.show && m.show !== old.show) whoosh();
     if (!m.rulesOpen) document.querySelector(".rules")?.remove(); // l'animateur a lancé la partie : les règles disparaissent

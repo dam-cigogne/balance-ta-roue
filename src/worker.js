@@ -2049,7 +2049,7 @@ export class Room extends DurableObject {
     base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; if (g.far) { base.vtv = g.vtv || 0; base.vtvs = !!g.vtvs; base.vmoi = !!g.vmoi; base.vscr = this.vscr(); base.vmus = g.vmus ?? 0.55; base.vvol = g.vvol || {}; } base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memQ = [(g.usedQ || []).length, NBQ + (g.qmine || []).length]; base.memN = g.mem ? MEMK.reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => p.name).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
     base.phN = g.phN || 3; base.xl = !g.bankOnly && this.xLa();
-    if (g.stage === "tirage" && g.tir) { const t = g.tir, vu = this.tirVu(), w = g.players[t.pid]; base.tir = { step: t.step, vu, me: role === "p" && vu && t.pid === pid, win: w && (vu || role === "tv") ? { name: w.name, pid: t.pid, face: w.face || 0 } : null, n: (g.tires || []).length, faces: role === "tv" ? players.slice(0, 22).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : null }; }
+    if (g.stage === "tirage" && g.tir) { const t = g.tir, vu = this.tirVu(), w = g.players[t.pid]; base.tir = { step: t.step, vu, me: role === "p" && vu && t.pid === pid, win: w && (vu || role === "tv") ? { name: w.name, pid: t.pid, face: w.face || 0 } : null, n: (g.tires || []).length, faces: role === "tv" ? players.slice(0, 30).map(([id, p]) => ({ n: p.name, p: id, f: p.face || 0 })) : null }; }
     base.al = g.al || null; base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
@@ -2228,10 +2228,10 @@ export class Room extends DurableObject {
     const g = this.g, la = this.presents(), seul = la.length > 1 ? la.filter((id) => id !== g.tir?.pid) : la; if (g.stage !== "tirage" || !seul.length) return false;
     let l = seul.filter((id) => !(g.tires || []).includes(id)); if (!l.length) { g.tires = []; l = seul; }
     const pid = l[rnd(l.length)]; (g.tires ||= []).push(pid); const t = (g.tir = { step: "sorti", pid, at: Date.now() });
-    setTimeout(() => { if (this.g?.tir === t && g.stage === "tirage") { this.broadcast(); this.botTick(); } }, 4400); // le temps que la boîte s'ouvre à l'écran
+    setTimeout(() => { if (this.g?.tir === t && g.stage === "tirage") { this.broadcast(); this.botTick(); } }, 10800); // le temps que la boîte s'ouvre à l'écran
     return true;
   }
-  tirVu() { const t = this.g.tir; return t?.step === "sorti" && Date.now() - t.at > 4200; }
+  tirVu() { const t = this.g.tir; return t?.step === "sorti" && Date.now() - t.at > 10600; }
   defiGo() {
     const g = this.g, a = g.tir?.pid; if (g.stage !== "tirage" || !this.tirVu() || !g.players[a]) return false;
     g.players.fete = { token: null, name: g.name, pts: g.score, team: 0, face: g.photo || 0 };
