@@ -1902,7 +1902,12 @@ const memCard = () => s.memN < 0 ? "" : `<div class="card"><h2>🧠 Mémoire des
     on("[data-d]", (el) => { choosing = false; filter = ""; send({ t: "duel", pid: el.dataset.d, cat }); });
     bindDuel();
   };
+  let gele = null; // écran de la personne fêtée : le score ne bouge qu'une fois le verdict tombé sur la télé
   connect(code, () => ({ t: "hello", role, key, token }), (m) => {
+    if (role === "x" && m.score != null) {
+      if (m.stage === "reveal" && S?.stage && S.stage !== "reveal") { const g = (gele = { v: S.score, t: Date.now() + (m.cur?.result?.bonus ? 7200 : 4000) }); setTimeout(() => { if (gele === g) { gele = null; if (S && g.m != null) { S.score = g.m; render(); } } }, g.t - Date.now()); }
+      if (m.stage !== "reveal") gele = null; else if (gele) { gele.m = m.score; m.score = gele.v; }
+    }
     if (m.t === "react") return void floatE(m.e);
     if (m.t !== "state") return;
     if (role === "a") visio(m, () => "*", () => true, () => `/api/ice?r=${code}&key=${key}`, () => render());
@@ -2130,6 +2135,7 @@ async function micNom(nom, url, fini) {
 const microPossible = () => !!(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
 const VSTYLE = { normal: ["Normale", 0.98, 1.05], grave: ["Grave", 0.9, 0.55], aigu: ["Aiguë", 1.02, 1.7], show: ["Animateur télé", 1.14, 1.2], lent: ["Mystérieuse", 0.76, 0.75] };
 /* ---------- Télé ---------- */
+const BOITE = `<svg class="boite" viewBox="0 0 200 200"><path d="M30 92h140v88a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10z" fill="#DB2F22"/><path d="M30 92h140v16H30z" fill="#A81E14"/><path d="M88 92h24v98H88z" fill="#F5BE3C"/><g class="couv"><rect x="20" y="62" width="160" height="34" rx="7" fill="#F0483A"/><path d="M88 62h24v34H88z" fill="#FFD877"/><path d="M100 60C70 18 36 30 48 48c8 12 34 12 52 12 18 0 44 0 52-12 12-18-22-30-52 12z" fill="#F5BE3C" stroke="#B97F12" stroke-width="3"/></g><text x="100" y="162" text-anchor="middle" font-size="62" font-family="Titre" fill="#0A1630">?</text></svg>`;
 let audio;
 let sfxBus = null; // tous les bruitages passent par là : on les baisse d'un coup quand la voix parle
 const bus = () => { if (!sfxBus || sfxBus.context !== audio) { sfxBus = audio.createGain(); sfxBus.connect(audio.destination); } return sfxBus; };
@@ -2140,7 +2146,7 @@ function beep(f, d = 0.08, type = "triangle", vol = 0.15) {
   o.connect(g).connect(bus()); o.start(t); o.stop(t + d);
 }
 /* bruitages enregistrés (dossier son/) ; s'ils ne sont pas encore chargés, le bruitage fabriqué par le code prend le relais */
-const SONS = ["fanfare", "victoire", "applaudissements", "bonne", "rate", "buzzer", "clac1", "clac2", "clac3", "tic1", "tic2", "temps", "roulement", "photo", "trouve", "top", "boite"];
+const SONS = ["fanfare", "victoire", "applaudissements", "bonne", "rate", "buzzer", "clac1", "clac2", "clac3", "tic1", "tic2", "temps", "roulement", "photo", "trouve", "top", "boite", "suspense", "joker", "gagne", "perdu", "piege", "perte"];
 let sonBuf = {}, sonCtx = null;
 const sonCharge = () => { if (!audio || sonCtx === audio) return; const c = (sonCtx = audio); sonBuf = {}; for (const n of SONS) fetch(`/son/${n}.mp3?v=${APP_VERSION}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).then((b) => new Promise((ok, ko) => c.decodeAudioData(b, ok, ko))).then((b) => { if (sonCtx === c) sonBuf[n] = b; }).catch(() => {}); };
 const son = (n, { sec = 0, v = 1, r = 1 } = {}) => {
@@ -2534,11 +2540,15 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   const reportVoices = () => { if (viewer || (S?.spkLive && !spk)) return; const l = frNames().slice(0, 40), k = l.join("|"); if (k && k !== lastVL) { lastVL = k; send({ t: "voices", list: l }); } };
   window.__say = say; window.__baisse = (on) => quiet(on); window.__frNames = frNames; window.__started = () => started; window.__ding = () => jingle(true); window.__sndState = () => (!started ? "Son pas encore activé." : !music.single ? "" : music.wa ? "Son iPhone : musique continue." : music.wa === false ? "Son iPhone : mode simple (petite coupure entre deux morceaux)." : ""); window.__phoneSound = phoneSound; window.__sayTest = (n, any) => { if (S && (n || any)) S.vn = n; say("Bonjour, je suis votre présentateur. On joue ?", true); };
   try { reportVoices(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = reportVoices; setTimeout(reportVoices, 1500); setTimeout(reportVoices, 5000); } catch {}
+  const perf = () => performance.now();
+  let sceneT = 0; // un résultat tombe : la musique s'efface le temps des bruitages, sinon ils sont noyés
+  const scene = (sec) => { sceneT = Math.max(sceneT, perf() + sec * 1000); mix(); setTimeout(mix, sec * 1000 + 60); };
+  const sceneFin = () => { sceneT = 0; mix(); };
   const mix = () => {
     try { music.els.forEach((e) => { e.muted = off(); }); } catch {}
-    try { if (audio) bus().gain.setTargetAtTime(off() ? 0 : (S?.sv?.s ?? 1) * (speaking ? 0.2 : 1), audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) : curseur de l'animateur, et baissés pendant la voix
+    try { if (audio) bus().gain.setTargetAtTime(off() ? 0 : (S?.sv?.s ?? 1) * (speaking ? (perf() < sceneT ? 0.55 : 0.3) : 1), audio.currentTime, 0.04); } catch {} // bruitages (fanfare, applaudissements, clacs) : curseur de l'animateur, et baissés pendant la voix
     // volume de la musique constant (réglé par − / + de l'animateur) : plus de hauts et de bas, la voix reste audible par-dessus
-    music.level(micro || !S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.stage === "tirage" && tirT && tirE() < TO + 2000 ? 0.22 : 1) * (S.vol ?? 1) * (visMic ? visVol : !viewer && !spk && S.vids?.length ? S.vmus ?? 0.55 : 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
+    music.level(micro || !S?.music || music.silent || (S.pause && over) ? 0 : (S.sv?.m ?? 1) * 0.4 * (S.mini?.type === "chaise" && S.mini.step === "music" ? 1.75 : 1) * (S.stage === "tirage" && tirT && tirE() < TO + 2000 ? 0.22 : 1) * (perf() < sceneT ? 0.18 : 1) * (S.vol ?? 1) * (visMic ? visVol : !viewer && !spk && S.vids?.length ? S.vmus ?? 0.55 : 1) * (speaking ? (music.single ? 0.14 : 0.06) : 1)); // chaise musicale : la musique est le jeu, elle passe plus fort
   };
   let settled = true, afterLand = null;
 
@@ -2589,7 +2599,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     document.getElementById("alerte")?.remove(); if (m.stage !== "end") hideWinners();
     const e = Object.assign(document.createElement("div"), { id: "alerte", innerHTML: `<div class="alb"><h1>Alerte !</h1><p>${esc(m.al.why)}</p><strong>+${m.al.n} points à atteindre</strong><small>Nouvel objectif : ${m.al.t} points</small></div>` });
     document.body.append(e); setTimeout(() => e.remove(), 9000);
-    if (!viewer) for (let i = 0; i < 6; i++) setTimeout(() => { try { beep(i % 2 ? 620 : 880, 0.32, "square", 0.3); } catch {} }, i * 330);
+    if (!viewer) scene(3); if (!viewer) for (let i = 0; i < 6; i++) setTimeout(() => { try { beep(i % 2 ? 620 : 880, 0.32, "square", 0.3); } catch {} }, i * 330);
   };
   let seeK = null, suspK = "", suspT = 0;
   let tirK = "", tirT = 0, tirA = 0, tirL = 0, tirOn = false, tirSrc = null;
@@ -2630,7 +2640,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     const t = s.tir, l = t.faces || [], w = t.win, fini = t.step === "sorti" && w && tirE() >= TO - 40;
     if (!tirOn) { tirOn = true; tirL = 0; requestAnimationFrame(tirBoucle); }
     return `<div class="tir"><span class="tag">⚡ Qui va défier ${esc(s.name)} ?</span><div class="tirz"><div class="ronde">${l.map((x) => `<div class="tf">${av(x.n, x.p, x.f)}</div>`).join("")}</div><div class="nuit"></div>
-      <svg class="boite" viewBox="0 0 200 200"><path d="M30 92h140v88a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10z" fill="#DB2F22"/><path d="M30 92h140v16H30z" fill="#A81E14"/><path d="M88 92h24v98H88z" fill="#F5BE3C"/><g class="couv"><rect x="20" y="62" width="160" height="34" rx="7" fill="#F0483A"/><path d="M88 62h24v34H88z" fill="#FFD877"/><path d="M100 60C70 18 36 30 48 48c8 12 34 12 52 12 18 0 44 0 52-12 12-18-22-30-52 12z" fill="#F5BE3C" stroke="#B97F12" stroke-width="3"/></g><text x="100" y="162" text-anchor="middle" font-size="62" font-family="Titre" fill="#0A1630">?</text></svg>
+      ${BOITE}
       <div class="sus">Et c'est…</div>
       ${fini ? `<div class="gagne">${av(w.name, w.pid, w.face, "vx")}<div class="bn"><p>C'est toi !</p><h1 class="${lenCls(w.name, 9, 15)}">${esc(w.name)}</h1></div></div>` : ""}</div></div>`;
   };
@@ -2645,7 +2655,28 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
   const ptsX = (s, n) => `<div class="ptsx ${n > 0 ? "plus" : "moins"}">${n > 0 ? "+" : "−"}${Math.abs(n)} point${Math.abs(n) > 1 ? "s" : ""} pour ${esc(s.name)}</div>`;
   const lenTxt = (t) => { const n = String(t || "").length; return n < 60 ? "t1" : n < 120 ? "t2" : n < 180 ? "t3" : "t4"; }; // plus le texte est court, plus il est gros
   const verdict = (ok) => `<svg class="vd ${ok ? "ok" : "ko"}" viewBox="0 0 100 100"><circle cx="50" cy="50" r="47"/><path d="${ok ? "M27 52l16 17 31-36" : "M32 32l36 36M68 32L32 68"}"/></svg>`;
-  const suspens = (c) => { const k = (c.id || c.text || "") + "|" + S.spins; if (k !== suspK) { suspK = k; suspT = Date.now() + 1600; setTimeout(() => S?.stage === "reveal" && panel(), 1650); } return suspT; };
+  const verdMs = (r) => (r?.bonus ? 4200 : 2200); // durée du suspense avant le verdict, calée sur les bruitages « joker » et « suspense »
+  let ptsAv = null, ptsT = 0, ptsPas = 300, revSrc = []; // le score monte ou descend point par point, sous les yeux de tous
+  const ptsVu = (s) => { if (ptsAv == null || ptsAv === s.score) return s.score; const k = Math.max(0, Math.floor((perf() - ptsT) / ptsPas) + 1), d = s.score - ptsAv; return ptsAv + Math.sign(d) * Math.min(Math.abs(d), k); };
+  const jauge = (s) => { const v = ptsVu(s), d = ptsAv == null ? 0 : s.score - ptsAv; return `<div class="jauge ${d < 0 ? "bas" : "haut"}"><span>Score</span><b data-v="${v}" class="${v !== s.score || !d ? "" : "fin"}">${v}</b><small>/ ${s.target}</small></div>`; };
+  const pluie = (n, bas) => { for (let i = 0; i < n; i++) { const e = Object.assign(document.createElement("div"), { className: "ptv " + (bas ? "bas" : "haut"), textContent: bas ? "−1" : "+1" }); e.style.left = 12 + ((i * 37) % 76) + "%"; e.style.animationDelay = i * ptsPas + "ms"; document.body.append(e); setTimeout(() => e.remove(), i * ptsPas + 1900); } };
+  const revele = (m, r, good, av) => { // la scène complète du résultat : suspense, verdict, puis les points un par un
+    const ms = GROUP(m) ? 1600 : verdMs(r), cle = m.spins + "|" + m.stage, la = () => S?.stage === "reveal" && S.spins + "|" + S.stage === cle, malus = r.bonus === "malus", d = GROUP(m) ? 0 : m.score - av;
+    ptsAv = GROUP(m) ? null : av; ptsPas = Math.min(300, 1800 / Math.max(1, Math.abs(d))); ptsT = perf() + ms + (malus ? 1750 : 900) + 120;
+    scene(ms / 1000 + (malus ? 5 : 4.2)); revSrc = [];
+    if (son(GROUP(m) ? "roulement" : r.bonus ? "joker" : "suspense")) revSrc.push(son.src); else drumroll(ms / 1000);
+    if (GROUP(m)) flash("Alors… ?", ["🥁"]);
+    setTimeout(() => {
+      if (!la()) return;
+      const nom = malus ? "piege" : good ? "gagne" : "perdu"; if (son(nom)) revSrc.push(son.src); else if (good) { fanfare(); applause(); } else { sonBuzz(); setTimeout(sadTrombone, 550); }
+      if (good) confetti();
+      if (GROUP(m) || r.bonus === "all") flash(r.bonus ? (good ? "Bonus !" : "Piégé !") : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
+      if (malus) { const e = Object.assign(document.createElement("div"), { className: "alarme" }); document.body.append(e); setTimeout(() => e.remove(), 1700); }
+      if (d) setTimeout(() => { if (!la()) return; pluie(Math.abs(d), d < 0); for (let i = 0; i < Math.abs(d); i++) setTimeout(() => { if (!la()) return; panel(); if (!viewer) son(d < 0 ? "perte" : "trouve", { v: 0.9, r: d < 0 ? 1 - i * 0.03 : 1 + i * 0.05 }); }, i * ptsPas + 20); }, malus ? 1870 : 1020);
+    }, ms);
+    setTimeout(() => { if (la() && r.bonus !== "malus" && !(r.bonus === "gift" && r.n !== 2)) say(r.bonus === "gift" ? "Cadeau ! Deux points de plus !" : r.bonus ? "Gage collectif pour tous les invités !" : r.bank ? (good ? "Gage réussi, bravo !" : "Gage raté !") : good ? `Démasqué ! C'était ${r.author} !` : "Raté ! Le mystère reste entier."); }, ms + 1700);
+  };
+  const suspens = (c) => { const k = (c.id || c.text || "") + "|" + S.spins; if (k !== suspK) { suspK = k; suspT = Date.now() + verdMs(c.result); setTimeout(() => S?.stage === "reveal" && panel(), verdMs(c.result) + 40); } return suspT; };
   function panel() {
     const s = S, c = s.cur;
     if (viewer && Q.get("v")) { // l'écran de la télé affiché sur le téléphone d'un invité : dès qu'une épreuve commence, on le ramène sur SON jeu (sinon il ne peut pas répondre)
@@ -2691,15 +2722,15 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
     else if (s.stage === "tirage" && s.tir) h = tirTv(s);
     else if (s.stage === "photo") h = c.photos ? trioTv(c) : `<div class="author">📸 Photo mystère !</div><h2>Regardez l'écran…</h2>`;
     else if (s.stage === "bonus") h = `<div class="author">🃏 JOKER !</div><h2>${s.bankOnly ? esc(turnName(s)) + " choisit…" : "L'animateur choisit…"}</h2>`;
-    else if (s.stage === "reveal" && !GROUP(s) && c.result.bonus !== "all" && Date.now() < suspens(c)) h = `<div class="susp">Alors…</div>`; // le verdict ne s'affiche qu'après le roulement de tambour
+    else if (s.stage === "reveal" && !GROUP(s) && Date.now() < suspens(c)) h = c.result.bonus ? `<div class="jok"><span class="tag">🃏 Joker pour ${esc(s.name)}</span><h1>Cadeau… ou piège ?</h1><div class="jokb">${BOITE}</div></div>` : `<div class="susp">Alors…</div>`; // le verdict ne s'affiche qu'après le roulement de tambour
     else if (s.stage === "vote" && c.by) h = `<div class="gby"><div class="gbf">${av(c.by.name, c.by.pid, c.by.face, "vx")}<b>${esc(c.by.name)}</b></div><div class="gbt"><span class="tag">🎯 Le gage ${de(esc(prenom(c.by.name)))}</span><div class="card"><div class="quote ${lenTxt(c.text)}">${esc(c.text)}</div></div>${s.gt ? `<div class="mimetimer" id="gt"></div>` : ""}${barres(c)}<p>À vos téléphones, la majorité décide ! ${c.votes} vote${c.votes > 1 ? "s" : ""} sur ${c.nv}</p></div></div>`;
     else if (s.stage === "vote") h = `<span class="tag">🎯 Gage</span>${s.gt ? `<div class="mimetimer" id="gt"></div>` : ""}<div class="card"><div class="quote ${lenTxt(c.text)}">${esc(c.text)}</div></div>${barres(c)}<p>Votez sur vos téléphones : ${c.votes} vote${c.votes > 1 ? "s" : ""} sur ${c.nv}</p>`;
     else if (s.stage === "guess") h = `${c.gage ? `<p>Gage ${c.gage.ok ? "réussi ✅" : "raté ❌"} (${c.gage.yes} 👍 · ${c.gage.no} 👎)</p>` : `<span class="tag">💬 Rencontre ou souvenir</span>`}<div class="card"><div class="quote ${lenTxt(c.text)}">« ${esc(c.text)} »</div></div><h2>Qui a écrit ça ?</h2>`;
-    else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="verd">${verdict(true)}<div class="bn"><p>Joker !</p><h1>Cadeau !</h1>${ptsX(s, c.result.n || 2)}</div></div>` : c.result.bonus === "malus" ? `<div class="verd">${verdict(false)}<div class="bn malus"><p>Joker piégé !</p><h1 class="xs">${esc(c.result.text)}</h1>${ptsX(s, -c.result.n)}</div></div>` : `<span class="tag">🙌 Gage collectif : tout le monde !</span><div class="card"><div class="quote ${lenTxt(c.result.text)}">${esc(c.result.text || `Une chanson pour ${turnName(s)} !`)}</div></div>`;
-    else if (s.stage === "reveal" && c.result.bank) h = GROUP(s) ? `<div class="author">${c.result.ok ? "✅ Gage réussi !" : "❌ Gage raté"}</div>` : `<div class="verd">${verdict(c.result.ok)}<div class="bn"><h1>${c.result.ok ? "Gage réussi !" : "Gage raté !"}</h1>${ptsX(s, c.result.ok ? 2 : -1)}</div></div>${c.gage ? barres({ ov: c.gage.yes, votes: c.gage.yes + c.gage.no }) : ""}`;
+    else if (s.stage === "reveal" && c.result.bonus) h = c.result.bonus === "gift" ? `<div class="verd">${verdict(true)}<div class="bn"><p>Joker !</p><h1>Cadeau !</h1>${ptsX(s, c.result.n || 2)}${jauge(s)}</div></div>` : c.result.bonus === "malus" ? `<div class="verd piege">${verdict(false)}<div class="bn malus"><p>Piégé !</p><h1 class="xs">${esc(c.result.text)}</h1>${ptsX(s, -c.result.n)}${jauge(s)}</div></div>` : `<span class="tag">🙌 Gage collectif : tout le monde !</span><div class="card"><div class="quote ${lenTxt(c.result.text)}">${esc(c.result.text || `Une chanson pour ${turnName(s)} !`)}</div></div>`;
+    else if (s.stage === "reveal" && c.result.bank) h = GROUP(s) ? `<div class="author">${c.result.ok ? "✅ Gage réussi !" : "❌ Gage raté"}</div>` : `<div class="verd">${verdict(c.result.ok)}<div class="bn"><h1>${c.result.ok ? "Gage réussi !" : "Gage raté !"}</h1>${ptsX(s, c.result.ok ? 2 : -1)}${jauge(s)}</div></div>${c.gage ? barres({ ov: c.gage.yes, votes: c.gage.yes + c.gage.no }) : ""}`;
     else if (s.stage === "reveal") h = c.result.ok
-      ? `<div class="verd"><div class="vface">${av(c.result.author, c.result.pid, c.result.face, "vx")}${verdict(true)}</div><div class="bn"><p>Bonne réponse !</p><h1 class="${lenCls(c.result.author, 9, 15)}">${esc(c.result.author)}</h1>${ptsX(s, 3)}</div></div>`
-      : `<div class="verd">${verdict(false)}<div class="bn"><p>${c.result.said ? `Ce n'était pas ${esc(c.result.said)}` : "Le mystère reste entier"}</p><h1>Erreur !</h1>${ptsX(s, -1)}</div></div>`;
+      ? `<div class="verd"><div class="vface">${av(c.result.author, c.result.pid, c.result.face, "vx")}${verdict(true)}</div><div class="bn"><p>Bonne réponse !</p><h1 class="${lenCls(c.result.author, 9, 15)}">${esc(c.result.author)}</h1>${ptsX(s, 3)}${jauge(s)}</div></div>`
+      : `<div class="verd">${verdict(false)}<div class="bn"><p>${c.result.said ? `Ce n'était pas ${esc(c.result.said)}` : "Le mystère reste entier"}</p><h1>Erreur !</h1>${ptsX(s, -1)}${jauge(s)}</div></div>`;
     else if (s.stage === "duel" && s.duel.step === "ready") h = `<span class="tag">⚡ ${esc(s.duel.aName)} contre ${esc(s.duel.oppName)}</span><h2>Prêts ?</h2><p>Dès le top départ, la question s'affiche : buzzez le plus vite possible !</p>`;
     else if (s.stage === "duel") {
       const d = s.duel, nm = (w) => (w === "x" ? d.aName : d.oppName);
@@ -2961,6 +2992,8 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
         const key = `${mm.kind}:${mm.rd}:${gx.tt}`; if (window.__ttKey !== key) { const first = !window.__ttKey || !window.__ttKey.startsWith(mm.kind + ":" + mm.rd + ":"); window.__ttKey = key; if (loc && !first) { beep(784, 0.12, "sine", 0.2); setTimeout(() => beep(1047, 0.16, "sine", 0.2), 110); } /* sans télé : un petit son suffit, la voix ne coupe pas la musique à chaque coup */ else setTimeout(() => say(first && mm.kind === "pendu" ? `${gx.tt}, à toi de choisir une lettre !` : `${gx.tt}, à toi de jouer !`), 600); }
       } else if (!mm || mm.step !== "play") window.__ttKey = null; }
     if (old && old.rulesOpen && !m.rulesOpen && m.stage === "idle" && m.turn) say(`C'est parti ! Premier joueur : ${m.turn.name}${m.turn.teamName ? `, ${m.turn.teamName.replace(/^\S+ /, "équipe ")}` : ""} !`); // règles expliquées : on peut jouer
+    if (old && old.stage === "reveal" && m.stage !== "reveal") { revSrc.forEach((x) => { try { x.stop(); } catch {} }); revSrc = []; ptsAv = null; document.querySelectorAll(".ptv,.alarme").forEach((e) => e.remove()); sceneFin(); }
+    if (old && ["quiz", "duel", "mime", "mini", "grim"].some((k) => m[k]?.step === "done" && old[k] && old[k].step !== "done")) scene(3.4); // fin d'épreuve : bruitages bien audibles
     if (old && old.stage !== m.stage) {
       if (m.stage === "spinning") { if (!m.dj && !music.single) music.next(); /* iPhone : changer de morceau coupe le son, on laisse finir celui en cours */ flash("Ça tourne !", ["🎡", "✨"]); say("La roue tourne !"); }
       if (m.stage === "tirage" && old.stage !== "spinning") { flash("Défi !", ["⚡", "🔥"]); fanfare(); }
@@ -2976,12 +3009,7 @@ function tv(code, host = document.getElementById("app"), akey = "", shared = fal
       if (m.stage === "duel") { flash("Duel !", ["⚡", "🔥"]); fanfare(); say(`Duel ! ${m.duel.aName} contre ${m.duel.oppName}. Dites quand vous êtes prêts !`); }
       if (m.stage === "reveal") {
         const r = m.cur.result, good = r.bonus ? r.bonus !== "malus" : r.ok;
-        flash("Alors… ?", ["🥁"]); drumroll(1.5);
-        setTimeout(() => { // le suspense d'abord, le verdict ensuite
-          flash(r.bonus ? (good ? "Bonus !" : "Piégé !") : r.bank ? (good ? "Bravo !" : "Raté !") : good ? "Démasqué !" : "Raté !", good ? ["🎉", "👏"] : ["🙈", "😂"]);
-          if (good) { jingle(true); setTimeout(fanfare, 350); applause(); confetti(); } else { sonBuzz(); setTimeout(sadTrombone, 550); }
-          if (r.bonus !== "malus" && !(r.bonus === "gift" && r.n !== 2)) say(r.bonus === "gift" ? "Cadeau ! Deux points de plus !" : r.bonus ? "Gage collectif pour tous les invités !" : r.bank ? (good ? "Gage réussi, bravo !" : "Gage raté !") : good ? `Démasqué ! C'était ${r.author} !` : "Raté ! Le mystère reste entier.");
-        }, 1600);
+        revele(m, r, good, old.score);
         music.next();
       }
       if (m.stage === "end") {
