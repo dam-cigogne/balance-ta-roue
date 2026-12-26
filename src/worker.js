@@ -30,6 +30,11 @@ const TEAMS = [
   { name: "Rouge", ico: "🔴", color: "#ff4d5e" }, { name: "Bleue", ico: "🔵", color: "#3aa0ff" },
   { name: "Verte", ico: "🟢", color: "#2fd68f" }, { name: "Jaune", ico: "🟡", color: "#f5c542" },
 ];
+const botFace = (name) => { // visage dessiné des faux joueurs, pour voir l'écran comme avec de vrais selfies
+  let h = 7; for (const c of name) h = (h * 33 + c.charCodeAt(0)) >>> 0; const p = (a, k) => a[(h >>> k) % a.length];
+  const f = /^(Léa|Inès|Zoé|Jade|Sarah|Manon|Chloé|Camille|Emma|Clara|Alice|Laura|Lola|Marie|Sonia) /.test(name), sk = p(["#f7d3b0", "#eab98f", "#cf9666", "#9a6440", "#f3c6a0"], 3), hr = p(["#2a1a12", "#5b3420", "#a9672c", "#d9a94a", "#8c2f1b", "#171717"], 7), bg = p(["#f2a65a", "#5ab0f2", "#7fd18b", "#f27f7f", "#ffd166", "#6ee0d5"], 11), sh = p(["#12407a", "#0d5a55", "#7a3b12", "#14502a", "#a3261c", "#16213f"], 5), gl = (h >>> 13) % 4 === 0, bd = !f && (h >>> 9) % 3 === 0;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 400 400"><rect width="400" height="400" fill="${bg}"/>${f ? `<path d="M92 190C80 60 320 60 308 190L322 335H78Z" fill="${hr}"/>` : ""}<ellipse cx="200" cy="420" rx="160" ry="112" fill="${sh}"/><rect x="172" y="262" width="56" height="66" rx="24" fill="${sk}"/><ellipse cx="200" cy="200" rx="84" ry="98" fill="${sk}"/>${bd ? `<path d="M118 215C122 325 278 325 282 215C262 252 138 252 118 215Z" fill="${hr}"/>` : ""}<path d="${f ? "M114 192C112 82 288 82 286 192C262 150 222 140 190 138C162 146 128 160 114 192Z" : "M114 178C104 84 296 84 286 178C270 142 250 132 200 134C150 132 130 142 114 178Z"}" fill="${hr}"/><circle cx="168" cy="200" r="10" fill="#1b1b1b"/><circle cx="232" cy="200" r="10" fill="#1b1b1b"/>${gl ? `<g fill="none" stroke="#1b1b1b" stroke-width="6"><circle cx="168" cy="200" r="27"/><circle cx="232" cy="200" r="27"/><path d="M195 200h10"/></g>` : ""}<path d="M164 240Q200 ${(h >>> 4) % 2 ? 292 : 272} 236 240Z" fill="#fff" stroke="#8c3a2a" stroke-width="5" stroke-linejoin="round"/></svg>`;
+};
 const RESERVE = Object.values(globalThis.GAGES).flat();
 const tune = (t) => globalThis.TUNES.find(([k]) => t.includes(k))?.[1];
 
@@ -434,6 +439,7 @@ export class Room extends DurableObject {
       return json({ ok: true });
     }
     const pid = url.searchParams.get("p") || "";
+    if (g.players[pid]?.bot) return new Response(botFace(g.players[pid].name), { headers: { "content-type": "image/svg+xml", "cache-control": "private, max-age=86400" } });
     const bytes = g.players[pid]?.face ? await this.ctx.storage.get("fc:" + pid) : null;
     if (!bytes) return json({ error: "absente" }, 404);
     return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
@@ -540,6 +546,7 @@ export class Room extends DurableObject {
     else if (me.role === "tv" && m.t === "voices") { if ((!me.ro || me.spk) && Array.isArray(m.list)) { const l = m.list.filter((x) => typeof x === "string").map((x) => x.slice(0, 60)).slice(0, 40); if (JSON.stringify(l) !== JSON.stringify(g.vlist || [])) { g.vlist = l; changed = true; } } } // l'écran liste ses voix françaises
     else if (me.role === "tv") changed = !me.ro && ["show", "slide", "seen"].includes(m.t) && this.command(m);
     else if (me.role === "a") changed = m.t !== "buzz" && m.t !== "answer" && this.command(m);
+    else if (me.role === "x" && m.t === "devine") changed = this.devine(m.pid);
     else if (me.role === "x") changed = ["spin", "stop", "duel", "buzz", "answer", "next", "go"].includes(m.t) && (m.t !== "next" || g.stage === "duel") && (m.t !== "go" || g.stage === "duel") && this.command(m);
     else if (me.role === "p") changed = (this.group() && me.pid === g.turn?.pid && ["spin", "stop"].includes(m.t) && this.command(m)) || this.guest(ws, me.pid, m);
     if (g.stage !== stage && g.stage !== "photo") { g.show = null; g.slide = false; } // le jeu reprend la main sur les photos
@@ -769,6 +776,13 @@ export class Room extends DurableObject {
     const g = this.g, p = g.players[pid];
     if (!p) return;
     if (g.mode === "teams") g.ts[p.team] += n; else p.pts += n;
+  }
+
+  devine(pid) { // la personne fêtée touche la photo de celui qui, d'après elle, a écrit le souvenir : le verdict est automatique
+    const g = this.g, e = g.cur && g.entries[g.cur.id];
+    if (g.stage !== "guess" || !e || !g.players[pid] || Date.now() < (g.holdUntil || 0) - 200) return false;
+    if (!this.command({ t: "judge", ok: pid === e.by })) return false;
+    g.cur.result.said = g.players[pid].name; return true;
   }
 
   duelPts(side, n) { // points d'un duel (solo / équipes), jamais sous zéro
@@ -1474,18 +1488,18 @@ export class Room extends DurableObject {
         g.cur.result = { bonus: m.pick }; g.stage = "reveal"; return true;
       case "bots": { // partie test : de faux joueurs qui votent, buzzent et répondent tout seuls
         if (g.stage !== "lobby") return false;
-        const NAMES = ["Léa", "Tom", "Inès", "Hugo", "Zoé", "Maxime", "Jade", "Noah"];
-        const SOUV = ["a mangé douze crêpes d'un coup", "s'est endormi(e) pendant un film d'action", "a chanté faux devant tout le monde", "a oublié son propre anniversaire", "a raté son permis trois fois", "a pleuré devant un dessin animé"];
-        const n = Math.min(8 - Object.values(g.players).filter((p) => p.bot).length, Math.max(1, Math.min(8, m.n | 0 || 3)));
+        const NAMES = ["Léa", "Tom", "Inès", "Hugo", "Zoé", "Maxime", "Jade", "Noah", "Sarah", "Lucas", "Manon", "Enzo", "Chloé", "Nathan", "Camille", "Louis", "Emma", "Théo", "Clara", "Adrien", "Alice", "Yanis", "Laura", "Mathis", "Lola", "Kevin", "Marie", "Antoine", "Sonia", "Paul"];
+        const SOUV = ["J'ai mangé douze crêpes d'un coup devant toi, et tu as tout filmé.", "Tu t'es endormi(e) sur mon épaule au cinéma, en plein film d'action.", "On a chanté faux au karaoké pendant deux heures et le patron a coupé le son.", "Tu as oublié mon anniversaire, puis tu m'as offert un pot de moutarde.", "Notre première rencontre : tu m'as pris pour le serveur et tu m'as commandé une limonade.", "On a cherché ta voiture une heure sur le parking. On était venus à pied.", "Tu as pleuré devant un dessin animé et tu as accusé les oignons.", "Au camping, la tente s'est envolée. Avec le pique-nique dedans.", "Tu as dansé sur la table au mariage du cousin, puis la table a cédé.", "Tu m'as envoyé un message d'amour par erreur. Il était pour ton chat.", "On s'est trompés de maison et on a salué des inconnus pendant dix minutes.", "Tu as voulu nous faire une raclette et tu as fait sauter tout l'immeuble : plus de courant jusqu'au matin.", "En vacances, tu as demandé ton chemin à une statue.", "Tu m'as appris à nager. Enfin, surtout à boire la tasse.", "On a couru après le bus pendant trois arrêts, et ce n'était pas le bon numéro.", "Tu as goûté la nourriture du chien en croyant que c'était l'apéro.", "On devait partir à huit heures. À onze heures, tu cherchais encore ton passeport, qui était dans ta main.", "Tu as perdu tes clés dans la neige, puis tu les as retrouvées dans ta propre poche deux heures plus tard, devant toute la famille réunie.", "Notre selfie avec une célébrité : c'était juste un monsieur très gentil.", "Tu as fait un discours magnifique, au mauvais mariage.", "On a gagné un concours de pétanque grâce à un pigeon.", "Tu as teint tes cheveux la veille de la photo de classe. Ils étaient verts.", "Le jour du déménagement, tu as eu mal au dos à la seconde où le camion est arrivé.", "On a mangé des glaces à minuit sous la pluie, et c'était parfait.", "Tu as essayé de réparer ma chaise. Je n'ai plus de chaise.", "Tu m'as fait croire pendant un an que tu parlais italien.", "On a raté l'avion parce que tu voulais un dernier croissant.", "Tu as crié si fort dans la maison hantée que l'acteur a eu peur.", "Tu as mis du sel dans le gâteau, et tout le monde a dit que c'était très bon.", "Un jour, tu m'as consolé avec une chanson inventée. Je la connais encore par cœur."];
+        const n = Math.min(30 - Object.values(g.players).filter((p) => p.bot).length, Math.max(1, Math.min(30, m.n | 0 || 3)));
         for (let i = 0; i < n; i++) {
           const name = NAMES.find((x) => !Object.values(g.players).some((p) => p.name === `${x} (test)`));
           if (!name) break;
           const id = rid().slice(0, 8);
           const size = (t) => Object.values(g.players).filter((p) => p.team === t).length;
           const team = g.mode === "teams" ? [...Array(g.nt).keys()].sort((a, b) => size(a) - size(b))[0] : 0;
-          g.players[id] = { token: null, name: `${name} (test)`, pts: 0, team, bot: true };
+          g.players[id] = { token: null, name: `${name} (test)`, pts: 0, team, bot: true, face: 1 };
           if (!g.bankOnly) {
-            g.entries[rid().slice(0, 8)] = { by: id, kind: "anec", text: `${name} ${SOUV[rnd(SOUV.length)]}`, used: false };
+            g.entries[rid().slice(0, 8)] = { by: id, kind: "anec", text: SOUV[(NAMES.indexOf(name) * 7) % SOUV.length], used: false };
             g.entries[rid().slice(0, 8)] = { by: id, kind: "gage", text: RESERVE[rnd(RESERVE.length)], used: false };
           }
         }
@@ -1517,10 +1531,20 @@ export class Room extends DurableObject {
         g.cur.gage = { ok, yes, no: v.length - yes };
         this.add(ok ? 2 : -1);
         g.dj = null;
-        g.stage = "guess";
-        if (g.cur.bank) { g.cur.result = { bank: true, ok }; g.stage = "reveal"; }
+        g.cur.result = { bank: true, ok }; g.stage = "reveal"; // un gage ne se devine pas : son auteur est affiché dès le départ
         return true;
       }
+      case "plus": { // l'animateur rallonge (ou raccourcit) la partie ; avec une excuse, une alerte s'affiche sur l'écran
+        const n = Math.round(Number(m.n)); if (!n || Math.abs(n) > 200 || g.stage === "lobby") return false;
+        const t = Math.max(this.best() + 1, Math.min(2000, g.target + n)); if (t === g.target) return false;
+        const d = t - g.target; g.target = t;
+        if (d > 0) g.al = { k: (g.al?.k || 0) + 1, n: d, why: clean(m.why, 120), t };
+        if (g.stage === "end" && this.best() < t) { g.stage = "idle"; if (this.group()) this.nextTurn(); } // la partie venait de finir : elle repart
+        return true;
+      }
+      case "xreset": // changer l'appareil de la personne fêtée
+        g.xToken = null; for (const w of this.ctx.getWebSockets()) try { if (w.deserializeAttachment()?.role === "x") w.close(1000, "changé"); } catch {}
+        return true;
       case "judge": {
         if (g.stage !== "guess") return false;
         const author = g.entries[g.cur.id].by;
@@ -1528,7 +1552,7 @@ export class Room extends DurableObject {
         this.add(ok ? 3 : -1);
         if (!ok) this.bonusTo(author, 1);
         // le nom n'est montré à tous que si X a trouvé
-        g.cur.result = { ok, author: ok ? g.players[author].name : null };
+        g.cur.result = { ok, author: ok ? g.players[author].name : null, ...(ok ? { pid: author, face: g.players[author].face || 0 } : {}) };
         g.stage = "reveal"; return true;
       }
       case "replay": // mêmes invités, mêmes surprises, scores à zéro
@@ -1546,8 +1570,8 @@ export class Room extends DurableObject {
         g.dj = this.dj({ url: u, title: clean(m.track.title, 80), artist: clean(m.track.artist, 80) }); g.music = true; return true;
       }
       case "show": // une photo en grand sur la télé (ou rien)
-        g.show = g.album?.[m.id] ? m.id : null; g.slide = false;
-        if (g.show) g.album[g.show].seen = true;
+        g.show = g.album?.[m.id] || (/^f:/.test(m.id || "") && g.players[m.id.slice(2)]?.face) ? m.id : null; g.slide = false; // « f:… » : le selfie d'un invité
+        if (g.album?.[g.show]) g.album[g.show].seen = true;
         return true;
       case "seen": // photo passée dans le diaporama
         if (!g.album?.[m.id] || g.album[m.id].seen) return false;
@@ -1821,10 +1845,9 @@ export class Room extends DurableObject {
       const key = g.cur.id ?? g.spins;
       (g.botVoted ||= []).push(key);
       const cur = g.cur;
-      later(2500 + rnd(2500), () => {
+      for (const [id, p] of Object.entries(g.players)) if (p.bot && id !== g.turn?.pid) later(2500 + rnd(9000), () => { // chacun vote à son rythme : on voit les barres monter
         if (g.stage !== "vote" || g.cur !== cur) return false;
-        for (const [id, p] of Object.entries(g.players)) if (p.bot && id !== g.turn?.pid) cur.votes[id] = rnd(4) > 0;
-        return true;
+        cur.votes[id] = rnd(4) > 0; return true;
       });
     }
     if (g.stage === "spinning" && g.turn && g.players[g.turn.pid]?.bot && !g.botSpin) { // le faux joueur dont c'est le tour arrête la roue
@@ -1994,7 +2017,7 @@ export class Room extends DurableObject {
     base.nomv = g.nomv || {}; base.nat = /^(jeu:|##|$)/.test(g.vname || "") ? !/^jeu:robot/.test(g.vname || "") : !!g.noscreen; // voix naturelle : elle ne sait dire que les prénoms enregistrés
     base.content = this.contV(); base.far = g.far ?? Object.values(g.snd || {}).some(Boolean); base.vids = g.far ? this.vids() : []; if (g.far) { base.vtv = g.vtv || 0; base.vtvs = !!g.vtvs; base.vmoi = !!g.vmoi; base.vscr = this.vscr(); base.vmus = g.vmus ?? 0.55; base.vvol = g.vvol || {}; } base.noCh = this.cont().chaise !== false && this.contV().chaise === false; base.rulesN = g.rulesN || 0; base.rulesOpen = !!g.rulesOpen; base.testN = g.testN || 0; base.memQ = [(g.usedQ || []).length, NBQ + (g.qmine || []).length]; base.memN = g.mem ? MEMK.reduce((n, k) => n + (g[k] || []).length, 0) : -1; base.spkLive = !g.spkOff && this.ctx.getWebSockets().some((w) => { try { const a = w.deserializeAttachment(); return !!a?.spk && !a.loc; } catch { return false; } }); base.spkLoc = this.ctx.getWebSockets().some((w) => { try { return !!w.deserializeAttachment()?.loc; } catch { return false; } }); base.vl = g.vlist || []; base.vko = g.vko || ""; base.askP = g.askP || 0; base.picMax = 3 + (g.askP || 0); base.vn = g.vname || ""; base.vtn = g.vtestN || 0; base.tvAudio = g.tvAudio ?? null;
     base.rankAll = g.showRank && g.bankOnly ? (tm ? tm.map((t, i) => ({ name: `${t.ico} ${t.name}`, pts: g.ts[i], sub: players.filter(([, p]) => p.team === i).map(([, p]) => p.name).join(", ") })) : players.map(([, p]) => ({ name: p.name, pts: p.pts }))).sort((a, b) => b.pts - a.pts) : null;
-    base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
+    base.al = g.al || null; base.bg = g.bg || "none"; base.bgv = g.bgv || 0;
     base.grim = g.grim ? { name: g.players[g.grim.pid]?.name || "", pid: g.grim.pid, step: g.grim.step, v: g.grim.v, hasPic: g.grim.v > 0 } : null;
     base.gt = g.stage === "vote" && g.gtimer ? { at: g.gtimer.at, el: Date.now() - g.gtimer.at, tot: g.gtimer.tot } : null;
     base.hold = ["spinning", "idle", "lobby", "end"].includes(g.stage) ? 0 : Math.max(0, (g.holdUntil || 0) - Date.now()); // la roue freine encore
@@ -2127,8 +2150,8 @@ export class Room extends DurableObject {
     }
     // le nom de l'auteur ne part jamais avant la révélation
     const cur = g.cur && {
-      id: g.cur.id || null, photo: g.cur.photo || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null,
-      result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length,
+      id: g.cur.id || null, photo: g.cur.photo || null, kind: g.cur.kind, bank: !!g.cur.bank, text: g.cur.id ? g.entries[g.cur.id].text : g.cur.text || null, gage: g.cur.gage || null, by: g.cur.kind === "gage" && g.cur.id && ["vote", "reveal"].includes(g.stage) ? ((e) => e && g.players[e.by] ? { name: g.players[e.by].name, pid: e.by, face: g.players[e.by].face || 0 } : null)(g.entries[g.cur.id]) : null,
+      result: g.stage === "reveal" ? g.cur.result : null, votes: Object.keys(g.cur.votes).length, ov: Object.values(g.cur.votes).filter(Boolean).length, nv: Math.max(Object.keys(g.cur.votes).length, this.presents().filter((id) => id !== g.turn?.pid).length),
     };
     const online = new Set(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()?.pid));
     const shared = {
@@ -2145,12 +2168,12 @@ export class Room extends DurableObject {
     };
     // la liste des photos ne part que vers l'animateur et la télé
     const album = Object.entries(g.album || {}).map(([id, a]) => ({ id, name: a.by ? g.players[a.by]?.name || "" : "", seen: !!a.seen }));
-    const pics = { album, show: g.show || null, slide: !!g.slide };
-    if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
+    const pics = { album, show: g.show || null, showF: /^f:/.test(g.show || "") && g.players[g.show.slice(2)] ? { id: g.show, name: g.players[g.show.slice(2)].name, face: g.players[g.show.slice(2)].face } : null, slide: !!g.slide };
+    if (role === "x") return { ...shared, players: players.map(([id, p]) => ({ id, name: p.name, face: p.face || 0, on: online.has(id) })).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
     if (role === "a") {
       const se = {}, ovs = new Set(); for (const w of this.ctx.getWebSockets()) { let a; try { a = w.deserializeAttachment(); } catch {} if (a?.dist && a.lp) se[a.lp] = Math.max(se[a.lp] || 0, a.ok ? 2 : 1); if (a?.ov) ovs.add(a.pid); } // son de chaque téléphone : 2 = joue, 1 = attend un appui
       return {
-        ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken,
+        ...shared, ...pics, pin: g.pin, xKey: g.xKey, xOn: !!g.xToken, xLive: this.ctx.getWebSockets().some((w) => { try { return w.deserializeAttachment()?.role === "x"; } catch { return false; } }),
         author: g.cur?.id ? g.players[g.entries[g.cur.id].by].name : null,
         players: players.map(([id, p]) => ({ id, name: p.name, pts: p.pts, face: p.face || 0, on: online.has(id), bot: !!p.bot, loin: !!p.loin, vid: !!p.loin && p.vid === true, vidx: !!p.vidx, son: !!g.snd?.[id], ov: ovs.has(id), se: se[id] || 0 })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
       };
